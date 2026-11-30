@@ -33,7 +33,7 @@ try:
 except Exception:  # no time zone database on this system
     NY = timezone(timedelta(hours=-5))
 
-VERSION = "12.1"
+VERSION = "12.2"
 ROOT = Path(__file__).resolve().parent
 DATA = Path(os.environ.get("FOLIO_DATA", ROOT / "data" / "portfolio.json"))
 PORT = int(os.environ.get("FOLIO_PORT", "8791"))
@@ -1691,7 +1691,7 @@ def next_data():
         try:
             return rides[s].result()["since"] if s in rides else None
         except Exception:
-            return None
+            return listed_on(s)  # a listing of a few days has no ride to sum up yet
     cands = []
     for s in syms:
         qt = q.get(s)
@@ -1705,6 +1705,7 @@ def next_data():
     out["cands"] = cands
     with _learn_lock:
         out["fresh"] = {**FRESH, "except": learn_load()["fresh"]["except"]}
+    out["think"] = thinking(doc, pos)
     out["missing"] = [s for s in syms if s not in got or not q.get(s)]
     out["claude"] = read_view(doc)
     out["fundHolds"] = fund_holdings("VOO")  # what an S&P 500 fund holds, for the fund that stands in until you name yours
@@ -1763,6 +1764,27 @@ def set_next(body):
         if s not in known:
             yahoo(s, "1d")  # rejects unknown tickers
     nx["ideas"] = ideas
+    with _lock:
+        old = load()["next"].get("think") or []
+    think = body.get("think")
+    if think is None:  # a page that does not know the list leaves it as it is
+        nx["think"] = old
+    else:
+        if not isinstance(think, list) or len(think) > 20:
+            raise Bad("Up to 20 things can be kept on the list. Take one off first.")
+        was, nx["think"] = {t["id"]: t for t in old}, []
+        for t in think:
+            if not isinstance(t, dict):
+                continue
+            prev = was.get(t.get("id")) or {}
+            name, sym = " ".join(str(t.get("name") or "").split())[:60], " ".join(str(t.get("symbol") or "").split()).upper()[:20] or None
+            if sym and sym != prev.get("symbol"):
+                qt = yahoo(sym, "1d")  # rejects unknown tickers
+                sym, name = qt["symbol"], name or qt["name"]
+            if not name and not sym:
+                continue
+            nx["think"].append({"id": prev.get("id") or uuid.uuid4().hex[:8], "name": name or sym, "symbol": sym, "note": " ".join(str(t.get("note") or "").split())[:200],
+                                "added": prev.get("added") or time.strftime("%Y-%m-%d")})
     with _lock:
         doc = load()
         doc["next"] = nx
@@ -1982,7 +2004,8 @@ def _packet(doc, facts, budget):
                  | {"meaning": "typical, lo, hi: the middle and range of the last five buying days, in dollars. gap: usual days between buys. since: days since the last one. monthly: dollars a month over the last 90 days."},
         "plan": plan or None,
         "target_mix_they_set": {(next((s for s in syms if tracks(s)), FUND) if k == BENCH[0] else k): v for k, v in (nx.get("target") or {}).items()} or None,
-        "note_from_the_investor": (nx.get("brief") or "").strip() or None, "tax_where_they_live": tax_note(), "rules_they_keep": rule_notes(),
+        "note_from_the_investor": (nx.get("brief") or "").strip() or None, "tax_where_they_live": tax_note(), "thinking_of_buying": [{"name": t["name"], "symbol": t.get("symbol"), "began_trading": t.get("listed"), "their_rule_allows_a_first_buy_from": t.get("free"),
+                                "not_trading_yet": not t.get("symbol"), "their_note": t.get("note") or None} for t in thinking(doc)] or None, "rules_they_keep": rule_notes(), "what_buying_has_cost": cost_note(doc),
         "deliberate_bets": [{"name": b["name"], "members": b["members"], "keep_between_pct_of_portfolio": [b["lo"], b["hi"]],
                              "share_now_pct": rnd(sum(pos[m]["qty"] * q[m]["price"] for m in b["members"] if m in pos and q.get(m)) / total * 100, 1) if total else None}
                             for b in nx.get("bets") or []] or None,
@@ -2707,7 +2730,7 @@ def build_tx(body, doc, was=None):
                     raise Bad(f"{sym} isn't priced in {cur}. Enter the price in dollars.")
                 old = (was or {}).get("native") or {}
                 rate = old["rate"] if old.get("currency") == cur and was.get("date") == date else rate_on(cur, date)  # an edit keeps the rate of the day
-                tx["native"] = {"currency": cur, "price": tx["price"], "fee": tx["fee"], "rate": rate}
+                tx["native"] = {"currency": cur, "price": tx["price"], "fee": tx["fee"], "rate": rate, **({"own": True} if old.get("own") else {})}
                 tx["price"], tx["fee"] = tx["price"] * rate, tx["fee"] * rate
     else:
         raise Bad("Unknown transaction type.")
@@ -2973,13 +2996,48 @@ def long_run():
 
 # tax on a private investor's gains, where Folio has been told where they live. The lesson on selling and Claude are given it; no figure on any page counts tax
 TAX_HOMES = {"GR": {"name": "Greece", "limit": 0.5, "note": "Tax resident in Greece: a gain on the sale of listed shares is not taxed while the investor holds under 0.5% of the company "
-                    "(15% from there up), and gains on funds set up in the EU are treated the same way. Separate and still applying: a levy of 0.1% on each sale of listed shares, "
+                    "(15% from there up), and gains on funds set up in the EU are treated the same way. Nothing is taxed on a purchase, of any size. Separate and still applying: a levy of 0.1% on each sale of listed shares, "
                     "and tax on dividends. A dividend from a US company reaches the investor with 30% already kept back for the US by the broker.",
                     "also": "Two things are separate and still apply: a levy of 0.1% on each sale, and tax on dividends. A US company’s dividend reaches you with 30% already kept back for the US."}}
 
 
 # a rule the Learn page checks: nothing bought in its first months of trading, and a small share while it is young. Days, days, percent of the portfolio
 FRESH = {"wait": 90, "year": 365, "cap": 10}
+
+
+def listed_on(symbol):
+    """The first day a symbol traded, as far back as Yahoo's prices go; None if they don't answer. A listing of a few days counts too."""
+    def make():
+        try:
+            return ride(symbol)["since"]
+        except Bad:
+            rows = _closes(symbol)[1]
+            if not rows:
+                raise
+            return rows[0][0]
+    try:
+        return cached(("listed", symbol), 43200, make)
+    except Exception:
+        return None
+
+
+def thinking(doc, pos=None):
+    """What you are thinking of buying, each with when it began trading and the day your rule on new listings first allows it."""
+    out = []
+    items = doc["next"].get("think") or []
+    q = quotes([t["symbol"] for t in items if t.get("symbol")], "1d")
+    full = quotes_full([t["symbol"] for t in items if t.get("symbol")])
+    for t in items:
+        row, sym = dict(t), t.get("symbol")
+        if sym:
+            qt = q.get(sym) or {}
+            kind = (full.get(sym) or {}).get("quoteType") or qt.get("type")
+            began = listed_on(sym) if kind == "EQUITY" else None
+            row.update(kind=kind, price=qt.get("price"), prevClose=qt.get("prevClose"), listed=began, held=bool(pos and sym in pos),
+                       free=(datetime.strptime(began, "%Y-%m-%d") + timedelta(days=FRESH["wait"])).strftime("%Y-%m-%d") if began else None,
+                       grown=(datetime.strptime(began, "%Y-%m-%d") + timedelta(days=FRESH["year"])).strftime("%Y-%m-%d") if began else None)
+        out.append(row)
+    return out
 
 
 def rule_notes():
@@ -2995,6 +3053,30 @@ def rule_notes():
 def tax_note():
     with _learn_lock:
         return (TAX_HOMES.get(learn_load()["home"]) or {}).get("note")
+
+
+def cost_note(doc):
+    """What buying has cost so far, by the ledger: commissions, and the rate paid when a buy needed another currency. For Claude, so that it need not wonder."""
+    buys = [t for t in doc["transactions"] if t["type"] == "buy"]
+    if not buys:
+        return None
+    fees = sum(float(t.get("fee") or 0) for t in buys)
+    out = {"buys_recorded": len(buys), "commissions_paid_in_all": round(fees, 2), "smallest_buy": round(min(t["qty"] * t["price"] for t in buys), 2),
+           "note": ("The broker has charged no commission on any recorded buy, whatever its size, so small buys have cost no more than large ones." if fees < 0.005
+                    else "Commissions as recorded with each buy; compare them with the size of the buys.")}
+    rates = []
+    for t in buys:
+        nat = t.get("native") or {}
+        if nat.get("own") and nat.get("currency"):
+            rates.append({"date": t["date"], "bought_in": nat["currency"], "paid_from_money_already_in_that_currency": True, "cost_of_the_exchange_pct": 0})
+        elif nat.get("rate") and nat.get("currency"):
+            try:
+                rates.append({"date": t["date"], "bought_in": nat["currency"], "cost_of_the_exchange_pct": round((nat["rate"] / rate_on(nat["currency"], t["date"]) - 1) * 100, 2)})
+            except Exception:
+                pass
+    if rates:
+        out["buys_priced_in_another_currency"] = rates
+    return out
 
 
 def learn_load():
@@ -3145,7 +3227,7 @@ def _learn_facts(doc):
         pass
     for t in buys:
         nat = t.get("native") or {}
-        if nat.get("rate") and nat.get("currency") and nat.get("price"):
+        if nat.get("rate") and nat.get("currency") and nat.get("price") and not nat.get("own"):  # "own": paid for in that currency, so nothing was exchanged
             try:
                 mid = rate_on(nat["currency"], t["date"])
             except Exception:
@@ -3181,7 +3263,7 @@ def _learn_facts(doc):
         met["past"] = ""  # met, on no particular day
     with _learn_lock:
         named = learn_load()["fresh"]["except"]
-    began, young = {r["symbol"]: (r.get("ride") or {}).get("since") for r in (through or {}).get("rows", []) if r["kind"] == "company"}, []
+    began, young = {r["symbol"]: (r.get("ride") or {}).get("since") or listed_on(r["symbol"]) for r in (through or {}).get("rows", []) if r["kind"] == "company"}, []
     for r in rows:  # the companies that have traded for less than a year: when they began, how soon you bought, and how large they have grown
         d0 = began.get(r["symbol"])
         age = (date(today) - date(d0)).days if d0 else None
@@ -3355,7 +3437,8 @@ def _learn_packet(doc, box):
         "buying": {"buying_days": f["habit"]["days"], "usual_amount": f["habit"]["typical"], "usual_days_between": f["habit"]["gap"], "days_since_last": f["habit"]["since"], "usual_next": f["habit"]["due"]},
         "deliberate_bets": [{"name": b["name"], "members": b["members"], "keep_between_pct": [b["lo"], b["hi"]], "share_now_pct": b["share"]} for b in f["bets"]] or None,
         "target_mix_pct": {t["symbol"]: {"want": t["want"], "now": t["now"]} for t in f["target"]} or None, "plan": {k: v for k, v in f["plan"].items() if v} or None,
-        "note_from_the_investor": (doc["next"].get("brief") or "").strip() or None, "tax_where_they_live": (TAX_HOMES.get(box.get("home")) or {}).get("note"), "rules_they_keep": rule_notes(), "in_euros": fx,
+        "note_from_the_investor": (doc["next"].get("brief") or "").strip() or None, "tax_where_they_live": (TAX_HOMES.get(box.get("home")) or {}).get("note"), "thinking_of_buying": [{"name": t["name"], "symbol": t.get("symbol"), "began_trading": t.get("listed"), "their_rule_allows_a_first_buy_from": t.get("free"),
+                                "not_trading_yet": not t.get("symbol"), "their_note": t.get("note") or None} for t in thinking(doc)] or None, "rules_they_keep": rule_notes(), "what_buying_has_cost": cost_note(doc), "in_euros": fx,
         "currency_exchanges": [{"date": c["date"], "for": c["symbol"], "dollars_per_unit_paid": c["paid"], "market_rate_that_day": c["market"], "cost_pct": c["pct"]} for c in f["costs"]] or None,
         "markets_last_session": m and {"us_market": m.get("state"), "session": day(m.get("asOf")), "sp500": m.get("sp") and {"move_pct": m["sp"]["day"], "its_ordinary_day_pct": m["sp"]["usual"], "from_its_52_week_high_pct": m["sp"]["fromHigh"], "one_month_pct": m["sp"]["m1"]},
                                         "vix": m.get("vix") and {"level": m["vix"]["level"], "higher_than_pct_of_days": m["vix"]["below"], "usual": m["vix"]["median"]},
@@ -3487,6 +3570,11 @@ def learn_tick():
             i, title = mine[0]
             more = f" It opens {len(mine) - 1} more lessons beside this one." if len(mine) > 2 else " It opens one more lesson beside this one." if len(mine) == 2 else ""
             emit("learn", f"learn:{i}", f"Something new to learn: {title[0].lower() + title[1:]}", "Your own entries now show it." + more, None, None, quiet=True, go="learn:" + i)
+    today = time.strftime("%Y-%m-%d")
+    for t in thinking(doc):  # the day your rule on new listings first allows something you are thinking of
+        if t.get("free") and t["free"] <= today and (datetime.strptime(today, "%Y-%m-%d") - datetime.strptime(t["free"], "%Y-%m-%d")).days < 14 and not t.get("held"):
+            emit("rhythm", f"think:{t['symbol']}:{t['free']}", f"Your wait for {t['name']} is over", f"It has traded for {round(FRESH['wait'] / 30)} months, so your rule on new listings now allows a first small buy.",
+                 t["symbol"], None, quiet=True, go="next")
     if due:
         try:
             start_learn({"daily": True}, "lesson")

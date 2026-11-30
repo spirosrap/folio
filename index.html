@@ -966,6 +966,16 @@ body[data-mood="down"] #wall::before { --mood: color-mix(in srgb, var(--down) 14
 #nxCandCard .inl .sg { max-width: 420px; }
 /* the comparison keeps the columns its card has room for */
 #nxCandCard { container-type: inline-size; }
+#nxThinkCard { grid-column: 1 / -1; container-type: inline-size; } #nxThinkCard .inl { margin-top: 12px; } #nxThinkCard .inl .sg { max-width: 420px; } #nxThinkCard .err { margin: 6px 0 0; min-height: 0; }
+.nx-think { display: grid; }
+.nx-think .r { display: grid; grid-template-columns: minmax(150px, 220px) minmax(0, 1fr) auto; gap: 6px 22px; padding: 14px 0; border-top: 1px solid var(--line); align-items: start; }
+.nx-think .r:first-child { border-top: 0; padding-top: 2px; }
+.nx-think .n b { font-size: 15px; font-weight: 650; display: block; } .nx-think .n span { font-size: 12px; color: var(--text-3); display: block; } .nx-think .n .px { font-size: 13px; color: var(--text-2); margin-top: 3px; }
+.nx-think .w { font-size: 14px; line-height: 1.6; color: var(--text-2); } .nx-think .w b { color: var(--text); font-weight: 600; } .nx-think .w p { margin: 0 0 4px; }
+.nx-think .st { display: inline-block; font-size: 11px; font-weight: 650; letter-spacing: .04em; text-transform: uppercase; color: var(--tone); background: color-mix(in srgb, var(--tone) 15%, transparent); border-radius: 6px; padding: 2px 8px; margin-bottom: 6px; }
+.nx-think .a { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; align-items: center; } .nx-think .a .xb { border: 0; background: transparent; color: var(--text-3); padding: 3px; border-radius: 6px; } .nx-think .a .xb:hover { color: var(--down); }
+.nx-think .none { font-size: 14px; color: var(--text-2); padding: 2px 0 6px; }
+@container (max-width: 700px) { .nx-think .r { grid-template-columns: minmax(0, 1fr); } .nx-think .a { justify-content: flex-start; } }
 #nxCandT :is(.c1, .c2, .c3, .c4) { display: none; }
 #nxCandT th, #nxEff th { white-space: normal; line-height: 1.3; vertical-align: bottom; }
 #nxCandT .sub { max-width: 170px; white-space: nowrap; }
@@ -2070,6 +2080,13 @@ body[data-mood="down"] #wall::before { --mood: color-mix(in srgb, var(--down) 14
       <p class="note" id="nxSoon" hidden></p>
       <p class="note">Your holdings, your watchlist, and anything you add here. Adding an idea only puts it in the comparison. Click a row to chart it.</p>
     </section>
+    <section class="card" id="nxThinkCard">
+      <div class="ch"><h2>Thinking of buying</h2><span class="tag num" id="nxThinkTag"></span></div>
+      <div class="nx-think num" id="nxThink"></div>
+      <div class="inl"><div class="sg"><input id="nxThinkQ" maxlength="60" placeholder="Something you are thinking of: a ticker or a company name" autocomplete="off" spellcheck="false" aria-label="Something you are thinking of buying"></div><button class="mini" type="button" id="nxThinkLater" title="For a company that has no shares to buy yet">Not trading yet: keep the name</button></div>
+      <div class="err" id="nxThinkErr" role="alert"></div>
+      <p class="note">A place for ideas before they become buys. Each is set against your rule on new listings: when it began trading, the day a first buy is allowed, and how much. The size of a step is the amount at the top of this page; change it there and it changes here. Nothing here is bought or weighed until you say so.</p>
+    </section>
   </div>
 </main>
 
@@ -2373,7 +2390,7 @@ function setState(s) {
   if (evTop) for (const e of evs.filter(e => !evTop.has(e.id)).reverse()) toast(e.title + (e.body ? ' · ' + e.body : ''));
   evTop = new Set(evs.map(e => e.id));
   $('ver').textContent = 'Folio ' + (S.version || '');
-  recalc(); if (sincePending) sinceCheck(); render(); renderInbox(); if (view === 'lab' && !L) labLoad(); renderPages(); connect(); loadNews();
+  recalc(); if (sincePending || (!document.hidden && Date.now() - sinceAt > 60000)) sinceCheck(); render(); renderInbox(); if (view === 'lab' && !L) labLoad(); renderPages(); connect(); loadNews();
 }
 function paint() {
   renderQ = false; renderAt = performance.now(); render(); renderStrip(); renderPop(); renderPages(true);
@@ -3726,6 +3743,7 @@ function palLocal(q) {
     ['Lab', 'L', () => setView('lab'), 'trend', 'what if bought something else backtest test a mix against the past my purchases history page'],
     ['Inside', 'I', () => setView('inside'), 'pie', 'company business sales profit margin cash debt owners history fundamentals look through what you own page'],
     ...(S?.positions || []).map(p => [`Look inside ${label(p.symbol)}`, '', () => inOpen(p.symbol), 'pie', 'company business fundamentals ' + p.name]),
+    ['Thinking of buying', '', () => { setView('next'); setTimeout(() => { $('nxThinkCard').scrollIntoView({ block: 'center' }); $('nxThinkQ').focus(); }, 300); }, 'star', 'ideas wish list watch consider ipo new listing rule when can i buy'],
     ['Learn', 'E', () => setView('learn'), 'book', 'lessons teach explain glossary what is meaning rules patience history waiting notebook page'],
     ['Ask Claude a question', '', () => { setView('learn'); setTimeout(() => { $('lnAskCard').scrollIntoView({ block: 'center' }); $('lnQ').focus(); }, 80); }, 'chat', 'claude ai why how explain question answer learn'],
     ['Ask Claude for today’s lesson', '', () => { setView('learn'); setTimeout(() => lnAsk('lesson'), 400); }, 'spark', 'claude ai teach lesson learn daily'],
@@ -4600,7 +4618,7 @@ const amt = n => usd(n, Math.abs(n) >= 1000 || Math.abs(n - Math.round(n)) < 0.0
 function nxInit() {
   if (NS && (view === 'next' || nxSaveT)) return;  // while you are on the page, what is on it wins
   const s = S.next || {};
-  NS = { budget: s.budget ?? null, way: s.way || null, broad: s.broad !== false, ideas: [...(s.ideas || [])], own: { ...(s.own || {}) }, target: { ...(s.target || {}) }, brief: s.brief || '', auto: !!s.auto, bets: (s.bets || []).map(b => ({ ...b, members: [...b.members] })) };
+  NS = { budget: s.budget ?? null, way: s.way || null, broad: s.broad !== false, ideas: [...(s.ideas || [])], own: { ...(s.own || {}) }, target: { ...(s.target || {}) }, brief: s.brief || '', auto: !!s.auto, bets: (s.bets || []).map(b => ({ ...b, members: [...b.members] })), think: (s.think || []).map(t => ({ ...t })) };
 }
 function nxSave() {
   clearTimeout(nxSaveT);
@@ -4805,7 +4823,7 @@ function renderNext(light) {
   renderNxAi(m);
   renderNxBets(m, plan);
   renderNxTarget(m);
-  renderNxCands(m);
+  renderNxCands(m); renderNxThink();
   drawNxHabit(); renderNxHabit(m);
 }
 
@@ -4926,6 +4944,56 @@ function renderNxCands(m) {
   if (document.activeElement !== $('nxBroad')) $('nxBroad').checked = NS.broad;
   const own = m.C.find(c => c.tracks === BROAD); $('nxBroad').disabled = !!own; $('nxBroad').parentElement.title = own ? `${own.label} is one, so it stands for the fund.` : '';
 }
+
+// ---- thinking of buying: ideas set against your rule on new listings, before they become buys ----
+function renderNxThink() {
+  const fr = NX.fresh, rows = NX.think || [], h = NX.habit || {}, total = S.total, cap = fr.cap / 100 * total, mo = Math.round(fr.wait / 30), now = Date.now();
+  const dayOf = d => new Date(d + 'T12:00'), dd = d => Math.round((dayOf(d) - now) / 864e5), long = d => isoDay(d, { month: 'long', day: 'numeric', year: 'numeric' });
+  const B = NS.budget ?? h.typical, mine = NS.budget != null;  // the amount at the top of the page, if you set one; otherwise the size your buys have had
+  const step = !B ? 'in small steps, on your buying days' : B > cap ? `and since the <span class="pv">${usd(B, 0)}</span> ${mine ? 'you set for a buy' : 'you usually buy'} is more than that, a first buy of at most <span class="pv">${usd(cap, 0)}</span>, on a buying day`
+    : `in steps no larger than ${mine ? `the <span class="pv">${usd(B, 0)}</span> you set for a buy at the top of this page` : `your usual buy (about <span class="pv">${usd(B, 0)}</span>)`}, on your buying days`;
+  const noShare = t => Object.keys(NS.target || {}).length && !(NS.target[t.symbol] > 0) ? ' Your target mix has no share for it yet: whatever it gets comes out of another share.' : '';
+  put($('nxThinkTag'), rows.length ? `by your rule: wait ${many(mo, 'month')} after a listing, then under ${fr.cap}% for its first year` : '');
+  put($('nxThink'), rows.map(t => { const sym = t.symbol, hp = sym && held(sym), dp = t.prevClose ? (t.price / t.prevClose - 1) * 100 : null, exc = sym && fr.except.includes(sym);
+    let st, tone, w, can = false;
+    if (!sym) { st = 'Not trading yet'; tone = 'text-3';
+      w = `<p>There are no shares to buy yet. When it lists, your rule waits <b>${many(mo, 'month')}</b> before a first buy, however the first days go.</p><p>After that: at most <b>${fr.cap}%</b> of your portfolio during its first year (about <span class="pv">${usd(cap, 0)}</span> at today’s size), ${step}. Give it its ticker here once it has one, and Folio will count the days.</p>`; }
+    else if (t.kind !== 'EQUITY') { st = 'No wait needed'; tone = 'up'; can = true;
+      w = `<p>${t.kind === 'ETF' || t.kind === 'MUTUALFUND' ? 'A fund holds many companies, and the rule on new listings is about single ones.' : 'The rule on new listings is about single companies.'} You can weigh it beside your holdings now.${noShare(t)}</p>`; }
+    else if (!t.listed) { st = 'Unknown'; tone = 'text-3'; w = '<p>Folio could not find when it began trading, so it cannot say what your rule allows.</p>'; }
+    else { const age = Math.round((now - dayOf(t.listed)) / 864e5), room = Math.max(0, cap - (hp?.value || 0));
+      if (exc) { st = 'Your exception'; tone = 'warn'; can = true; w = `<p>You named it as your exception to the rule on new listings, so nothing holds it back here.</p>`; }
+      else if (age < fr.wait) { st = `Wait ${many(dd(t.free), 'more day')}`; tone = 'warn';
+        w = `<p>It began trading on ${long(t.listed)}, <b>${many(age, 'day')} ago</b>. By your rule a first buy can come on or after <b>${long(t.free)}</b>.</p><p>From then: at most <b>${fr.cap}%</b> of your portfolio until ${long(t.grown)} (about <span class="pv">${usd(cap, 0)}</span> at today’s size), ${step}.${noShare(t)}</p>`; }
+      else if (age < fr.year) { st = 'Allowed, kept small'; tone = 'up'; can = true;
+        w = `<p>It has traded since ${long(t.listed)}, so the wait is over. Until ${long(t.grown)} it stays under <b>${fr.cap}%</b> of your portfolio: ${hp ? `you hold <span class="pv">${usd(hp.value, 0)}</span>, which leaves room for <b class="pv">${usd(room, 0)}</b>` : `room for about <b class="pv">${usd(cap, 0)}</b> in all`}.</p><p>A first step: ${step}${h.due ? `. The next falls around ${lday(h.due)}` : ''}.${noShare(t)}</p>`; }
+      else { st = 'No wait needed'; tone = 'up'; can = true;
+        w = `<p>It has traded since ${t.listed.slice(0, 4)}, so your rule on new listings does not hold it back.</p><p>How much is for your target mix to say.${noShare(t) || ' It already has a share there.'} Weigh it beside your holdings to see what a buy would change.</p>`; } }
+    const weighed = sym && (hp || NS.ideas.includes(sym));
+    return `<div class="r"><div class="n"><b>${esc(t.name)}</b><span>${sym ? esc(sym) : 'no ticker yet'}${t.note ? ' · ' + esc(t.note) : ''}</span>${t.price ? `<span class="px">${usd(t.price, dec(t.price))}${dp == null ? '' : ` <span class="${cls(dp)}">${arrow(dp)} ${pct(dp)}</span>`}</span>` : ''}</div>`
+      + `<div class="w"><span class="st" style="--tone:var(--${tone})">${st}</span>${w}</div>`
+      + `<div class="a">${sym ? `<button class="mini" type="button" data-tin="${esc(sym)}">${ic('pie', 13)}Look inside</button>` : ''}${sym ? '' : `<button class="mini" type="button" data-tset="${esc(t.id)}">It trades now</button>`}${can && !weighed ? `<button class="mini" type="button" data-tweigh="${esc(sym)}">${ic('plus', 13)}Weigh it</button>` : hp ? '<span class="tag">you hold it</span>' : weighed ? '<span class="tag">being weighed</span>' : ''}<button class="xb" type="button" data-tdrop="${esc(t.id)}" aria-label="Take ${esc(t.name)} off the list" title="Take it off the list">${ic('x', 14)}</button></div></div>`; }).join('')
+    || '<div class="none">Nothing on the list. Add a company you are curious about, and Folio will say what your own rules allow before you buy.</div>');
+}
+async function nxThinkSave(list) {
+  const was = NS.think; NS.think = list; clearTimeout(nxSaveT); nxSaveT = null;
+  try { const s = await post('/api/next', NS, 'PUT'); S.next = s.next; NS.think = (s.next.think || []).map(t => ({ ...t })); $('nxThinkErr').textContent = ''; await loadNext(true); }
+  catch (err) { NS.think = was; $('nxThinkErr').textContent = err.message; renderNext(); }
+}
+let nxThinkFor = null;  // the idea waiting for its ticker, if you said it trades now
+suggest($('nxThinkQ'), x => { $('nxThinkQ').value = ''; if (!NS || !S) return;
+  const wait = nxThinkFor && (NS.think || []).find(t => t.id === nxThinkFor); nxThinkFor = null; $('nxThinkQ').placeholder = 'Something you are thinking of: a ticker or a company name';
+  if (wait) return nxThinkSave(NS.think.map(t => t === wait ? { ...t, symbol: x.symbol } : t));
+  if ((NS.think || []).some(t => t.symbol === x.symbol)) return void ($('nxThinkErr').textContent = `${x.symbol} is already on the list.`);
+  nxThinkSave([...(NS.think || []), { name: x.name, symbol: x.symbol }]); });
+$('nxThinkQ').onkeydown = e => { if (e.key === 'Enter') e.preventDefault(); };
+$('nxThinkLater').onclick = () => { const name = $('nxThinkQ').value.trim(); if (!NS) return; if (name.length < 2) return void ($('nxThinkErr').textContent = 'Type its name first.');
+  $('nxThinkQ').value = ''; nxThinkSave([...(NS.think || []), { name, symbol: null }]); };
+$('nxThink').onclick = e => { if (!NS) return;
+  const d = e.target.closest('[data-tdrop]'); if (d) return nxThinkSave((NS.think || []).filter(t => t.id !== d.dataset.tdrop));
+  const i = e.target.closest('[data-tin]'); if (i) return inOpen(i.dataset.tin);
+  const ts = e.target.closest('[data-tset]'); if (ts) { const t = NS.think.find(x => x.id === ts.dataset.tset); nxThinkFor = t.id; const q = $('nxThinkQ'); q.placeholder = `Type the ticker ${t.name} trades under, and pick it`; q.value = ''; q.focus(); return; }
+  const w = e.target.closest('[data-tweigh]'); if (w) { if (NS.ideas.length >= 12) return void ($('nxThinkErr').textContent = 'Up to 12 ideas can be weighed at once. Take one out first.'); nxIdeas([...NS.ideas, w.dataset.tweigh]); } };
 
 // ---- on the overview: the suggestion in one card ----
 function renderNextCard() {
@@ -5215,10 +5283,10 @@ $('aiAuto').onchange = e => { if (NS) { NS.auto = e.target.checked; nxSave(); re
 { const ro = new ResizeObserver(() => { if (view === 'next' && S && NX && nxM) drawNxRoad(); }); ro.observe($('nxRoad')); }
 
 // ================= since you last looked =================
-let sinceRef = null, sincePending = true;
+let sinceRef = null, sincePending = true, sinceAt = 0;
 const sinceSave = () => { if (S && S.positions.length && !S.stale?.length) store.set('seen', JSON.stringify({ t: Math.floor(Date.now() / 1000), total: S.total, dep: S.deposited, px: Object.fromEntries(S.positions.map(p => [p.symbol, p.price])) })); };
-function sinceCheck() {  // away for four hours or more: measure from how things stood when you left
-  sincePending = false;
+function sinceCheck() {  // away for four hours or more: measure from how things stood when you left. Asked again each minute the page is showing, so an open page counts as looking
+  sincePending = false; sinceAt = Date.now();
   const now = Math.floor(Date.now() / 1000), get = k => { try { return JSON.parse(store.get(k)); } catch { return null; } }, o = get('seen'), kept = get('since');
   if (o && o.total > 0 && now - o.t >= 4 * 3600) { sinceRef = { ...o, at: now }; store.set('since', JSON.stringify(sinceRef)); }
   else if (!sinceRef && kept?.total > 0) sinceRef = kept;
@@ -5228,10 +5296,11 @@ function renderSince() {
   const o = sinceRef, now = Date.now() / 1000;
   if (!o || now - o.at > 12 * 3600 || !S.positions.length || S.stale?.length) return void put($('since'), '');
   const made = (S.total - S.deposited) - (o.total - o.dep), p = made / o.total * 100, d = new Date(o.t * 1000);
-  const when = d.toDateString() === new Date().toDateString() ? 'at ' + d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-    : now - o.t < 6 * 86400 ? 'on ' + d.toLocaleString([], { weekday: 'long', hour: '2-digit', minute: '2-digit' }) : 'on ' + d.toLocaleDateString([], { month: 'short', day: 'numeric' });
+  const when = d.toDateString() === new Date().toDateString() ? d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+    : now - o.t < 6 * 86400 ? d.toLocaleString([], { weekday: 'long', hour: '2-digit', minute: '2-digit' }) : d.toLocaleDateString([], { month: 'short', day: 'numeric' });
+  const gap = (o.at - o.t) / 3600, away = gap < 1.5 ? '' : `, before your ${gap < 36 ? Math.round(gap) + ' hours' : Math.round(gap / 24) + ' days'} away`;
   const mv = S.positions.filter(x => o.px?.[x.symbol] > 0).map(x => [x.symbol, (x.price / o.px[x.symbol] - 1) * 100]).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1])).slice(0, 4);
-  put($('since'), `<span class="${cls(made)}">${arrow(made)} <span class="pv">${sgn(made)}</span> (${pct(p)})</span> since you last looked, ${when}${mv.length ? `<span class="mv">${mv.map(([s, c]) => `${esc(s)} <span class="${cls(c)}">${pct(c, 1)}</span>`).join(' · ')}</span>` : ''}`);
+  put($('since'), `<span class="${cls(made)}">${arrow(made)} <span class="pv">${sgn(made)}</span> (${pct(p)})</span> since ${when}${away}${mv.length ? `<span class="mv">${mv.map(([s, c]) => `${esc(s)} <span class="${cls(c)}">${pct(c, 1)}</span>`).join(' · ')}</span>` : ''}`);
 }
 document.addEventListener('visibilitychange', () => { if (document.hidden) sinceSave(); else sincePending = true; });
 addEventListener('pagehide', sinceSave);
