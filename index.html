@@ -12,7 +12,8 @@
 (() => { let t = null; try { t = localStorage.getItem('folio-theme'); } catch {}
   document.documentElement.dataset.theme = t === 'light' || t === 'dark' ? t : matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
   let v = null; try { v = localStorage.getItem('folio-view'); } catch {}
-  document.documentElement.dataset.view = ['journey', 'next', 'markets', 'analysis', 'plan', 'lab', 'learn'].includes(v) ? v : 'overview';
+  const h = /^#\/([a-z]+)/.exec(location.hash); if (h) v = h[1];  // a page named in the address wins: /#/inside, /#/inside/TSLA
+  document.documentElement.dataset.view = ['journey', 'next', 'markets', 'analysis', 'plan', 'lab', 'learn', 'inside'].includes(v) ? v : 'overview';
   let a = null; try { a = localStorage.getItem('folio-accent'); } catch {}
   if (['violet', 'rose', 'teal', 'orange'].includes(a)) document.documentElement.dataset.accent = a; })();
 </script>
@@ -1141,6 +1142,14 @@ body[data-mood="down"] #wall::before { --mood: color-mix(in srgb, var(--down) 14
 .mk-head { margin: 0 0 12px; font-size: clamp(22px, 2.2vw, 30px); font-weight: 650; letter-spacing: -.018em; line-height: 1.2; }
 .mk-read p, .mk-read li { font-size: 14.5px; line-height: 1.6; color: var(--text-2); margin: 0 0 9px; } .mk-read p b, .mk-read li b { color: var(--text); font-weight: 600; }
 .mk-you { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px 18px; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
+.ix .was { margin-left: 5px; font-size: 10.5px; font-weight: 500; color: var(--text-3); letter-spacing: .02em; }
+.mk-parts { display: grid; margin-top: 16px; font-size: 13.5px; } .mk-parts + .note { margin-top: 12px; }
+.mk-parts .r { display: grid; grid-template-columns: minmax(84px, 1.1fr) 64px minmax(60px, 1.4fr) minmax(0, 1fr) 64px; gap: 12px; align-items: center; padding: 7px 0; border-top: 1px solid var(--line); text-align: right; }
+.mk-parts .r.h { border-top: 0; padding-top: 0; font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--text-3); }
+.mk-parts .r > :first-child { text-align: left; } .mk-parts .n { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; } .mk-parts b { font-weight: 650; }
+.mk-parts .t { position: relative; height: 10px; } .mk-parts .t::before { content: ""; position: absolute; left: 50%; top: -3px; bottom: -3px; width: 1px; background: var(--line-2); }
+.mk-parts .t i { position: absolute; top: 0; bottom: 0; border-radius: 4px; min-width: 2px; }
+@media (max-width: 560px) { .mk-parts .r { grid-template-columns: minmax(70px, 1fr) 60px minmax(0, 1fr) 60px; } .mk-parts .t { display: none; } .mk-parts .r.h span:nth-child(3) { display: none; } }
 .mk-ai h3 { font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--text-3); margin: 16px 0 8px; }
 .mk-ai .ai-head { font-size: clamp(17px, 1.5vw, 20px); margin-bottom: 10px; }
 .mk-ai ul { margin: 0; padding: 0; list-style: none; } .mk-ai li { padding-left: 14px; position: relative; }
@@ -1234,6 +1243,7 @@ body[data-mood="down"] #wall::before { --mood: color-mix(in srgb, var(--down) 14
 .ln-body h3 { font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--text-3); margin: 20px 0 10px; }
 .ln-you { border-left: 2px solid var(--accent); padding: 2px 0 2px 16px; }
 .ln-you > :last-child { margin-bottom: 0; }
+.ln-home { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; } .ln-home .mini[aria-pressed="true"] { border-color: var(--accent); }
 .ln-mind { margin-top: 16px; padding: 12px 14px; border-radius: 12px; background: var(--surface-2); }
 .ln-mind p { margin: 0; font-size: 14px; }
 .ln-acts { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 18px; }
@@ -1341,13 +1351,174 @@ body[data-mood="down"] #wall::before { --mood: color-mix(in srgb, var(--down) 14
   #lnReadCard { grid-column: span 6; } #lnAskCard, #lnRulesCard { grid-column: span 3; }
   #lnWaitCard, #lnYearsCard, #lnBookCard { grid-column: span 4; }
 }
+
+/* ---- inside: what is behind each thing you own ---- */
+:root[data-view="inside"] #inside { display: grid; }
+.in-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
+.in-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.in-chips button { display: inline-flex; align-items: center; gap: 7px; border: 1px solid var(--line); background: var(--surface); color: var(--text-2); border-radius: 999px; padding: 6px 14px; font-size: 13.5px; font-weight: 500; }
+.in-chips button:hover { border-color: var(--line-2); color: var(--text); }
+.in-chips button[aria-pressed="true"] { color: var(--text); border-color: var(--accent); background: color-mix(in srgb, var(--accent) 13%, var(--surface)); }
+.in-chips button.other { border-style: dashed; padding-right: 8px; }
+.in-chips .sw { width: 8px; height: 8px; border-radius: 2px; }
+.in-chips .x { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; color: var(--text-3); font-size: 15px; line-height: 1; }
+.in-chips .x:hover { background: var(--surface-2); color: var(--text); }
+.in-find { position: relative; flex: 1 1 240px; max-width: 360px; margin-left: auto; }
+.in-find input { width: 100%; font: inherit; font-size: 13.5px; color: var(--text); background: var(--surface); border: 1px solid var(--line); border-radius: 999px; padding: 7px 14px 7px 36px; }
+.in-find input:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+.in-find > .ic { position: absolute; left: 13px; top: 50%; transform: translateY(-50%); color: var(--text-3); pointer-events: none; }
+.in-sugg { position: absolute; z-index: 6; left: 0; right: 0; top: calc(100% + 6px); background: var(--surface-2); border: 1px solid var(--line-2); border-radius: 12px; box-shadow: var(--pop); padding: 4px; display: grid; }
+.in-sugg:empty { display: none; }
+.in-sugg button { display: grid; grid-template-columns: 78px minmax(0, 1fr) auto; gap: 10px; align-items: baseline; text-align: left; border: 0; background: transparent; color: var(--text-2); padding: 7px 10px; border-radius: 8px; font-size: 13px; }
+.in-sugg button b { color: var(--text); font-weight: 600; } .in-sugg button span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .in-sugg button small { color: var(--text-3); font-size: 11px; }
+.in-sugg button:hover, .in-sugg button.on { background: var(--surface); color: var(--text); }
+.in-msg { font-size: 14px; color: var(--text-2); display: flex; flex-direction: row !important; align-items: center; gap: 12px; flex-wrap: wrap; }
+#inside .card { container-type: inline-size; }
+#inside .ln-bars .r { grid-template-columns: minmax(84px, 30%) minmax(0, 1fr) minmax(92px, auto); } #inside .ln-bars .k { min-width: 0; display: block; overflow: hidden; text-overflow: ellipsis; } #inside .ln-bars .k .sw { margin-right: 7px; } #inside .ln-bars { margin-top: 0; }
+#inside .mk-read p.in-sub { font-size: 13px; color: var(--text-3); margin: 0 0 6px; display: flex; flex-wrap: wrap; gap: 3px 9px; align-items: center; }
+#inside .mk-read p.in-sub i { font-style: normal; color: var(--line-2); }
+.in-px { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; margin: 0 0 14px; font-size: 14px; }
+.in-px b { font-size: 22px; font-weight: 650; letter-spacing: -.01em; color: var(--text); }
+.in-acts { display: flex; flex-wrap: wrap; gap: 8px; margin: 2px 0 14px; }
+.in-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); gap: 12px 18px; margin: 14px 0 0; padding-top: 14px; border-top: 1px solid var(--line); }
+.in-facts div { display: grid; gap: 1px; min-width: 0; }
+.in-facts span { font-size: 12px; color: var(--text-3); }
+.in-facts b { font-size: 15.5px; font-weight: 650; color: var(--text); white-space: nowrap; }
+.in-facts small { font-size: 12px; color: var(--text-3); }
+.in-slice { margin: 16px 0 0; padding: 12px 14px; border-radius: 12px; background: color-mix(in srgb, var(--accent) 9%, transparent); border: 1px solid color-mix(in srgb, var(--accent) 28%, var(--line)); }
+.in-slice h3 { font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--accent); margin: 0 0 6px; }
+#inside .in-slice p { margin: 0; font-size: 14px; color: var(--text-2); } #inside .in-slice p + p { margin-top: 6px; }
+.in-side h3 { font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--text-3); margin: 0 0 10px; }
+.in-side h3:not(:first-child) { margin-top: 20px; }
+.in-side .mk-say { margin-top: 14px; }
+/* bars that can go either side of nothing */
+.in-pm { display: grid; gap: 7px; font-size: 13px; }
+.in-pm .r { display: grid; grid-template-columns: minmax(88px, 34%) minmax(0, 1fr) 62px; gap: 10px; align-items: center; }
+.in-pm .k { color: var(--text-2); display: inline-flex; align-items: center; gap: 7px; min-width: 0; } .in-pm .k span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.in-pm .r.me .k { color: var(--text); font-weight: 600; }
+.in-pm .r.gap { margin-top: 8px; padding-top: 10px; border-top: 1px solid var(--line); }
+.in-pm .t { position: relative; height: 12px; }
+.in-pm .t::before { content: ""; position: absolute; left: var(--z, 0%); top: -3px; bottom: -3px; width: 1px; background: var(--line-2); }
+.in-pm .t i { position: absolute; top: 0; bottom: 0; border-radius: 4px; min-width: 3px; background: var(--neutral); }
+.in-pm .v { text-align: right; font-weight: 600; color: var(--text); white-space: nowrap; }
+/* the holdings, one by one */
+.in-rows { display: grid; font-size: 14px; }
+.in-rows .r { display: grid; grid-template-columns: minmax(150px, 1.6fr) repeat(6, minmax(0, 1fr)) 22px; gap: 12px; align-items: center; padding: 11px 10px; margin: 0 -10px; border: 0; border-top: 1px solid var(--line); background: transparent; color: var(--text); text-align: right; border-radius: 0; width: calc(100% + 20px); }
+.in-rows .r.h { border-top: 0; padding-top: 0; padding-bottom: 8px; font-size: 11px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: var(--text-3); align-items: end; }
+.in-rows button.r:hover { background: var(--surface-2); border-radius: 10px; border-top-color: transparent; } .in-rows button.r:hover + .r { border-top-color: transparent; }
+.in-rows .n { text-align: left; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0 9px; align-items: center; }
+.in-rows .n b { font-weight: 650; } .in-rows .n small { grid-column: 2; font-size: 12px; color: var(--text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.in-rows .r > span > small { display: block; font-size: 11.5px; color: var(--text-3); white-space: nowrap; }
+.in-rows .go { color: var(--text-3); display: grid; place-items: center; } .in-rows button.r:hover .go { color: var(--accent); }
+@container (max-width: 820px) { .in-rows .r { grid-template-columns: minmax(110px, 1.4fr) repeat(3, minmax(0, 1fr)) 18px; } .in-rows .c2 { display: none; } }
+@container (max-width: 480px) { .in-rows .r { grid-template-columns: minmax(90px, 1.2fr) repeat(2, minmax(0, 1fr)); gap: 8px; font-size: 13px; } .in-rows :is(.c3, .go) { display: none; } }
+/* bars in two parts: held directly, and through a fund */
+.in-own { display: grid; gap: 9px; font-size: 13.5px; }
+.in-own .r { display: grid; grid-template-columns: minmax(96px, 30%) minmax(0, 1fr) minmax(92px, auto); gap: 12px; align-items: center; }
+.in-own .k { display: inline-flex; align-items: center; gap: 7px; min-width: 0; color: var(--text-2); } .in-own .k span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .in-own .k b { color: var(--text); font-weight: 600; }
+.in-own .t { display: flex; gap: 2px; height: 12px; }
+.in-own .t i { display: block; border-radius: 4px; min-width: 3px; background: var(--c, var(--neutral)); } .in-own .t i.via { opacity: .5; }
+.in-own .v { text-align: right; white-space: nowrap; font-weight: 600; color: var(--text); } .in-own .v small { display: block; font-weight: 400; font-size: 11.5px; color: var(--text-3); }
+.in-own .r.rest .k, .in-own .r.rest .v { color: var(--text-3); font-weight: 400; }
+/* each $100 of sales, as one bar a year */
+.in-100 { display: grid; gap: 10px; font-size: 13px; }
+.in-100 .r { display: grid; grid-template-columns: 44px minmax(0, 1fr) 92px; gap: 12px; align-items: center; }
+.in-100 .y { color: var(--text-2); font-weight: 600; } .in-100 .r.now .y { color: var(--text); }
+.in-100 .t { position: relative; display: flex; gap: 2px; height: 26px; }
+.in-100 .r:not(.now) .t { height: 16px; }
+.in-100 .t i { display: flex; align-items: center; justify-content: center; border-radius: 4px; min-width: 2px; font-style: normal; font-size: 11.5px; font-weight: 600; color: #fff; overflow: hidden; white-space: nowrap; background: var(--c); }
+.in-100 .t i.lite { color: var(--text); }
+.in-100 .t em { position: absolute; top: -4px; bottom: -4px; width: 0; border-left: 2px dashed var(--text); }
+.in-100 .v { text-align: right; font-weight: 650; white-space: nowrap; }
+.in-100 .v small { display: block; font-weight: 400; font-size: 11px; color: var(--text-3); }
+.in-leg { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 6px; font-size: 12px; color: var(--text-2); }
+.in-leg span { display: inline-flex; align-items: center; gap: 6px; } .in-leg b { font-weight: 600; color: var(--text); }
+.in-svg { position: relative; min-height: 60px; }
+.in-svg svg { display: block; width: 100%; height: auto; overflow: visible; }
+.in-svg text { font-size: 11px; fill: var(--text-3); font-variant-numeric: tabular-nums; }
+.in-svg text.v { fill: var(--text-2); font-weight: 600; } .in-svg text.d { fill: var(--down); font-weight: 600; }
+.in-svg .grid { stroke: var(--line); stroke-width: 1; } .in-svg .zero { stroke: var(--line-2); }
+.in-svg .line { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.in-svg .area { fill: color-mix(in srgb, var(--accent) 12%, transparent); }
+.in-svg .fall { fill: color-mix(in srgb, var(--down) 9%, transparent); }
+.in-svg .buy { fill: var(--surface); stroke: var(--text); stroke-width: 2; }
+.in-svg .cross { stroke: var(--text-3); stroke-width: 1; stroke-dasharray: 3 3; }
+/* three large figures in a row */
+.in-kv { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 16px; }
+.in-kv div { background: var(--surface-2); border-radius: 12px; padding: 12px 14px; display: grid; gap: 2px; align-content: start; }
+.in-kv span { font-size: 12px; color: var(--text-3); } .in-kv b { font-size: clamp(19px, 2.6cqw, 26px); font-weight: 650; letter-spacing: -.012em; } .in-kv small { font-size: 12px; color: var(--text-2); }
+.in-need { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 12px 0 4px; }
+.in-need div { border: 1px solid var(--line); border-radius: 10px; padding: 9px 12px; display: grid; gap: 1px; } .in-need span { font-size: 12px; color: var(--text-3); } .in-need b { font-size: 17px; font-weight: 650; }
+#inside .card > div > p, #inside .in-say { font-size: 14px; line-height: 1.6; color: var(--text-2); margin: 0 0 9px; } #inside .card > div > p b, #inside .in-say b { color: var(--text); font-weight: 600; }
+.in-stack { display: flex; gap: 2px; height: 14px; margin: 4px 0 8px; } .in-stack i { display: block; border-radius: 4px; min-width: 3px; background: var(--c); }
+.in-ride { display: grid; gap: 20px 36px; grid-template-columns: minmax(0, 1fr); }
+@container (min-width: 900px) { .in-ride { grid-template-columns: minmax(0, 1.75fr) minmax(280px, 1fr); } }
+.in-falls { display: grid; gap: 0; font-size: 13px; }
+.in-falls .r { display: grid; grid-template-columns: minmax(0, 1fr) 54px minmax(0, 96px); gap: 10px; padding: 6px 0; border-top: 1px solid var(--line); align-items: baseline; }
+.in-falls .r:first-child { border-top: 0; } .in-falls .r.h { font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--text-3); }
+.in-falls .r span:nth-child(2) { text-align: right; font-weight: 650; } .in-falls .r span:nth-child(3) { text-align: right; color: var(--text-2); }
+.in-rep { display: grid; font-size: 13.5px; }
+.in-rep .r { display: grid; grid-template-columns: 62px minmax(0, 1fr) minmax(70px, 30%) 58px; gap: 12px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); }
+.in-rep .r:first-child { border-top: 0; padding-top: 0; } .in-rep .q { font-weight: 600; } .in-rep .e small { display: block; font-size: 12px; color: var(--text-3); }
+.in-rep .t { position: relative; height: 10px; } .in-rep .t::before { content: ""; position: absolute; left: 50%; top: -3px; bottom: -3px; width: 1px; background: var(--line-2); }
+.in-rep .t i { position: absolute; top: 0; bottom: 0; border-radius: 4px; min-width: 3px; } .in-rep .m { text-align: right; font-weight: 650; }
+.in-peers { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.in-peers button { border: 1px solid var(--line); background: transparent; color: var(--text-2); border-radius: 999px; padding: 4px 12px; font-size: 13px; display: inline-flex; gap: 7px; align-items: baseline; }
+.in-peers button:hover { color: var(--text); border-color: var(--text-3); } .in-peers button b { color: var(--text); font-weight: 600; }
+@media (min-width: 1100px) { #inHero { position: sticky; top: 64px; align-self: start; } }
+#inStory li b { color: var(--text); font-weight: 600; }
+#inStory .in-two { display: grid; gap: 0 28px; grid-template-columns: minmax(0, 1fr); }
+@container (min-width: 1500px) { #inStory .in-two { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 1100px) {
+  #inOwnAllCard { grid-column: span 7; } #inSecAllCard { grid-column: span 5; }
+  #inMoneyCard, #inGrowCard, #inBankCard, #inOwnCard { grid-column: span 6; }
+  #inTopCard { grid-column: span 7; } #inSecCard { grid-column: span 5; }
+  #inYrsCard, #inRepCard { grid-column: span 5; } #inFitCard { grid-column: span 7; }
+  #inside[data-kind="other"] #inFitCard { grid-column: 1 / -1; }
+}
+@media (min-width: 1700px) {
+  #inPriceCard { grid-column: span 6; } #inBankCard, #inOwnCard { grid-column: span 3; }
+}
+@media (max-width: 640px) { .in-find { max-width: none; margin-left: 0; } .in-100 .r { grid-template-columns: 38px minmax(0, 1fr) 70px; gap: 8px; } .in-need { grid-template-columns: 1fr; } }
+#inside[data-kind="fund"] #inRideCard { order: 5; }
+.in-h3 { font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--text-3); margin: 18px 0 10px; }
+
+/* ---- the years before: older trading read from a broker's statement ---- */
+#journey:not([data-tab="past"]) > .pa { display: none; }
+#journey[data-tab="past"] > section:not(.pa) { display: none; }
+.pa-tabs[hidden] { display: none; }
+#journey .pa { container-type: inline-size; }
+#journey .pa > div > p, #journey .pa .in-say { font-size: 14px; line-height: 1.6; color: var(--text-2); margin: 0 0 9px; } #journey .pa > div > p b { color: var(--text); font-weight: 600; }
+#journey .pa .ln-bars .r { grid-template-columns: minmax(84px, 30%) minmax(0, 1fr) minmax(92px, auto); } #journey .pa .ln-bars { margin-top: 0; }
+.pa-says { margin: 0; padding: 0; list-style: none; counter-reset: pa; display: grid; gap: 14px 40px; grid-template-columns: minmax(0, 1fr); }
+@container (min-width: 900px) { .pa-says { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.pa-says li { counter-increment: pa; display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 2px 12px; font-size: 14px; line-height: 1.6; color: var(--text-2); }
+.pa-says li::before { content: counter(pa); grid-row: span 2; width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center; background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); font-weight: 650; font-size: 14px; }
+.pa-says li b.h { display: block; font-size: 15px; font-weight: 600; color: var(--text); } .pa-says li b { color: var(--text); font-weight: 600; }
+.pa-says li.now::before { content: "→"; background: color-mix(in srgb, var(--up) 16%, transparent); color: var(--up); }
+.pa-rows .r { grid-template-columns: minmax(120px, 1.5fr) repeat(4, minmax(0, 1fr)) 22px; }
+@container (max-width: 640px) { .pa-rows .r { grid-template-columns: minmax(90px, 1.3fr) repeat(2, minmax(0, 1fr)); } .pa-rows :is(.c2, .go) { display: none; } }
+.pa-sales { flex: 1 1 540px; min-height: 0; overflow-y: auto; font-size: 13.5px; margin: 0 -6px; padding: 0 6px; }
+.pa-sales .r { display: grid; grid-template-columns: 92px minmax(54px, 1fr) repeat(5, minmax(0, 1fr)); gap: 10px; align-items: baseline; padding: 7px 0; border-top: 1px solid var(--line); text-align: right; }
+.pa-sales .r.h { position: sticky; top: 0; z-index: 1; background: var(--surface); border-top: 0; font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--text-3); }
+.pa-sales .r > :nth-child(-n+2) { text-align: left; } .pa-sales .r b { font-weight: 650; } .pa-sales small { color: var(--text-3); font-size: 11.5px; margin-left: 5px; }
+@container (max-width: 640px) { .pa-sales .r { grid-template-columns: 84px minmax(50px, 1fr) repeat(3, minmax(0, 1fr)); } .pa-sales .c2 { display: none; } }
+.pa-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-bottom: 14px; }
+.pa-two div { background: var(--surface-2); border-radius: 12px; padding: 12px 14px; display: grid; gap: 2px; } .pa-two span { font-size: 12px; color: var(--text-3); } .pa-two b { font-size: clamp(19px, 3cqw, 26px); font-weight: 650; } .pa-two small { font-size: 12px; color: var(--text-2); }
+.pa-list { display: grid; font-size: 13.5px; margin-top: 4px; }
+.pa-list .r { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 14px; padding: 6px 0; border-top: 1px solid var(--line); align-items: baseline; } .pa-list .r:first-child { border-top: 0; }
+.pa-list .r span:last-child { font-weight: 650; min-width: 76px; text-align: right; } .pa-list .r span:nth-child(2) { color: var(--text-3); font-size: 12px; }
+@media (min-width: 1100px) {
+  #paYearCard, #paSpanCard, #paAfterCard, #paWinCard { grid-column: span 6; }
+  #paRowsCard { grid-column: span 5; } #paSalesCard { grid-column: span 7; }
+}
 </style>
 </head>
 <body>
 <main>
   <header>
     <h1><img src="/icon.svg" alt="">Folio</h1>
-    <nav class="tabs views" id="views" aria-label="Pages"><button data-view="overview" title="Your portfolio (O)">Overview</button><button data-view="journey" title="Your investment from the first day (J)">Journey</button><button data-view="next" title="What to buy next, and how much (X)">Next</button><button data-view="markets" title="Markets around the world (W)">Markets</button><button data-view="analysis" title="Risk, spread and sectors (A)">Analysis</button><button data-view="plan" title="A goal and a target mix (P)">Plan</button><button data-view="lab" title="What if you had bought something else (L)">Lab</button><button data-view="learn" title="Learn as you go, from your own holdings (E)">Learn</button></nav>
+    <nav class="tabs views" id="views" aria-label="Pages"><button data-view="overview" title="Your portfolio (O)">Overview</button><button data-view="journey" title="Your investment from the first day (J)">Journey</button><button data-view="next" title="What to buy next, and how much (X)">Next</button><button data-view="inside" title="The business behind each thing you own (I)">Inside</button><button data-view="markets" title="Markets around the world (W)">Markets</button><button data-view="analysis" title="Risk, spread and sectors (A)">Analysis</button><button data-view="plan" title="A goal and a target mix (P)">Plan</button><button data-view="lab" title="What if you had bought something else (L)">Lab</button><button data-view="learn" title="Learn as you go, from your own holdings (E)">Learn</button></nav>
     <button class="search" id="searchBox" title="Search for any stock, or jump to anything"><span>Search or jump to…</span><kbd id="palKey">Ctrl K</kbd></button>
     <span class="grow"></span>
     <span class="pill" id="market"><i class="dot"></i><span>Loading</span></span>
@@ -1573,6 +1744,89 @@ body[data-mood="down"] #wall::before { --mood: color-mix(in srgb, var(--down) 14
     </section>
   </div>
 
+  <div class="page" id="inside">
+    <div class="in-bar">
+      <div class="in-chips" id="inChips" role="group" aria-label="What to look inside"></div>
+      <form class="in-find" id="inFind" autocomplete="off"><input id="inQ" maxlength="40" placeholder="Look inside any company or fund…" aria-label="Look inside any company or fund" role="combobox" aria-expanded="false" aria-controls="inSugg"><div class="in-sugg" id="inSugg" role="listbox"></div></form>
+    </div>
+    <div class="card in-msg" id="inMsg" hidden></div>
+
+    <section class="card" id="inAllCard">
+      <div class="ch"><h2>Your holdings, looked through</h2><span class="tag num" id="inAllTag"></span></div>
+      <div class="mk-read"><div id="inAll"></div><div class="in-side" id="inAllSide"></div></div>
+    </section>
+    <section class="card" id="inRowsCard">
+      <div class="ch"><h2>One by one</h2><span class="tag">Click one to look inside it</span></div>
+      <div class="in-rows num" id="inRows"></div>
+      <p class="note">Sales and profit are the last four reported quarters, scaled to the slice you hold. For a fund they are those of the companies in it. “Priced at” divides today’s price by a year of profit, or of sales where there is no profit.</p>
+    </section>
+    <section class="card" id="inOwnAllCard">
+      <div class="ch"><h2>What you really own</h2><span class="tag num" id="inOwnAllTag"></span></div>
+      <div class="in-own num tipbox" id="inOwnAll"></div>
+      <p class="note" id="inOwnAllNote"></p>
+    </section>
+    <section class="card" id="inSecAllCard">
+      <div class="ch"><h2>By part of the economy, funds opened up</h2></div>
+      <div id="inSecAll"></div>
+      <p class="mk-say num" id="inSecAllSay"></p>
+    </section>
+
+    <section class="card" id="inHeroCard">
+      <div class="ch"><h2 id="inHeroH">Inside</h2><span class="tag num" id="inHeroTag"></span></div>
+      <div class="mk-read"><div id="inHero"></div><div class="mk-ai" id="inStory"></div></div>
+    </section>
+    <section class="card" id="inMoneyCard">
+      <div class="ch"><h2>Where each $100 of sales goes</h2><span class="tag num" id="inMoneyTag"></span></div>
+      <div class="in-100 num tipbox" id="inMoney"></div>
+      <p class="mk-say num" id="inMoneySay"></p>
+    </section>
+    <section class="card" id="inGrowCard">
+      <div class="ch"><h2>Sales and profit</h2><div class="tabs sm" id="inSpan" role="group" aria-label="Period"><button type="button" data-span="years">Years</button><button type="button" data-span="quarters">Quarters</button></div></div>
+      <div class="in-svg tipbox" id="inGrow"></div>
+      <p class="mk-say num" id="inGrowSay"></p>
+    </section>
+    <section class="card" id="inPriceCard">
+      <div class="ch"><h2>What the price expects</h2><span class="tag num" id="inPriceTag"></span></div>
+      <div id="inPrice"></div>
+      <p class="note" id="inPriceNote"></p>
+    </section>
+    <section class="card" id="inBankCard">
+      <div class="ch"><h2>Cash and debt</h2></div>
+      <div id="inBank"></div>
+    </section>
+    <section class="card" id="inOwnCard">
+      <div class="ch"><h2>Who owns it</h2></div>
+      <div id="inOwn"></div>
+    </section>
+    <section class="card" id="inTopCard">
+      <div class="ch"><h2>What is in it</h2><span class="tag num" id="inTopTag"></span></div>
+      <div class="in-own num" id="inTop"></div>
+      <p class="mk-say num" id="inTopSay"></p>
+    </section>
+    <section class="card" id="inSecCard">
+      <div class="ch"><h2>Its parts of the economy</h2></div>
+      <div id="inSec"></div>
+    </section>
+    <section class="card" id="inYrsCard">
+      <div class="ch"><h2>Year by year</h2><span class="tag num" id="inYrsTag"></span></div>
+      <div class="in-svg tipbox" id="inYrs"></div>
+      <p class="mk-say num" id="inYrsSay"></p>
+    </section>
+    <section class="card" id="inRideCard">
+      <div class="ch"><h2>How rough the ride has been</h2><span class="tag num" id="inRideTag"></span></div>
+      <div class="in-ride"><div><div class="in-svg tipbox" id="inRide"></div><p class="mk-say num" id="inRideSay"></p></div><div class="in-side" id="inRideSide"></div></div>
+      <p class="note" id="inRideNote"></p>
+    </section>
+    <section class="card" id="inRepCard">
+      <div class="ch"><h2>Report days</h2><span class="tag num" id="inRepTag"></span></div>
+      <div id="inRep"></div>
+    </section>
+    <section class="card" id="inFitCard">
+      <div class="ch"><h2 id="inFitH">Among what you hold</h2><span class="tag num" id="inFitTag"></span></div>
+      <div id="inFit"></div>
+    </section>
+  </div>
+
   <div class="page" id="markets">
     <section class="card" id="mkReadCard">
       <div class="ch"><h2>The markets, read</h2><span class="tag num" id="mkTag"></span></div>
@@ -1656,6 +1910,45 @@ body[data-mood="down"] #wall::before { --mood: color-mix(in srgb, var(--down) 14
   </div>
 
   <div class="page" id="journey">
+    <div class="in-bar pa-tabs" id="jTabs" hidden><div class="in-chips" role="group" aria-label="Which part of your history"><button type="button" data-jt="now" id="jTabNow">This journey</button><button type="button" data-jt="past" id="jTabPast">The years before</button></div></div>
+    <section class="card pa" id="paHeroCard">
+      <div class="ch"><h2>The years before</h2><span class="tag num" id="paTag"></span></div>
+      <div class="mk-read"><div id="paHero"></div><div class="in-side" id="paSame"></div></div>
+    </section>
+    <section class="card pa" id="paSaysCard">
+      <div class="ch"><h2>What the record says</h2></div>
+      <ol class="pa-says num" id="paSays"></ol>
+      <div class="ai-acts" id="paAsk"></div>
+    </section>
+    <section class="card pa" id="paYearCard">
+      <div class="ch"><h2>Year by year</h2><span class="tag">what your sales settled</span></div>
+      <div class="in-svg tipbox" id="paYears"></div>
+      <p class="mk-say num" id="paYearsSay"></p>
+    </section>
+    <section class="card pa" id="paSpanCard">
+      <div class="ch"><h2>How long you held, and what it earned</h2><span class="tag num" id="paSpanTag"></span></div>
+      <div id="paSpans"></div>
+      <p class="mk-say num" id="paSpansSay"></p>
+    </section>
+    <section class="card pa" id="paAfterCard">
+      <div class="ch"><h2>After you sold</h2><span class="tag num" id="paAfterTag"></span></div>
+      <div class="ln-odds num" id="paAfter"></div>
+      <p class="mk-say num" id="paAfterSay"></p>
+    </section>
+    <section class="card pa" id="paWinCard">
+      <div class="ch"><h2>Gains and losses</h2></div>
+      <div id="paWin"></div>
+    </section>
+    <section class="card pa" id="paRowsCard">
+      <div class="ch"><h2>Stock by stock</h2><span class="tag">Click one to look inside it</span></div>
+      <div class="in-rows pa-rows num" id="paRows"></div>
+      <p class="note">“Since you left” is the price today against the price of your last sale, in today’s shares.</p>
+    </section>
+    <section class="card pa" id="paSalesCard">
+      <div class="ch"><h2>Every sale</h2><span class="tag num" id="paSalesTag"></span></div>
+      <div class="pa-sales num" id="paSales"></div>
+      <p class="note">The result of a sale sets what it fetched against what those shares cost, oldest purchase first. “A year on” and “today” are where the price went after you sold. Trades made before a share split are shown in today’s shares.</p>
+    </section>
     <section class="card" id="jStory">
       <div class="ch"><h2>Your journey</h2><div class="acts2"><button class="mini" id="jSnap" type="button" data-ic="image" title="Make a picture of your journey to keep or to send">Save as a picture</button></div></div>
       <div class="jbody"><div><div class="jtitle num" id="jTitle"></div><p class="story num" id="jText">Reading your history…</p></div><div class="pstats" id="jStats"></div></div>
@@ -1851,7 +2144,7 @@ body[data-mood="down"] #wall::before { --mood: color-mix(in srgb, var(--down) 14
     <h3>Keyboard shortcuts</h3>
     <dl class="keys">
       <dt><kbd>/</kbd> or <kbd>Ctrl K</kbd></dt><dd>Search for any stock, jump to anything, or type an entry such as “buy 1 tsla at 403.46 on jun 16”, or “next 200” to see where $200 could go. Paste a screenshot of your broker’s orders anywhere on the page to record them</dd>
-      <dt><kbd>O</kbd> <kbd>J</kbd> <kbd>X</kbd> <kbd>W</kbd> <kbd>A</kbd> <kbd>P</kbd> <kbd>L</kbd> <kbd>E</kbd></dt><dd>Overview, Journey, Next, Markets, Analysis, Plan, Lab, Learn</dd>
+      <dt><kbd>O</kbd> <kbd>J</kbd> <kbd>X</kbd> <kbd>W</kbd> <kbd>A</kbd> <kbd>P</kbd> <kbd>L</kbd> <kbd>E</kbd> <kbd>I</kbd></dt><dd>Overview, Journey, Next, Markets, Analysis, Plan, Lab, Learn, Inside</dd>
       <dt><kbd>F</kbd></dt><dd>Wall display: the portfolio full screen, for a screen across the room</dd>
       <dt><kbd>N</kbd></dt><dd>What Folio noticed for you</dd>
       <dt><kbd>T</kbd></dt><dd>Record a trade</dd>
@@ -2156,8 +2449,9 @@ function render() {
   const chg = (c, p, l) => `<span class="delta ${cls(c)}"><span class="${cls(c)}">${arrow(c)} <span class="pv">${sgn(c)}</span> (${pct(p)})</span><small>${l}</small></span>`;
   $('day').innerHTML = (S.ext === 'pre' ? '' : chg(S.dayChange, S.dayPct, 'today'))
     + (S.ext ? chg(S.extChange, S.extPct, S.ext === 'pre' ? 'pre-market' : 'after hours') : '');
-  const mk = { open: 'Market open', pre: 'Pre-market', post: 'After hours', closed: 'Market closed' }[S.market], ck = clockText();
-  $('market').innerHTML = `<i class="dot ${live ? 'live' : S.market}"></i><span>${live ? 'Live · ' : ''}${mk}${ck ? `<span class="more"> · ${ck}</span>` : ''}</span>`;
+  const early = S.market === 'open' && S.clock?.opens > Date.now() / 1000 ? S.positions.filter(p => p.state === 'open') : [];  // a listing elsewhere is trading while New York is shut
+  const mk = early.length ? `${early.length > 1 ? many(early.length, 'holding') : label(early[0].symbol)} trading` : { open: 'Market open', pre: 'Pre-market', post: 'After hours', closed: 'Market closed' }[S.market], ck = clockText();
+  $('market').innerHTML = `<i class="dot ${live ? 'live' : S.market}"></i><span>${live ? 'Live · ' : ''}${mk}${ck ? `<span class="more"> · ${early.length ? 'US ' : ''}${ck}</span>` : ''}</span>`;
   $('market').title = S.asOf ? 'Last trade in your holdings: ' + new Date(S.asOf * 1000).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '';
 
   const ret = S.total - S.deposited, booked = S.realized + S.dividends, pk = I?.peak;
@@ -2285,7 +2579,8 @@ function renderSubject() {
     const watching = S?.watch.some(w => w.symbol === sel);
     a = (tradable ? `<button class="mini" data-trade="${esc(sel)}">${ic('plus', 13)}Trade</button>` : '')
       + (held(sel) ? '' : `<button class="mini" data-star="${esc(sel)}" aria-pressed="${watching}">${ic('star', 13)}${watching ? 'Watching' : 'Watch'}</button>`)
-      + `<button class="mini" data-bell="${esc(sel)}">${ic('bell', 13)}Alert</button>`;
+      + `<button class="mini" data-bell="${esc(sel)}">${ic('bell', 13)}Alert</button>`
+      + (tradable && !M.some(m => m.symbol === sel && m.group === 'index') ? `<button class="mini" data-inside="${esc(sel)}" title="The business behind it: what it sells, keeps, owes, and how rough its past has been">${ic('pie', 13)}Look inside</button>` : '');
   }
   if (who._h !== h) { who.innerHTML = h; who._h = h; }
   if (px._h !== x) { px.innerHTML = x; px._h = x; }
@@ -2313,9 +2608,9 @@ function renderStrip() {
     box.dataset.key = key;
     box.innerHTML = list.map(m => `<button class="ix" data-ix="${esc(m.symbol)}" title="Show ${esc(m.name)} on the chart"><div class="a"><div class="k">${esc(m.name)}</div><div class="v"></div></div><span class="sp"></span></button>`).join('');
   }
-  list.forEach((m, i) => { const b = box.children[i], c = m.prevClose ? (m.price / m.prevClose - 1) * 100 : 0, d = m.symbol === 'EURUSD=X' ? 4 : 2;
+  list.forEach((m, i) => { const b = box.children[i], now = m.prevClose ? (m.price / m.prevClose - 1) * 100 : 0, was = Math.abs(now) < 1e-7 && m.was ? m.was : null, c = was ? was.pct : now, d = m.symbol === 'EURUSD=X' ? 4 : 2;
     b.setAttribute('aria-pressed', sel === m.symbol);
-    const h = `${plain(m.price, d)}${m.symbol === '^TNX' ? '%' : ''}<span class="${cls(c)}">${arrow(c)} ${pct(c)}</span>`, v = b.querySelector('.v'), sp = b.querySelector('.sp'), s = sparkSvg(m.spark, m.prevClose, 72);
+    const h = `${plain(m.price, d)}${m.symbol === '^TNX' ? '%' : ''}<span class="${cls(c)}">${arrow(c)} ${pct(c)}${was ? `<small class="was" title="The last full session; today’s has not begun">${esc(was.day)}</small>` : ''}</span>`, v = b.querySelector('.v'), sp = b.querySelector('.sp'), s = sparkSvg(m.spark, m.prevClose, 72);
     if (v._h !== h) { v.innerHTML = h; v._h = h; }
     if (sp._h !== s) { sp.innerHTML = s; sp._h = s; } });
 }
@@ -2701,7 +2996,7 @@ function reloadChart() { hovering = false; if (H) $('chart').classList.add('busy
 let beat = 0;
 async function refresh() {
   try { const n = beat++;
-    if (n % 12 === 0) { loadMarket(); loadInsights(); loadDetail(); if (view === 'analysis' || view === 'plan' || view === 'lab') loadAnalysis(); if (view === 'lab') labLoad(); if (view === 'journey') loadJourney(); if (view === 'next' || view === 'overview') loadNext(); if (view === 'learn') loadLearn(); }
+    if (n % 12 === 0) { loadMarket(); loadInsights(); loadDetail(); if (view === 'analysis' || view === 'plan' || view === 'lab') loadAnalysis(); if (view === 'lab') labLoad(); if (view === 'journey') { loadJourney(); loadPast(); } if (view === 'next' || view === 'overview') loadNext(); if (view === 'learn') loadLearn(); if (view === 'inside') loadInside(); }
     if (n % 60 === 0 && view === 'overview') loadLearn();
     if (n % 6 === 0 && view === 'markets') loadWorld();
     if (n % 120 === 0) loadCalendar();
@@ -2743,7 +3038,8 @@ $('holdCard').querySelector('thead').onclick = e => {
 };
 $('plTabs').onclick = e => { const p = e.target.dataset.pl; if (p) { plMode = p; store.set('pl', p); render(); } };
 $('selActs').onclick = async e => {
-  const t = e.target.closest('[data-trade]'), s = e.target.closest('[data-star]'), b = e.target.closest('[data-bell]');
+  const t = e.target.closest('[data-trade]'), s = e.target.closest('[data-star]'), b = e.target.closest('[data-bell]'), ins = e.target.closest('[data-inside]');
+  if (ins) return inOpen(ins.dataset.inside);
   if (t) openTrade(t.dataset.trade);
   if (s) try { const sym = s.dataset.star, on = S.watch.some(w => w.symbol === sym);
     setState(on ? await api('/api/watch/' + encodeURIComponent(sym), { method: 'DELETE' }) : await post('/api/watch', { symbol: sym }));
@@ -2839,7 +3135,7 @@ $('cancel').onclick = () => $('dlg').close();
 $('seg').onclick = e => e.target.dataset.t && !e.target.disabled && setType(e.target.dataset.t);
 $('fSym').onchange = symChanged;
 ['fQty', 'fPrice', 'fFee', 'fAmt'].forEach(id => $(id).oninput = updateSum);
-const afterLedger = () => { reloadChart(); loadInsights(); loadCalendar(); anAt = 0; wAt = 0; labKey = null; jLoadAt = 0; loadNext(true); if (view === 'journey') loadJourney(true); if (view === 'markets') loadWorld(); else if (view === 'learn') loadLearn(true); else if (view !== 'overview') loadAnalysis(); if (view === 'lab') labLoad(); lnAt = 0; };
+const afterLedger = () => { reloadChart(); loadInsights(); loadCalendar(); anAt = 0; wAt = 0; labKey = null; jLoadAt = 0; loadNext(true); if (view === 'journey') loadJourney(true); if (view === 'markets') loadWorld(); else if (view === 'learn') loadLearn(true); else if (view === 'inside') { IN.all = null; IN.one = {}; loadInside(true); } else if (view !== 'overview') loadAnalysis(); if (view === 'lab') labLoad(); lnAt = 0; };
 
 $('form').onsubmit = async e => {
   e.preventDefault();
@@ -2924,6 +3220,7 @@ document.addEventListener('keydown', e => {
   else if (k === 'w') go('markets');
   else if (k === 'l') go('lab');
   else if (k === 'e') go('learn');
+  else if (k === 'i') go('inside');
   else if (k === 'n') toggleInbox();
   else if (k === 'f') wall(true);
   else if (view === 'journey' && (k === 'arrowleft' || k === 'arrowright') && JN?.days.length) { e.preventDefault(); jSet(jIdx() + (k === 'arrowright' ? 1 : -1)); }
@@ -2958,9 +3255,10 @@ function setView(v) {
   syncViews(); window.scrollTo(0, 0);
   if (v === 'overview') { fitTable(true); drawChart(); renderPerf(); loadNext(); renderLearnCard(); railMore(); }
   else if (v === 'markets') loadWorld();
-  else if (v === 'journey') loadJourney();
+  else if (v === 'journey') { loadJourney(); loadPast(); }
   else if (v === 'next') { nxDrawAt = 0; loadNext(); }
   else if (v === 'learn') loadLearn();
+  else if (v === 'inside') loadInside();
   else { loadAnalysis(); if (v === 'lab') labLoad(); }
   if (v !== 'journey' && jTimer) jPlay(false);
   connect();
@@ -3003,13 +3301,14 @@ async function loadAnalysis(force) {
 function renderPages(light) {
   if (!S) return;
   if (wallOn) renderWall(light);
-  if (view === 'journey') renderJourney(light);
+  if (view === 'journey') { renderJourney(light); if (!light) renderPast(); }
   else if (view === 'next') renderNext(light);
   else if (view === 'analysis') renderAnalysis();
   else if (view === 'plan') renderPlan(light);
   else if (view === 'markets') renderMarkets(light);
   else if (view === 'lab') renderLab(light);
   else if (view === 'learn') renderLearn(light);
+  else if (view === 'inside') renderInside(light);
 }
 
 // ---- analysis ----
@@ -3424,6 +3723,8 @@ function palLocal(q) {
     ['Markets', 'W', () => setView('markets'), 'wave', 'world indices europe asia rates commodities currencies crypto movers gainers losers trending open closed page'],
     ['Plan', 'P', () => setView('plan'), 'flag', 'goal projection target mix rebalance future page'],
     ['Lab', 'L', () => setView('lab'), 'trend', 'what if bought something else backtest test a mix against the past my purchases history page'],
+    ['Inside', 'I', () => setView('inside'), 'pie', 'company business sales profit margin cash debt owners history fundamentals look through what you own page'],
+    ...(S?.positions || []).map(p => [`Look inside ${label(p.symbol)}`, '', () => inOpen(p.symbol), 'pie', 'company business fundamentals ' + p.name]),
     ['Learn', 'E', () => setView('learn'), 'book', 'lessons teach explain glossary what is meaning rules patience history waiting notebook page'],
     ['Ask Claude a question', '', () => { setView('learn'); setTimeout(() => { $('lnAskCard').scrollIntoView({ block: 'center' }); $('lnQ').focus(); }, 80); }, 'chat', 'claude ai why how explain question answer learn'],
     ['Ask Claude for today’s lesson', '', () => { setView('learn'); setTimeout(() => lnAsk('lesson'), 400); }, 'spark', 'claude ai teach lesson learn daily'],
@@ -3476,7 +3777,7 @@ function palDraw() {
 function palRun(i) {
   const x = palItems.filter(x => !x.hd)[i]; if (!x) return;
   $('pal').close();
-  setTimeout(() => x.fn ? x.fn() : show(x.sym), 0);
+  setTimeout(() => x.fn ? x.fn() : view === 'inside' && !M.some(m => m.symbol === x.sym && m.group === 'index') ? inOpen(x.sym) : show(x.sym), 0);
 }
 function openPal() {
   if ($('pal').open) return;
@@ -3524,6 +3825,15 @@ function puWatch() {
     if (Date.now() % 2000 > 1000) return;
     try { const p = await api('/api/pulse'); PU = p; puAt = Date.now(); if (!p.claude.busy) { clearInterval(puPoll); puPoll = null; renderPulse(); } } catch {} }, 1000);
 }
+// each holding's day beside what the index alone would explain; what is left over is its own news
+function mkParts(you) {
+  const rows = (you.parts || []).filter(p => p.day != null); if (rows.length < 2) return '';
+  const max = Math.max(...rows.flatMap(p => [Math.abs(p.day), Math.abs(p.beta * you.bench)]), 0.5);
+  const bar = (v, col) => `<div class="t"><i style="${v < 0 ? 'right' : 'left'}:50%;width:${Math.abs(v) / max * 50}%;background:${col}"></i></div>`;
+  return `<div class="mk-parts num"><div class="r h"><span>Each of yours</span><span>Moved</span><span></span><span>The index explains</span><span>Its own</span></div>${rows.map(p => { const idx = p.beta * you.bench, own = p.day - idx;
+    return `<div class="r"><span class="n"><i class="sw" style="background:${colors[p.symbol]}"></i>${esc(label(p.symbol))}</span><span class="${cls(p.day)}">${pct(p.day)}</span>${bar(p.day, `var(--${p.day < 0 ? 'down' : 'up'})`)}<span>${pct(idx)}</span><span class="${cls(own)}"><b>${pct(own)}</b></span></div>`; }).join('')}</div>
+    <p class="note">“The index explains” is the S&amp;P 500’s move times how far that holding usually moves against it. What is left is the holding’s own news, or noise.</p>`;
+}
 function renderPulse() {
   if (!PU || view !== 'markets') return;
   const R = Object.fromEntries(PU.rows.map(r => [r.symbol, r])), s = R['^GSPC'], closed = PU.state === 'closed', when = new Date(PU.asOf * 1000);
@@ -3540,7 +3850,7 @@ function renderPulse() {
       <p>The S&amp;P 500 ${dn ? 'fell' : 'rose'} <b>${Math.abs(s.day).toFixed(2)}%</b>, <b>${times(s)}</b>.${Math.abs(z) >= 1.5 ? ` ${often[0] === 'A' ? often : `It was ${often}`}.` : ''}${R['^IXIC'] ? ` The Nasdaq, heavier in technology, ${R['^IXIC'].day < 0 ? 'fell' : 'rose'} ${Math.abs(R['^IXIC'].day).toFixed(2)}%.` : ''}</p>`
       + (v ? `<p>The VIX, which shows how nervous traders are, ${v.level >= v.prev ? 'rose' : 'fell'} to <b>${v.level.toFixed(1)}</b>: ${zone}, higher than on ${v.below}% of days in the past ${v.years} years.${t ? ` The 10-year Treasury yield ${t.day < 0 ? 'fell' : 'rose'} ${Math.abs(t.day).toFixed(2)} points to ${t.price.toFixed(2)}%${z <= -1 && t.z <= -1 ? ', as money moved into government bonds, the usual shelter' : z <= -1 && t.z >= 1 ? ', so bonds fell with stocks and gave no shelter' : ''}.` : ''}</p>` : '')
       + (live.length ? `<p>${up + down === 0 || best.pct === worst.pct ? '' : `${down === live.length ? `All ${live.length} parts of the market fell` : up === live.length ? `All ${live.length} parts of the market rose` : `${down} of the ${live.length} parts of the market fell`}; ${esc(best.name.toLowerCase())} did best (${pct(best.pct)}) and ${esc(worst.name.toLowerCase())} ${worst.pct > 0 ? 'least well' : 'worst'} (${pct(worst.pct)}).`}${odd.length ? ` ${up + down === 0 || best.pct === worst.pct ? 'Out' : 'Also out'} of the ordinary: ${words(odd.map(r => `${esc(r.name.split(' · ')[0])} ${mv(r)}`))}.` : ''}</p>` : '')
-      + (you && Math.abs(you.bench) >= 0.25 ? `<div class="mk-you num">${[['The S&amp;P 500', pct(you.bench), 'last session'], ['Your holdings usually move', you.beta.toFixed(1) + '×', 'as far as the index'], ['So to be expected', pct(you.expected), 'for your holdings'], ['They moved', `<span class="${cls(you.day)}">${pct(you.day)}</span>`, Math.abs(you.day - you.expected) < Math.max(0.6, Math.abs(you.expected) * 0.2) ? 'about what the index implied' : (you.day < you.expected ? 'worse than the index implied' : 'better than the index implied')]].map(([k, val, sub]) => `<div class="st"><div class="k">${k}</div><div class="v">${val}</div><div class="s">${sub}</div></div>`).join('')}</div>` : '')); }
+      + (you && Math.abs(you.bench) >= 0.25 ? `<div class="mk-you num">${[['The S&amp;P 500', pct(you.bench), 'last session'], ['Your holdings usually move', you.beta.toFixed(1) + '×', 'as far as the index'], ['So to be expected', pct(you.expected), 'for your holdings'], ['They moved', `<span class="${cls(you.day)}">${pct(you.day)}</span>`, Math.abs(you.day - you.expected) < Math.max(0.6, Math.abs(you.expected) * 0.2) ? 'about what the index implied' : (you.day < you.expected ? 'worse than the index implied' : 'better than the index implied')]].map(([k, val, sub]) => `<div class="st"><div class="k">${k}</div><div class="v">${val}</div><div class="s">${sub}</div></div>`).join('')}</div>${mkParts(you)}` : '')); }
   // ---- Claude's brief ----
   { const c = PU.claude, b = c.brief, old = b && b.asOf !== PU.asOf, ago = b && aiAgo(b.at), list = (t, xs) => xs.length ? `<h3>${t}</h3><ul>${xs.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : '';
     put($('mkAi'), (c.busy ? `<div class="ai-busy" role="status"><i class="spin"></i><b>Claude is reading the markets…</b><span class="num" id="mkSecs"></span></div>` : '')
@@ -5218,11 +5528,12 @@ const lnBars = (rows, max) => { const m = max || Math.max(...rows.map(r => r.v),
 const lnHold = (f, key, text, extra = []) => lnBars([...f.pos.filter(p => p[key] != null).map(p => ({ k: esc(label(p.symbol)), v: Math.max(p[key], 0), t: text(p[key]), sw: colors[p.symbol], col: colors[p.symbol] })), ...extra]);
 
 const LN_CH = [['What you own', ['share', 'fraction', 'cap', 'fund', 'overlap']], ['What it is worth', ['paper', 'price', 'pe', 'dividend', 'earnings', 'analysts']],
-  ['How it moves', ['swing', 'beta', 'together', 'concentration', 'fall', 'currency']], ['How you buy', ['averaging', 'costs', 'benchmark', 'rebalance', 'selling']],
+  ['Inside a company', ['margins', 'earn', 'expects', 'bank', 'owners', 'ride']],
+  ['How it moves', ['swing', 'beta', 'together', 'concentration', 'fall', 'currency']], ['How you buy', ['averaging', 'costs', 'benchmark', 'rebalance', 'selling', 'record']],
   ['Time', ['patience', 'corrections', 'bestdays', 'compound', 'single']], ['Reading the market', ['vix', 'rates', 'sectors']]];
 // when your entries first showed each thing, and what is said while they have not
 const LN_MET = {
-  share: ['the day of your first buy', 'record a buy and this one fills in'], fraction: ['your first buy of part of a share', 'so far you have only bought whole shares'],
+  share: ['the day of your first buy', 'record a buy and this one fills in'], past: ['since Folio read your older trading', 'Folio has not been given your older trading'], company: ['the day you first bought a single company', 'you hold no single company yet'], fraction: ['your first buy of part of a share', 'so far you have only bought whole shares'],
   fund: ['the day you bought your first fund', 'you hold no fund yet'], overlap: ['when a fund joined companies you already held', 'it starts once you hold a fund beside single companies'],
   dividend: ['your first dividend', 'no dividend has reached you yet'], earnings: ['the first results published while you held', 'no results have come out while you held'],
   month: ['a month in, with enough history to measure', 'Folio needs about a month of your history'], second: ['your second holding', 'you hold one thing so far'],
@@ -5230,10 +5541,81 @@ const LN_MET = {
   repeat: ['the first time you bought something again', 'you have not bought the same thing twice yet'], target: ['since you set a target mix', 'you have not set a target mix'],
   sale: ['your first sale', 'you have not sold anything'],
 };
-const LN_PAGE = { overview: 'the Overview', journey: 'Journey', next: 'Next', markets: 'Markets', analysis: 'Analysis', plan: 'Plan', lab: 'the Lab', learn: 'this page' };
+const LN_PAGE = { overview: 'the Overview', journey: 'Journey', next: 'Next', markets: 'Markets', analysis: 'Analysis', plan: 'Plan', lab: 'the Lab', learn: 'this page', inside: 'Inside' };
 
 // each lesson: a line for the path (tease), the idea, the same idea in your own figures (you), a caution (mind), where Folio shows it (go), and a question to take further (ask)
+const lin = f => (f.inside?.rows || []).filter(r => r.kind === 'company'), lnInside = '<p>The companies’ own accounts aren’t answering right now. This fills in when they do.</p>';
+// what a sale means for tax where you live, once Folio has been told where that is
+const lnTax = f => { const h = LN.homes?.[LN.home], big = lin(f).filter(r => r.part).sort((a, b) => b.part - a.part)[0];
+  const pick = `<p class="note ln-home">Tax where you live: ${Object.entries(LN.homes || {}).map(([k, v]) => `<button class="mini" type="button" data-home="${k}" aria-pressed="${LN.home === k}">${esc(v.name)}</button>`).join(' ')} <button class="mini" type="button" data-home="" aria-pressed="${!h}">Somewhere else</button></p>`;
+  if (!h) return `<p>Whether a sale brings a tax bill depends on where you live, and Folio has not been told. It leaves tax out of every figure it shows.</p>${pick}`;
+  return `<p>In ${esc(h.name)}, a gain on listed shares is not taxed while you hold less than <b>${h.limit}%</b> of the company.${big ? ` Your largest slice is one part in <b class="pv">${lcount(1 / big.part)}</b> of ${lsym(big.symbol)}, so nothing you hold comes anywhere near that line: a sale of yours would bring no tax on the gain.` : ''} A fund set up in the EU is treated the same way. ${esc(h.also)} Folio leaves tax out of every figure it shows.</p>${pick}`; };
 const LN_L = {
+  record: {
+    tease: f => f.past ? `${f.past.buys + f.past.sells} trades from ${f.past.from.slice(0, 4)} to ${f.past.last.slice(0, 4)}, and what they came to` : 'What years of your own trading show',
+    idea: ['Markets pay people for owning businesses over time. They pay nobody for being busy. Studies of real brokerage accounts keep finding the same thing: the people who trade most end up with least, and most investors earn less than the very shares and funds they traded, because of when they bought and sold.', 'The reasons are ordinary. A gain is pleasant to take, so winners are sold early. A loss hurts to settle, so losers are kept and grow. One large bet can undo a hundred small good decisions. None of this needs poor judgement about companies. It is how people are built, and the cure is a few rules made in a calm moment and kept in a nervous one.'],
+    you: f => { const a = f.past; if (!a) return '<p>Folio has no older trading of yours to read. If your broker can give you a statement of the whole account, it can be brought in from the command line; the README says how.</p>';
+      const aw = a.won.n ? a.won.sum / a.won.n : 0, al = a.lost.n ? -a.lost.sum / a.lost.n : 0, y1 = a.after.y1, sp = a.same[0], days = new Set(S.transactions.filter(t => t.type === 'buy').map(t => t.date)).size;
+      return `<p>Between ${lday(a.from)} and ${lday(a.last)} you made <b>${a.buys + a.sells} trades</b> in ${a.symbols} stocks and ended <b class="pv ${cls(a.result)}">${paSg(a.result, 0)}</b>.${sp ? ` The same deposits and withdrawals, made in the S&amp;P 500 on the same days, would have ended <b class="pv">${paSg(sp.end - a.net, 0)}</b>.` : ''}</p>`
+        + `<p><b>${a.won.n} of ${a.won.n + a.lost.n}</b> sales made money, yet an average loss (<span class="pv">${usd(al, 0)}</span>) was ${(al / Math.max(aw, 0.01)).toFixed(1)} times an average gain (<span class="pv">${usd(aw, 0)}</span>). Half of everything you bought was sold within <b>${paDays(a.heldMid)}</b>.${y1.n ? ` A year after you sold, the price was higher ${p1(y1.higher / y1.n * 100, 0)} of the time.` : ''}</p>`
+        + `<p>Since ${lday(a.until)} you have bought on ${many(days, 'day')}${f.sales ? '' : ' and sold nothing'}: already a different record.</p>`; },
+    mind: 'A record says what happened, not what would have happened. Some of those sales did spare you a fall, and nobody could have known which ones in advance.',
+    go: ['journey', 'See the years before', 'paHeroCard'], ask: 'Which simple rules would have prevented most of the loss in my old trading record?' },
+  margins: {
+    tease: f => { const r = lin(f).filter(r => r.year?.revenue > 0 && r.year.net != null); return r.length ? r.slice(0, 3).map(r => `${label(r.symbol)} ${r.year.net < 0 ? 'loses' : 'keeps'} ${usd(Math.abs(r.year.net) / r.year.revenue * 100, 0)} of each $100`).join(' · ') : 'What is left of each $100 a company sells'; },
+    idea: ['Sales are what customers pay a company. Profit is what is left once everything has been paid for: the materials and wages that go into what it sells, research, advertising, offices, interest on its loans, and tax.', 'What is left of each $100 of sales is the <b>profit margin</b>. A company that sells software or chip designs can keep $30 or more, because one more copy costs it almost nothing to make. A car maker or a shop keeps a few dollars, because every sale needs steel, parts and people. A thin margin is not a fault, but it leaves little room when prices fall or costs rise.'],
+    you: f => { const r = lin(f).filter(r => r.year?.revenue > 0 && r.year.net != null); if (!r.length) return f.inside ? '<p>You hold no single company whose accounts Folio can read. A fund holds hundreds, each with a margin of its own.</p>' : lnInside;
+      const big = r[0], y = big.year, per = k => y[k] / y.revenue * 100, yr = y.date.slice(5, 7) <= '03' ? +y.date.slice(0, 4) - 1 : +y.date.slice(0, 4);
+      return `<p>In ${yr} ${lsym(big.symbol)} took in ${inBig(y.revenue)}.${y.cost != null ? ` Of each $100, <b>${usd(per('cost'), 0)}</b> went on making what it sells${y.rnd ? `, ${usd(per('rnd'), 0)} on research` : ''}${y.sga ? ` and ${usd(per('sga'), 0)} on selling and running the company` : ''}.` : ''} ${y.net >= 0 ? `After interest, tax and the rest, <b>${usd(per('net'))}</b> was left as profit.` : `It spent more than it took in, and lost <b>${usd(-per('net'))}</b> on each $100.`}</p>`
+        + (r.length > 1 ? inPm(r.map(x => ({ k: esc(label(x.symbol)), v: x.year.net / x.year.revenue * 100, t: (x.year.net < 0 ? '−' : '') + usd(Math.abs(x.year.net) / x.year.revenue * 100), sw: colors[x.symbol], col: x.year.net < 0 ? null : colors[x.symbol] }))) + '<p class="note">Kept of each $100 of sales, in each company’s last full year.</p>' : ''); },
+    mind: 'One year’s margin can mislead: a tax credit, a one-off sale or a single bad quarter moves it. How it has changed over several years says more, and the Inside page draws that.',
+    go: ['inside', 'See where each $100 goes'], ask: 'Why does one of my companies keep so much more of each sale than another?' },
+  earn: {
+    tease: f => f.inside?.per100 != null ? `$100 of your holdings earns ${usd(f.inside.per100)} a year` : 'Your slice of the profit', 
+    idea: ['A share is a slice of a business, so a slice of everything it earns is yours, whether or not any of it is paid out. Divide a year of profit by the price of the whole company and you get what each $100 of shares earns in a year. It is called the <b>earnings yield</b>, and it is the P/E ratio turned upside down.', 'That makes shares comparable with other places money can go. A government bond pays a fixed amount with no risk. A share’s earnings are uncertain, but they can grow. When shares earn less on $100 than a safe bond pays, buyers are saying they expect those earnings to grow by enough to make up the difference.'],
+    you: f => { const a = f.inside; if (!a || a.per100 == null) return lnInside;
+      const bars = [{ k: 'Your holdings', v: a.per100, t: usd(a.per100), me: 1, col: 'var(--accent)' }, ...(a.market.ey ? [{ k: 'The S&amp;P 500', v: a.market.ey, t: usd(a.market.ey) }] : []), ...(a.market.ten ? [{ k: 'A 10-year US bond', v: a.market.ten, t: usd(a.market.ten) }] : []),
+        ...a.rows.filter(r => r.per100 != null).map((r, i) => ({ k: esc(lshort(r.symbol)), v: r.per100, t: (r.per100 < 0 ? '−' : '') + usd(Math.abs(r.per100)), sw: colors[r.symbol], col: r.per100 < 0 ? null : colors[r.symbol], gap: !i }))];
+      return `<p>Over their last four quarters, your slices of the businesses you hold ${a.profit >= 0 ? `earned ${lm(a.profit)}` : `lost ${lm(-a.profit)}`} on holdings worth ${lm(a.covered)}. That is <b>${a.per100 < 0 ? '−' : ''}${usd(Math.abs(a.per100))}</b> a year on each $100.${a.market.ey ? ` The S&amp;P 500 as a whole earns <b>${usd(a.market.ey)}</b>` : ''}${a.market.ten ? `, and lending to the US government for ten years pays <b>${usd(a.market.ten)}</b>` : ''}.</p>` + inPm(bars); },
+    mind: 'None of that profit reaches your account unless the company pays a dividend. It counts because the company uses it to grow, to buy back its own shares or to pay off debt, each of which should make your slice worth more in time. Should, not must.',
+    go: ['inside', 'See your holdings looked through'], ask: 'If my holdings earn less on $100 than a government bond pays, why would anyone hold them?' },
+  expects: {
+    tease: f => { const m = f.inside?.market.pe, r = lin(f).filter(r => r.pe > 0).sort((a, b) => b.pe - a.pe)[0]; return r && m && r.pe > m * 1.15 ? `${label(r.symbol)}’s price expects profit to grow ${inX(r.pe / m)}-fold` : 'How much growth is already paid for'; },
+    idea: ['A price is a statement about the future. When buyers pay 100 times a company’s yearly profit while paying about 23 times for the average large company, they are not being foolish. They expect its profit to be several times larger some years from now.', 'You can turn the sum around and ask how much growth the price already takes for granted. If exactly that growth arrives, the company has only done what was expected, and the price has no reason to rise for it. A share beats the market when the company does better than what was already expected of it. That is why a wonderful company can be a poor investment at the wrong price, and a dull one a good investment.'],
+    you: f => { const a = f.inside, m = a?.market.pe, r = lin(f); if (!a || !m || !r.length) return a && !r.length ? '<p>You hold no single company. A fund that follows the index is priced at the market’s own figure by definition.</p>' : lnInside;
+      const need = (k, n) => (Math.pow(k, 1 / n) - 1) * 100;
+      return `<p>Buyers pay about <b>${inX(m)} times</b> a year of profit for the S&amp;P 500 as a whole. Holding today’s prices still, this is what each of your companies would have to do to stand at that same figure:</p>`
+        + r.map(x => { const nm = cap1(lsym(x.symbol));
+          if (x.pe > 0) { const k = x.pe / m; return k > 1.15 ? `<p>${nm} goes for <b>${inX(x.pe)} times</b> its profit, so its profit has to become <b>${inX(k)} times</b> what it is. Over five years that is growth of <b>${need(k, 5) >= 1000 ? 'more than 1,000%' : p1(need(k, 5), 0)} a year</b>; over ten, ${p1(need(k, 10), 0)} a year.</p>` : k < 0.85 ? `<p>${nm} goes for <b>${inX(x.pe)} times</b> its profit, less than the market: buyers expect its profit to stall or fall.</p>` : `<p>${nm} goes for <b>${inX(x.pe)} times</b> its profit, about the market’s own figure.</p>`; }
+          return x.ps ? `<p>${nm} earns no profit yet, so its price cannot be held against one. Buyers pay <b>${inX(x.ps)} times</b> its yearly sales${a.market.ps ? `, against ${inX(a.market.ps)} for the market` : ''}: the whole price rests on what it may earn later.</p>` : ''; }).join(''); },
+    mind: 'The sum uses the market’s own multiple as the yardstick. A company that grows quickly for a long time deserves a higher one, so read the result as “how much has to go right”, not as a target or a verdict.',
+    go: ['inside', 'See what each price expects'], ask: 'What would have to go right for the growth my holdings’ prices expect to actually happen?' },
+  bank: {
+    tease: f => { const r = lin(f).filter(r => r.co?.cash != null)[0]; return r ? `${label(r.symbol)}: ${inB(r.co.cash)} in cash, ${inB(r.co.debt || 0)} owed` : 'What a company has, and what it owes'; },
+    idea: ['Whether a company makes a profit is one question; whether it can pay its bills is another. <b>Cash</b> is what it has in the bank and can spend tomorrow. <b>Debt</b> is what it has borrowed and must pay back with interest, in good years and bad.', 'A company with more cash than debt can sit out a bad stretch, keep investing and wait. One with heavy debt has to keep earning, or borrow again on whatever terms it is offered. <b>Free cash flow</b> is the cash a business brings in after paying for everything, new factories included. A company can report a profit and still be spending more cash than it takes in, which is common while it is building.'],
+    you: f => { const r = lin(f).filter(r => r.co?.cash != null); if (!r.length) return f.inside ? '<p>You hold no single company whose accounts Folio can read.</p>' : lnInside;
+      return r.map(x => { const c = x.co, net = c.cash - (c.debt || 0);
+        return `<p>${cap1(lsym(x.symbol))} has <b>${inBig(c.cash)}</b> in cash and owes <b>${inBig(c.debt || 0)}</b>${net >= 0 ? `: it could repay everything and keep ${inBig(net)}` : `: ${inBig(-net)} more than it has`}.${c.fcf != null ? (c.fcf >= 0 ? ` Over the last four quarters it brought in ${inBig(c.fcf)} more cash than it spent.` : ` Over the last four quarters it spent ${inBig(-c.fcf)} more cash than it brought in${c.cash ? `, a pace its cash could keep up for about ${inX(c.cash / -c.fcf)} years` : ''}.`) : ''}${x.cash != null ? ` Behind your shares sit ${lm(x.cash)} of that cash and ${lm(x.debt || 0)} of that debt.` : ''}</p>`; }).join(''); },
+    mind: 'Debt is not bad in itself. Borrowing cheaply to build something that earns more is how many good businesses grow. What matters is whether the profit covers it comfortably.',
+    go: ['inside', 'See each company’s cash and debt'], ask: 'Could any of my companies run short of money, and what would happen to my shares if one did?' },
+  owners: {
+    tease: f => { const r = lin(f).filter(r => r.co?.insiders != null).sort((a, b) => b.co.insiders - a.co.insiders)[0]; return r ? `Insiders hold ${p1(r.co.insiders, 0)} of ${label(r.symbol)}` : 'Who holds the other shares'; },
+    idea: ['Every share belongs to someone. <b>Insiders</b> are founders, directors and managers. <b>Institutions</b> are pension funds, index funds and insurers, and they hold most of the shares of large companies. The rest belongs to people like you.', 'Who holds a company shapes how it behaves. Founders with a large stake gain and lose with you, and can also decide almost alone. Index funds hold because they must, and rarely sell. And some people bet against a company by <b>selling short</b>: they borrow shares, sell them, and hope to buy them back cheaper. If the price rises instead they have to buy at a loss, which can push it up faster still.'],
+    you: f => { const r = lin(f).filter(r => r.co?.insiders != null || r.co?.institutions != null); if (!r.length) return f.inside ? '<p>You hold no single company. Through a fund you are one of the “institutions” in every company it holds.</p>' : lnInside;
+      return r.map(x => { const c = x.co, n = x.part ? 1 / x.part : null;
+        return `<p>${cap1(lsym(x.symbol))}: insiders hold <b>${p1(c.insiders || 0, 0)}</b>, funds and institutions <b>${p1(c.institutions || 0, 0)}</b>${c.short != null ? `, and ${p1(c.short, 1)} of the freely traded shares are sold short` : ''}.${n ? ` Your holding is one part in <b class="pv">${n >= 1e9 ? (n / 1e9).toFixed(1) + ' billion' : n >= 1e6 ? (n / 1e6).toFixed(1) + ' million' : Math.round(n).toLocaleString('en-US')}</b>.` : ''}</p>`; }).join('')
+        + (lfn(f).length ? `<p>Through ${lnm(lfn(f)[0])} you also sit among the institutions of every company it holds.</p>` : ''); },
+    mind: 'These figures reach the public weeks or months late, and none of them says where the price goes. A crowd of short sellers has been wrong as often as right.',
+    go: ['inside', 'See who owns each company'], ask: 'Does it matter for me that insiders own a large part of one of my companies?' },
+  ride: {
+    tease: f => { const r = lin(f).filter(r => r.ride?.years >= 1).sort((a, b) => a.ride.deepest - b.ride.deepest)[0]; return r ? `${label(r.symbol)} once fell ${p1(-r.ride.deepest, 0)} and ${r.ride.from < -1 ? 'is still here' : 'came back'}` : 'What a single share puts its owners through'; },
+    idea: ['The index is hundreds of companies, and when one fails another takes its place. That is why the index has always come back. A single company has no such net: its history is its own.', 'Even the companies that turned out best gave their owners terrible stretches. Falls of half or more, lasting years, are ordinary in the past of the biggest winners. Anyone who held one through its whole rise sat through those without knowing how it would end. And for each company that came back there are others that never did.'],
+    you: f => { const r = lin(f).filter(r => r.ride); if (!r.length) return f.inside ? '<p>You hold no single company. A broad fund’s history is the index’s, which the lessons under Time describe.</p>' : lnInside;
+      return r.map(x => { const d = x.ride, nm = cap1(lsym(x.symbol));
+        if (d.years < 1) return `<p>${nm} has only traded since ${lday(d.since)}, too short a time to say how it behaves. Its deepest fall from a high so far is <b>${pct(d.deepest, 0)}</b>${x.value ? `, which on today’s holding would be ${lm(-x.value * d.deepest / 100)}` : ''}.</p>`;
+        return `<p>${nm} has grown <b>${inX(d.grew)}-fold</b> in ${d.years.toFixed(0)} years. On the way it fell by ${d.cut}% or more <b>${many(d.falls, 'time')}</b>${d.halved ? `, by half or more ${many(d.halved, 'time')}` : ''}, and at worst by <b>${p1(-d.deepest, 0)}</b>.${d.year ? ` Any one year ended ahead ${p1(d.year.ahead, 0)} of the time; the worst lost ${p1(-d.year.worst, 0)}.` : ''} A fall like its worst would take your holding from ${lm(x.value)} to ${lm(x.value * (1 + d.deepest / 100))}.</p>`; }).join(''); },
+    mind: 'These are the histories of companies that lasted long enough for you to buy them. They show how rough the ride can be, not that it ends well.',
+    go: ['inside', 'See each one’s whole history'], ask: 'How should I think about a holding that has fallen by half several times in its past?' },
   share: {
     tease: f => { const p = leq(f).find(p => p.shares); return p ? `${lqty(p.qty)} of ${label(p.symbol)}’s ${lcount(p.shares)} shares` : ''; }, pv: 1,
     idea: ['A company is cut into equal parts called shares, and whoever holds a share owns that part of the company: its factories, its cash, its future profits.', 'Buying a share lends the company nothing and pays you nothing by itself. You own a slice, and the slice is worth whatever the next buyer will pay for it.'],
@@ -5407,7 +5789,7 @@ const LN_L = {
   selling: {
     tease: f => f.sales ? `${many(f.sales, 'sale')}, ${lsg(f.realized)} settled` : `No sales in ${many(f.held.days, 'day')}`, pv: 1,
     idea: ['Selling turns a result on paper into a settled one, and two things follow. The first is tax, which in many countries is counted on settled gains, so a sale can bring a bill that holding would not. The second is that you now have to decide when to come back in, which means being right twice.', 'There are sound reasons to sell: needing the money, a holding grown beyond what you meant it to be, or a changed view of the company. A lower price, by itself, tells you what others think today, not what the company is worth.'],
-    you: f => f.sales ? `<p>You have sold ${many(f.sales, 'time')} so far, and those sales settled <b class="pv ${cls(f.realized)}">${lsg(f.realized)}</b>.</p>` : `<p>You have not sold anything in the ${many(f.held.days, 'day')} since your first entry. Nothing is settled: all of your <b class="pv ${cls(f.pl)}">${lsg(f.pl)}</b> is still on paper.</p>`,
+    you: f => (f.sales ? `<p>You have sold ${many(f.sales, 'time')} so far, and those sales settled <b class="pv ${cls(f.realized)}">${lsg(f.realized)}</b>.</p>` : `<p>You have not sold anything in the ${many(f.held.days, 'day')} since your first entry. Nothing is settled: all of your <b class="pv ${cls(f.pl)}">${lsg(f.pl)}</b> is still on paper.</p>`) + lnTax(f),
     go: ['journey', 'See every purchase, scored'], ask: 'What questions should I ask myself before I ever sell something?' },
   patience: {
     tease: (f, g) => g ? `Ahead in ${p1(g.odds[3].ahead, 0)} of years, ${p1(g.odds[7].ahead, 0)} of 20-year stretches` : 'Time in the market',
@@ -5658,7 +6040,7 @@ $('learn').addEventListener('click', e => {
   if (b.dataset.l) lnOpen(b.dataset.l, true);
   else if (b.dataset.ask) lnAsk('ask', { question: b.dataset.ask, about: b.dataset.about || undefined });
   else if ('lesson' in b.dataset) lnAsk('lesson');
-  else if (b.dataset.go) { const at = b.dataset.at; if (b.dataset.go !== 'learn') go(b.dataset.go); if (at) setTimeout(() => $(at)?.scrollIntoView({ block: 'center', behavior: 'smooth' }), b.dataset.go === 'learn' ? 0 : 350); }
+  else if (b.dataset.go) { const at = b.dataset.at; if (at?.startsWith('pa')) { jTab = 'past'; store.set('jtab', 'past'); paKey = ''; } if (b.dataset.go !== 'learn') go(b.dataset.go); if (at) setTimeout(() => $(at)?.scrollIntoView({ block: 'center', behavior: 'smooth' }), b.dataset.go === 'learn' ? 0 : 350); }
   else if (b.dataset.drop) lnPut({ drop: b.dataset.drop });
   else if (b.dataset.rule) lnPut({ rules: LN.rules.filter((_, i) => i !== +b.dataset.rule) });
 });
@@ -5668,7 +6050,8 @@ $('lnRuleForm').onsubmit = e => { e.preventDefault(); const r = $('lnRule').valu
 
 // a small "?" on cards elsewhere: the lesson behind the figure, with your numbers, where you are looking
 const LN_AT = { holdCard: 'paper', calCard: 'earnings', rrCard: 'swing', riskCard: 'concentration', corrCard: 'together', ddCard: 'fall', stressCard: 'corrections', secCard: 'sectors', mktCard: 'sectors', goalCard: 'compound', mixCard: 'rebalance',
-  mkOddCard: 'swing', mkFearCard: 'vix', mkSecCard: 'sectors', mkCurveCard: 'rates', clockCard: 'price', labCard: 'benchmark', jLotCard: 'averaging', nxBetCard: 'concentration', nxHabitCard: 'averaging', nxRoadCard: 'rebalance' };
+  mkOddCard: 'swing', mkFearCard: 'vix', mkSecCard: 'sectors', mkCurveCard: 'rates', clockCard: 'price', labCard: 'benchmark', jLotCard: 'averaging', nxBetCard: 'concentration', nxHabitCard: 'averaging', nxRoadCard: 'rebalance',
+  inAllCard: 'earn', inOwnAllCard: 'overlap', inSecAllCard: 'sectors', inMoneyCard: 'margins', inPriceCard: 'expects', inBankCard: 'bank', inOwnCard: 'owners', inRideCard: 'ride', inRepCard: 'earnings', inFitCard: 'together', inTopCard: 'fund' };
 for (const [card, id] of Object.entries(LN_AT)) $(card)?.querySelector('h2')?.insertAdjacentHTML('beforeend', `<button class="lrn" type="button" data-lrn="${id}" title="What is this? The idea behind it, in your own figures" aria-label="What is this?" aria-expanded="false">${ic('help', 15)}</button>`);
 let lnPopBtn = null;
 function lnPopClose() { $('lnPop').hidden = true; lnPopBtn?.setAttribute('aria-expanded', 'false'); lnPopBtn = null; }
@@ -5686,10 +6069,518 @@ async function lnPop(btn) {
 }
 document.addEventListener('click', e => {
   const b = e.target.closest('.lrn'); if (b) { e.preventDefault(); e.stopPropagation(); return void lnPop(b); }
+  const hm = e.target.closest('[data-home]'); if (hm && LN) return void lnPut({ home: hm.dataset.home });
   const o = e.target.closest('#lnPop [data-open]'); if (o) { lnPopClose(); lnOpen(o.dataset.open); go('learn'); return; }
   if (!$('lnPop').hidden && !e.target.closest('#lnPop')) lnPopClose();
 });
 addEventListener('scroll', () => { if (!$('lnPop').hidden) lnPopClose(); }, { passive: true });
+
+// ================= the years before: older trading, read from a broker's statement =================
+let PA = null, paAt = 0, paKey = '', jTab = /^#\/journey\/before/.test(location.hash) ? 'past' : store.get('jtab', 'now');  // /#/journey/before opens the years before
+const paM = n => `<b class="pv">${usd(Math.abs(n), Math.abs(n) >= 1000 ? 0 : 2)}</b>`;
+const paSg = (n, d) => `${n > 0.004 ? '+' : n < -0.004 ? '−' : ''}${usd(Math.abs(n), d ?? (Math.abs(n) >= 1000 ? 0 : 2))}`;
+const paDays = d => d === 0 ? 'the same day' : d < 14 ? many(d, 'day') : d < 70 ? many(Math.round(d / 7), 'week') : many(Math.round(d / 30.4), 'month');
+async function loadPast(force) {
+  if (!force && PA && Date.now() - paAt < 600000) return renderPast();
+  try { PA = await api('/api/past'); paAt = Date.now(); } catch { if (!PA) PA = { none: true }; }
+  renderPast();
+}
+function jSetTab(t) { jTab = t; store.set('jtab', t); renderPast(); if (t === 'now') { jDrawAt = 0; renderJourney(); } scrollTo(0, 0); }
+$('jTabs').onclick = e => { const b = e.target.closest('[data-jt]'); if (b) jSetTab(b.dataset.jt); };
+$('journey').addEventListener('click', e => {
+  const r = e.target.closest('.pa [data-in]'); if (r) return inOpen(r.dataset.in);
+  const a = e.target.closest('.pa [data-ask]'); if (a) { const q = a.dataset.ask; setView('learn'); let n = 0; const run = () => LN ? lnAsk('ask', { question: q, about: 'record' }) : ++n < 40 && setTimeout(run, 300); run(); }
+});
+function renderPast() {
+  const has = PA && !PA.none, tab = has && jTab === 'past' ? 'past' : 'now', a = PA;
+  $('jTabs').hidden = !has; $('journey').dataset.tab = tab;
+  if (!has) return;
+  $('jTabNow').setAttribute('aria-pressed', tab === 'now'); $('jTabPast').setAttribute('aria-pressed', tab === 'past');
+  put($('jTabNow'), `This journey<span class="flat" style="font-weight:400"> · since ${isoDay(a.until, { month: 'short', year: 'numeric' })}</span>`);
+  put($('jTabPast'), `The years before<span class="flat" style="font-weight:400"> · ${a.from.slice(0, 4)} to ${a.last.slice(0, 4)}</span>`);
+  if (tab !== 'past' || view !== 'journey' || !S) return;  // the ledger may still be on its way
+  const key = [a.at, a.to, cur, innerWidth, S.transactions.length].join('|'); if (key === paKey) return;
+  const my = s => isoDay(s, { month: 'long', year: 'numeric' }), yrs = Math.max(1, Math.round((new Date(a.last) - new Date(a.from)) / 31557600e3)), lost = a.result < 0, trades = a.buys + a.sells;
+  const W = a.worst[0], B = a.best[0], avgWin = a.won.n ? a.won.sum / a.won.n : 0, avgLoss = a.lost.n ? -a.lost.sum / a.lost.n : 0;
+  put($('paTag'), `${my(a.from)} to ${my(a.last)} · from your broker’s statement`);
+  // ---- in words ----
+  put($('paHero'), `<p class="mk-head">${cap1(many(yrs, 'year'))} of trading, ${trades} trades, and ${paM(a.result)} ${lost ? 'lost' : 'gained'}</p>`
+    + `<p>Between ${my(a.from)} and ${my(a.last)} you bought <b>${a.buys} times</b> and sold <b>${a.sells} times</b>, in ${many(a.symbols, 'different stock')}, on ${many(a.days, 'day')}. Money went in and out often: ${paM(a.put)} went in over those years and ${paM(a.out)} came back out. What ${lost ? 'did not come back' : 'came back on top'} is the result: ${paM(a.result)}.</p>`
+    + `<p>Altogether you bought ${paM(a.turnover)} worth of shares, so the same dollars went round many times, and the ${lost ? 'loss' : 'gain'} is <b>${p1(Math.abs(a.result) / a.turnover * 100, 1)}</b> of everything you bought. Your sales settled <span class="pv ${cls(a.realized)}">${paSg(a.realized)}</span>, dividends brought ${paM(a.divs)}, and fees took ${paM(a.fees)}.</p>`
+    + `<div class="in-facts num"><div><span>Put in</span><b class="pv">${usd(a.put, 0)}</b><small>over ${many(yrs, 'year')}</small></div><div><span>Taken out</span><b class="pv">${usd(a.out, 0)}</b><small>${p1(a.out / a.put * 100, 0)} of it</small></div><div><span>Shares bought</span><b class="pv">${usd(a.turnover, 0)}</b><small>${(a.turnover / Math.max(a.net, 1)).toFixed(0)} times what stayed in</small></div>`
+    + `<div><span>Half of it was sold</span><b>within ${paDays(a.heldMid)}</b><small>nothing held ${a.spans.at(-1).n ? 'over ' + paDays(Math.max(...a.sales.map(s => s.held))) : 'over six months'}</small></div><div><span>Stocks traded</span><b>${a.symbols}</b><small>on ${many(a.days, 'day')}</small></div></div>`
+    + `<p class="note" style="margin-top:14px">Read from ${esc(a.source)}. It stands apart from your present portfolio: nothing here changes a figure on any other page.</p>`);
+  const same = a.same.map(x => ({ k: x.symbol === '^GSPC' ? 'In the S&amp;P 500' : `In ${esc(label(x.symbol))}, left alone`, v: x.end - a.net, t: `<span class="pv">${paSg(x.end - a.net)}</span>` }));
+  put($('paSame'), `<h3>The same money, on the same days</h3>${inPm([{ k: 'What happened', v: a.result, t: `<span class="pv">${paSg(a.result)}</span>`, me: 1, col: a.result < 0 ? null : 'var(--up)' }, ...same])}`
+    + `<p class="mk-say">${a.same[0] ? `Had every dollar gone into the S&amp;P 500 on the day you put it in, and come out on the day you took it out, you would have ended <b class="pv">${paSg(a.same[0].end - a.net)}</b>${Math.abs(a.same[0].end - a.net) < Math.abs(a.result) * 0.15 ? ': about where you started' : ''}. Your money was rarely in the market for long, so the market itself had little chance to help or to hurt. ${lost ? 'The loss came from the trades.' : 'The gain came from the trades.'}` : ''}${a.same[1] ? ` ${esc(label(a.same[1].symbol))} is the stock you traded most (${paM(a.rows.find(r => r.symbol === a.same[1].symbol)?.bought || 0)} bought over the years); the same money simply left in it would have ended <b class="pv">${paSg(a.same[1].end - a.net)}</b>.` : ''}</p>`);
+  // ---- what it says ----
+  const quick = a.spans.slice(0, 2).reduce((s, x) => ({ gain: s.gain + x.gain, cost: s.cost + x.cost }), { gain: 0, cost: 0 }), slow = a.spans.slice(2).reduce((s, x) => ({ gain: s.gain + x.gain, cost: s.cost + x.cost }), { gain: 0, cost: 0 });
+  const y1 = a.after.y1, nw = a.after.now, says = [];
+  if (lost && W && -W.gain >= -a.result * 0.4) { const wb = a.rows.find(r => r.symbol === W.symbol);
+    says.push(['One trade decided it', `On ${lday(W.date)} you sold ${esc(label(W.symbol))} after ${paDays(W.held)} for <b class="pv">${usd(-W.gain, 0)}</b> less than you paid. That single sale is <b>${p1(-W.gain / -a.result * 100, 0)}</b> of everything lost in ${many(yrs, 'year')}. It was also among the largest positions you ever took${wb ? ` (<span class="pv">${usd(W.amount - W.gain, 0)}</span> in one stock)` : ''}: how much rides on one idea mattered more than how many ideas were right.`]); }
+  if (a.won.n && a.lost.n) says.push([`Right ${a.won.n > a.lost.n ? 'more often than wrong' : 'less often than wrong'}, and ${lost ? 'still behind' : 'ahead'}`, `<b>${a.won.n} of ${a.won.n + a.lost.n}</b> sales made money. An average gain was <span class="pv">${usd(avgWin, 0)}</span> and an average loss <span class="pv">${usd(avgLoss, 0)}</span>, <b>${(avgLoss / Math.max(avgWin, 0.01)).toFixed(1)} times</b> as large. ${avgLoss > avgWin * 1.3 ? 'Gains were taken quickly and losses were left to grow, which is the most common pattern there is.' : 'Gains and losses were of similar size.'}`]);
+  says.push(['Nothing was given time', `Half of all the shares you bought were sold within <b>${paDays(a.heldMid)}</b>${a.spans.at(-1).n ? '' : ', and nothing was held for more than six months'}. Trades closed within a week made <span class="pv">${paSg(quick.gain)}</span> on <span class="pv">${usd(quick.cost, 0)}</span> bought: ${p1(quick.gain / Math.max(quick.cost, 1) * 100, 1)}. The ones held longer, a week to six months, ${slow.gain < 0 ? 'lost' : 'made'} <span class="pv">${usd(Math.abs(slow.gain), 0)}</span>: those were mostly positions kept because they were down.`]);
+  if (y1.n) says.push(['What you sold mostly went on to rise', `A year after a sale, the price was higher <b>${p1(y1.higher / y1.n * 100, 0)}</b> of the time, by ${pct(y1.mid, 0)} in the middle case. Today <b>${nw.higher} of ${nw.n}</b> sales look early: the middle one is ${pct(nw.mid, 0)} above where you sold. Selling was rarely what protected you.`]);
+  const hold = lf()?.held, noSale = S.transactions.every(t => t.type !== 'sell');
+  says.push(['And now', `Since ${lday(a.until)} you have bought on ${many(new Set(S.transactions.filter(t => t.type === 'buy').map(t => t.date)).size, 'day')}${noSale ? ' and sold nothing' : ''}. The oldest shares you hold are ${many(Math.round((Date.now() - new Date(a.until)) / 864e5), 'day')} old, already longer than ${a.spans.at(-1).n ? 'most' : 'anything'} in this record was kept.`, 'now']);
+  put($('paSays'), says.map(([h, t, c]) => `<li class="${c || ''}"><b class="h">${h}</b><span>${t}</span></li>`).join(''));
+  const q = `Here is my trading record from ${a.from.slice(0, 4)} to ${a.last.slice(0, 4)}. What are the main lessons in it, and which simple rules would have prevented most of the loss?`;
+  put($('paAsk'), `<button class="btn ghost" type="button" data-ask="${esc(q)}">${ic('spark', 14)}Ask Claude what this record says</button><span class="tag">It is sent these figures, not the trades themselves.</span>`);
+  // ---- year by year ----
+  const ys = a.years.filter(y => y.buys || y.sells);
+  inBarsSvg($('paYears'), ys.map(y => ({ k: String(y.y), b: y.gain, bt: paSg(y.gain, 0), tip: `<b>${y.y}</b><div class="o"><i>Sales settled</i><em>${paSg(y.gain)}</em><i>Buys and sales</i><em>${y.buys} and ${y.sells}</em><i>Shares bought</i><em>${usd(y.bought, 0)}</em></div>` })), { single: 1, h: 230, label: 'What sales settled each year' });
+  $('paYears').classList.add('pv');
+  const busy = ys.reduce((m, y) => y.bought > m.bought ? y : m), bad = ys.reduce((m, y) => y.gain < m.gain ? y : m), good = ys.reduce((m, y) => y.gain > m.gain ? y : m);
+  put($('paYearsSay'), `<b>${busy.y}</b> was the busiest year: ${many(busy.buys, 'buy')} worth <span class="pv">${usd(busy.bought, 0)}</span>. ${bad.gain < 0 ? `The most was lost in <b>${bad.y}</b> (<span class="pv">${paSg(bad.gain, 0)}</span>)` : ''}${good.gain > 0 ? `${bad.gain < 0 ? '; the best year was' : 'The best year was'} <b>${good.y}</b> (<span class="pv">${paSg(good.gain, 0)}</span>)` : ''}. The more you traded in a year, the ${ys.filter(y => y.bought > busy.bought * 0.5).every(y => y.gain < 0) ? 'more it cost' : 'more the result swung'}.`);
+  // ---- how long things were held ----
+  put($('paSpanTag'), `${a.spans.reduce((s, x) => s + x.n, 0)} purchases, followed to their sale`);
+  put($('paSpans'), inPm(a.spans.filter(x => x.n).map(x => ({ k: `${cap1(x.name)} <small class="flat">· ${x.n}</small>`, v: x.gain, t: `<span class="pv">${paSg(x.gain, 0)}</span>`, col: x.gain < 0 ? null : 'var(--up)' }))));
+  put($('paSpansSay'), a.spans.filter(x => x.n).map(x => `${cap1(x.name)}: <span class="pv">${usd(x.cost, 0)}</span> bought, ${x.wins} of ${x.n} sold at a gain, <b>${pct(x.pct, 1)}</b> overall.`).join(' ') + ' Each purchase is counted by how long it was held before it was sold.');
+  // ---- after the sale ----
+  put($('paAfterTag'), 'the price after each sale, against the price you sold at');
+  put($('paAfter'), Object.values(a.after).filter(x => x.n).map(x => { const sh = x.higher / x.n * 100;
+    return `<div class="r"><span class="k">${x.name === 'today' ? 'Today' : cap1(x.name) + ' on'}</span><div class="t"><i style="width:${sh}%"></i><span>${sh >= 30 ? `higher after ${x.higher} of ${x.n} sales` : ''}</span><b class="half"></b></div><span class="v">${pct(x.mid, 0)}</span></div>`; }).join('')
+    + '<div class="ln-odds-x"><span></span><div><span>0%</span><span>half</span><span>100%</span></div><span style="text-align:right">typical</span></div>');
+  const bk = a.back;
+  put($('paAfterSay'), `Green is the share of your sales after which the price stood higher; the figure at the right is the middle case. ${bk.n ? `After <b>${bk.n} of ${a.sells}</b> sales you bought the same stock again within a month, typically ${paDays(bk.days)} later: ${bk.higher} times at a higher price than you had sold for and ${bk.n - bk.higher} times lower. Taken together, getting back in ${bk.cost > 0 ? `cost <span class="pv">${usd(bk.cost, 0)}</span> more than staying would have` : `was <span class="pv">${usd(-bk.cost, 0)}</span> cheaper than staying`}, a small sum beside the effort.` : ''}`);
+  // ---- gains and losses ----
+  const li = s => `<div class="r"><span><b>${esc(label(s.symbol))}</b> · sold ${lday(s.date)}</span><span>held ${paDays(s.held)}</span><span class="pv ${cls(s.gain)}">${paSg(s.gain, 0)}</span></div>`;
+  put($('paWin'), `<div class="pa-two num"><div><span>${many(a.won.n, 'sale')} at a gain</span><b class="up pv">${paSg(a.won.sum, 0)}</b><small>${usd(avgWin, 0)} each on average</small></div><div><span>${many(a.lost.n, 'sale')} at a loss</span><b class="down pv">${paSg(a.lost.sum, 0)}</b><small>${usd(avgLoss, 0)} each on average</small></div></div>`
+    + `<div class="pa-list num">${a.worst.map(li).join('')}${a.best.map(li).join('')}</div>`
+    + `<p style="margin-top:12px">The three largest losses come to <span class="pv">${usd(-a.worst.reduce((s, x) => s + x.gain, 0), 0)}</span> and the three largest gains to <span class="pv">${usd(a.best.reduce((s, x) => s + x.gain, 0), 0)}</span>. ${a.sells - 6 > 0 ? `The other ${a.sells - Math.min(6, a.worst.length + a.best.length)} sales together settled <span class="pv">${paSg(a.realized - a.worst.reduce((s, x) => s + x.gain, 0) - a.best.reduce((s, x) => s + x.gain, 0), 0)}</span>: a great deal of activity for very little either way.` : ''}</p>`);
+  // ---- stock by stock ----
+  const rows = [...a.rows].sort((x, y) => y.bought - x.bought);
+  put($('paRows'), `<div class="r h"><span class="n">Stock</span><span>Bought</span><span>Result</span><span class="c2">Trades</span><span class="c2">Since you left</span><span class="go"></span></div>`
+    + rows.map(r => `<button type="button" class="r" data-in="${esc(r.symbol)}"${r.gone ? ' disabled title="It no longer trades"' : ''}><span class="n"><b style="grid-column:1/-1">${esc(label(r.symbol))}</b><small style="grid-column:1/-1">${esc(r.name === r.symbol ? (r.gone ? 'No longer trades' : '') : r.name)}</small></span><span class="pv">${usd(r.bought, 0)}</span><span class="pv ${cls(r.gain)}">${paSg(r.gain, Math.abs(r.gain) >= 100 ? 0 : 2)}</span>`
+      + `<span class="c2">${r.buys + r.sells}<small>${r.first.slice(0, 4)}${r.last.slice(0, 4) !== r.first.slice(0, 4) ? '–' + r.last.slice(2, 4) : ''}</small></span><span class="c2 ${r.since == null ? '' : cls(r.since)}">${r.since == null ? '—' : pct(r.since, 0)}</span><span class="go">${r.gone ? '' : ic('arrow', 15)}</span></button>`).join(''));
+  // ---- every sale ----
+  put($('paSalesTag'), `${a.sells} sales, newest first`);
+  const af = v => v == null ? '<span class="flat">—</span>' : `<span class="${cls(v)}">${pct(v, 0)}</span>`;
+  put($('paSales'), `<div class="r h"><span>Sold</span><span>Stock</span><span>Received</span><span>Result</span><span class="c2">Held</span><span class="c2">A year on</span><span>Today</span></div>`
+    + a.sales.map(s => `<div class="r"><span>${isoDay(s.date, { month: 'short', day: 'numeric', year: '2-digit' })}</span><span><b>${esc(label(s.symbol))}</b></span><span class="pv">${usd(s.amount, s.amount >= 1000 ? 0 : 2)}</span><span class="pv ${cls(s.gain)}">${paSg(s.gain, Math.abs(s.gain) >= 100 ? 0 : 2)}<small>${pct(s.pct, 1)}</small></span><span class="c2">${paDays(s.held)}</span><span class="c2">${af(s.after.y1)}</span><span>${af(s.after.now)}</span></div>`).join(''));
+  paKey = key;  // only once everything has been drawn
+}
+addEventListener('resize', () => { if (view === 'journey' && jTab === 'past') setTimeout(renderPast, 200); });
+
+
+// ================= inside: what is behind each thing you own =================
+let IN = { all: null, allAt: 0, one: {}, err: '', loading: false, key: '' }, inSym = /^#\/inside\/./.test(location.hash) ? decodeURIComponent(location.hash.slice(9)).toUpperCase().slice(0, 20) : store.get('inside', ''), inSpan = 'years', inPoll = null, inFindN = 0, inFindAt = -1, inFindList = [];
+const IN_ALL = ['inAllCard', 'inRowsCard', 'inOwnAllCard', 'inSecAllCard'];
+const IN_ONE = { company: ['inHeroCard', 'inMoneyCard', 'inGrowCard', 'inPriceCard', 'inBankCard', 'inOwnCard', 'inRideCard', 'inRepCard', 'inFitCard'],
+  fund: ['inHeroCard', 'inTopCard', 'inSecCard', 'inYrsCard', 'inRideCard', 'inFitCard'], other: ['inHeroCard', 'inRideCard', 'inFitCard'] };
+const inRecent = () => { try { return JSON.parse(store.get('inside-seen', '[]')).filter(s => typeof s === 'string').slice(0, 6); } catch { return []; } };
+const inD = () => inSym ? IN.one[inSym]?.d : null;
+const inBig = n => { const a = Math.abs(n), s = n < 0 ? '−' : ''; return s + (a >= 1e12 ? usd(a / 1e12, 2) + ' trillion' : a >= 1e9 ? usd(a / 1e9, a >= 1e10 ? 0 : 1) + ' billion' : a >= 1e6 ? usd(a / 1e6, 0) + ' million' : usd(a, 0)); };
+const inB = n => { const a = Math.abs(n), s = n < 0 ? '−' : ''; return s + (a >= 1e12 ? usd(a / 1e12, 2) + 'T' : a >= 1e9 ? usd(a / 1e9, a >= 1e11 ? 0 : 1) + 'B' : a >= 1e6 ? usd(a / 1e6, 0) + 'M' : usd(a, 0)); };
+const inUsd = (n, d) => (n < 0 ? '−' : '') + usd(Math.abs(n), d);
+const inX = n => n >= 100 ? Math.round(n).toLocaleString('en-US') : n >= 10 ? n.toFixed(0) : n.toFixed(1);  // “so many times”
+const inMY = s => isoDay(s, { month: 'long', year: 'numeric' }), inMy = s => isoDay(s, { month: 'short', year: 'numeric' });
+const inYear = y => y.date.slice(5, 7) <= '03' ? +y.date.slice(0, 4) - 1 : +y.date.slice(0, 4);  // a year that closes in winter belongs to the one before
+const inQ = q => { const m = +q.date.slice(5, 7), y = q.date.slice(2, 4); return `${['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][m - 1]} ’${y}`; };
+const inNm = d => d.tracks ? `the S&P 500 fund (${label(d.symbol).split('.')[0]})` : d.name.replace(/,? (Inc\.?|Corp\.?|Corporation|plc|N\.V\.|S\.A\.|Ltd\.?|Co\.)$/i, '');
+const inAgo = t => { const m = Math.max(0, Math.round((Date.now() / 1000 - t) / 60)); return m < 2 ? 'just now' : m < 90 ? `${m} min ago` : m < 2880 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} days ago`; };
+const inSpanWords = d => d < 40 ? many(d, 'trading day') : d < 380 ? `about ${many(Math.round(d / 21), 'month')}` : `about ${(d / 252).toFixed(1)} years`;
+const inPm = rows => { const lo = Math.min(0, ...rows.map(r => r.v)), hi = Math.max(0, ...rows.map(r => r.v)), w = hi - lo || 1, z = -lo / w * 100;
+  return `<div class="in-pm num">${rows.map(r => `<div class="r${r.me ? ' me' : ''}${r.gap ? ' gap' : ''}"><span class="k">${r.sw ? `<i class="sw" style="background:${r.sw}"></i>` : ''}<span>${r.k}</span></span><div class="t" style="--z:${z.toFixed(1)}%"><i style="left:${(Math.min(0, r.v) - lo) / w * 100}%;width:${Math.abs(r.v) / w * 100}%;background:${r.col || (r.v < 0 ? 'var(--down)' : 'var(--neutral)')}"></i></div><span class="v${r.v < 0 ? ' down' : ''}">${r.t}</span></div>`).join('')}</div>`; };
+
+function inOpen(sym, stay) {
+  sym = (sym || '').toUpperCase();
+  inSym = sym; store.set('inside', sym);
+  if (sym && !held(sym)) store.set('inside-seen', JSON.stringify([sym, ...inRecent().filter(s => s !== sym)].slice(0, 6)));
+  $('inQ').value = ''; inSuggClose();
+  if (view !== 'inside' && !stay) go('inside'); else { loadInside(); scrollTo(0, 0); }
+}
+async function loadInside(force) {
+  const sym = inSym;
+  IN.loading = true; renderInside();
+  try {
+    if (!sym) { if (force || !IN.all || Date.now() - IN.allAt > 60000) { IN.all = await api('/api/inside'); IN.allAt = Date.now(); } }
+    else { const c = IN.one[sym];
+      if (force || !c || Date.now() - c.at > 120000) { const d = await api('/api/inside?symbol=' + encodeURIComponent(sym)); IN.one[sym] = IN.one[d.symbol] = { d, at: Date.now() };
+        if (d.symbol !== sym && inSym === sym) { inSym = d.symbol; store.set('inside', inSym); }
+        if (d.claude.busy) inWatch(); } }
+    IN.err = '';
+  } catch (e) { if (sym === inSym) IN.err = e.message; if (sym && !IN.one[sym]) store.set('inside-seen', JSON.stringify(inRecent().filter(v => v !== sym))); }  // a name that led nowhere is not kept on the row
+  IN.loading = false;
+  if (sym === inSym || IN.one[inSym]) renderInside();
+}
+function inWatch() {
+  if (inPoll) return;
+  inPoll = setInterval(async () => {
+    const d = inD(), el = $('inSecs');
+    if (el && d?.claude.busy) el.textContent = `${Math.max(0, Math.round(Date.now() / 1000 - d.claude.since))} s`;
+    if (Date.now() % 3000 > 1000) return;
+    const sym = Object.keys(IN.one).find(s => IN.one[s].d.claude.busy);
+    if (!sym) { clearInterval(inPoll); inPoll = null; return; }
+    try { const v = await api('/api/inside?symbol=' + encodeURIComponent(sym)); IN.one[sym] = IN.one[v.symbol] = { d: v, at: Date.now() }; if (!v.claude.busy) { clearInterval(inPoll); inPoll = null; if (view === 'inside') renderInside(); } } catch {}
+  }, 1000);
+}
+async function inStoryAsk() {
+  const d = inD(); if (!d || d.claude.busy) return;
+  try { const v = await post('/api/inside/claude', { symbol: d.symbol }); IN.one[d.symbol] = IN.one[v.symbol] = { d: v, at: Date.now() }; inWatch(); }
+  catch (e) { d.claude.error = e.message; }
+  renderInside();
+}
+
+// ---- the bar across the top: what you hold, what you looked at, and a box to look at anything ----
+function inBarDraw() {
+  const hold = S.positions.slice().sort((a, b) => b.value - a.value), rec = inRecent().filter(s => !held(s));
+  if (inSym && !held(inSym) && !rec.includes(inSym)) rec.unshift(inSym);
+  put($('inChips'), `<button type="button" data-in="" aria-pressed="${!inSym}">Your holdings together</button>`
+    + hold.map(p => `<button type="button" data-in="${esc(p.symbol)}" aria-pressed="${inSym === p.symbol}" title="${esc(p.name)}"><i class="sw" style="background:${colors[p.symbol]}"></i>${esc(label(p.symbol))}</button>`).join('')
+    + rec.map(s => `<button type="button" class="other" data-in="${esc(s)}" aria-pressed="${inSym === s}" title="You don’t hold it">${esc(label(s))}<span class="x" data-drop="${esc(s)}" title="Take it off this row" aria-label="Take ${esc(s)} off this row">×</span></button>`).join(''));
+}
+function inSuggClose() { $('inSugg').innerHTML = ''; inFindList = []; inFindAt = -1; $('inQ').setAttribute('aria-expanded', 'false'); }
+function inSuggDraw() {
+  $('inSugg').innerHTML = inFindList.map((x, i) => `<button type="button" role="option" class="${i === inFindAt ? 'on' : ''}" data-in="${esc(x.symbol)}"><b>${esc(x.symbol)}</b><span>${esc(x.name)}</span><small>${esc(x.type)}</small></button>`).join('');
+  $('inQ').setAttribute('aria-expanded', String(!!inFindList.length));
+}
+$('inFind').insertAdjacentHTML('afterbegin', ic('search', 15));
+$('inQ').addEventListener('input', () => {
+  const q = $('inQ').value.trim(), n = ++inFindN;
+  if (q.length < 1) return inSuggClose();
+  setTimeout(async () => { if (n !== inFindN) return;
+    try { const r = await api('/api/search?q=' + encodeURIComponent(q)); if (n !== inFindN) return; inFindList = r.slice(0, 7); inFindAt = inFindList.length ? 0 : -1; inSuggDraw(); } catch {} }, 180);
+});
+$('inQ').addEventListener('keydown', e => {
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { if (!inFindList.length) return; e.preventDefault(); inFindAt = (inFindAt + (e.key === 'ArrowDown' ? 1 : -1) + inFindList.length) % inFindList.length; inSuggDraw(); }
+  else if (e.key === 'Escape') { e.stopPropagation(); if (inFindList.length) inSuggClose(); else $('inQ').blur(); }
+});
+$('inFind').addEventListener('submit', e => { e.preventDefault(); inFindN++; const pick = inFindList[inFindAt]?.symbol || $('inQ').value.trim(); if (pick) { $('inQ').blur(); inOpen(pick); } });
+$('inQ').addEventListener('blur', () => setTimeout(inSuggClose, 160));
+$('inside').addEventListener('click', e => {
+  const x = e.target.closest('[data-drop]');
+  if (x) { e.stopPropagation(); const s = x.dataset.drop; store.set('inside-seen', JSON.stringify(inRecent().filter(v => v !== s))); if (inSym === s) inOpen(''); else renderInside(); return; }
+  const b = e.target.closest('[data-in]'); if (b) return inOpen(b.dataset.in);
+  const sp = e.target.closest('[data-span]'); if (sp) { inSpan = sp.dataset.span; return renderInside(); }
+  const a = e.target.closest('[data-act]'); if (!a) return;
+  const d = inD(), act = a.dataset.act;
+  if (act === 'story') inStoryAsk();
+  else if (act === 'chart') show(d.symbol);
+  else if (act === 'trade') openTrade(d.symbol);
+  else if (act === 'watch') post('/api/watch', { symbol: d.symbol }).then(v => { setState(v); loadCalendar(); renderInside(); toast(`${label(d.symbol)} is on your watchlist`); }).catch(err => toast(err.message, true));
+  else if (act === 'ask') { const q = a.dataset.q; setView('learn'); let n = 0; const run = () => LN ? lnAsk('ask', { question: q }) : ++n < 40 && setTimeout(run, 300); run(); }
+});
+
+function renderInside(light) {
+  if (view !== 'inside' || light || !S) return;
+  inBarDraw();
+  const key = [inSym, inSym ? IN.one[inSym]?.at : IN.allAt, IN.err, IN.loading, cur, inSpan, innerWidth, inD()?.claude.busy, inD()?.claude.error, S.watch.length, S.positions.map(p => p.symbol + colors[p.symbol]).join()].join('|');
+  if (key === IN.key) return;
+  IN.key = key;
+  const d = inD(), all = !inSym, kind = d?.kind, on = all ? (IN.all ? IN_ALL : []) : d ? IN_ONE[kind] : [];
+  $('inside').dataset.kind = all ? 'all' : kind || '';
+  for (const id of [...IN_ALL, ...IN_ONE.company, ...IN_ONE.fund]) $(id).hidden = !on.includes(id);
+  const msg = $('inMsg'), wait = all ? !IN.all : !d;
+  msg.hidden = !(wait || (IN.err && !d && !all));
+  if (!msg.hidden) put(msg, IN.err && !IN.loading ? `<span>${esc(IN.err)}</span>${inSym ? '<button class="btn ghost" type="button" data-in="">Back to your holdings</button>' : ''}` : `<span class="flat">${all ? 'Opening up your holdings…' : `Looking inside ${esc(label(inSym))}…`}</span>`);
+  if (wait) return;
+  if (all) return inAllDraw(IN.all);
+  inHeroDraw(d); inStoryDraw(d); inRideDraw(d); inFitDraw(d);
+  if (kind === 'company') { inMoneyDraw(d); inGrowDraw(d); inPriceDraw(d); inBankDraw(d); inOwnDraw(d); inRepDraw(d); }
+  if (kind === 'fund') inFundDraw(d);
+}
+
+// ---- everything you hold, as slices of businesses ----
+function inAllDraw(a) {
+  const rows = a.rows, mk = a.market;
+  if (!rows.length) { for (const id of IN_ALL.slice(1)) $(id).hidden = true; put($('inAllTag'), ''); put($('inAllSide'), '');
+    return put($('inAll'), '<p class="mk-head">Nothing to look inside yet</p><p>Record a buy with <b>+ Trade</b> and this page opens up the business behind it: what it sells, what it keeps, what it owes and how rough its past has been. Or type any company or fund in the box above.</p>'); }
+  const known = rows.filter(r => r.profit != null), lone = known.length < rows.length, pe = a.profit > 0 ? a.covered / a.profit : null;
+  const cos = rows.filter(r => r.kind === 'company' && r.cash != null), cash = cos.reduce((s, r) => s + r.cash, 0), debt = cos.reduce((s, r) => s + (r.debt || 0), 0);
+  put($('inAllTag'), 'last four reported quarters · today’s prices');
+  let h = '';
+  if (a.sales == null) h = '<p class="mk-head">Your holdings, as slices of businesses</p><p>The companies’ own figures aren’t answering right now. The rest of the page fills in when they do.</p>';
+  else {
+    h = `<p class="mk-head">Your holdings stand for ${lm(a.sales)} of sales and ${a.profit >= 0 ? `${lm(a.profit)} of profit` : `a loss of ${lm(-a.profit)}`} a year</p>`
+      + `<p>A share is a slice of a business, and a fund is a basket of slices. Add yours together and, over the last four reported quarters, the businesses behind them sold ${lm(a.sales)} of goods and services on your behalf${a.profit >= 0 ? ` and kept ${lm(a.profit)} of it as profit` : `, and lost ${lm(-a.profit)} doing it`}.${cos.length ? ` The companies you hold directly keep ${lm(cash)} in the bank for your slices and owe ${lm(debt)}.` : ''}</p>`
+      + (pe ? `<p>At today’s prices those slices cost ${lm(a.covered)}: <b>${inX(pe)} times</b> a year of their profit.${mk.pe ? ` The S&amp;P 500 as a whole goes for <b>${inX(mk.pe)} times</b>. ${pe > mk.pe * 1.3 ? 'Paying that much more only works out if profit grows a great deal, and that expectation is what most of your money is resting on.' : pe < mk.pe * 0.8 ? 'A lower figure than the market’s says buyers doubt these profits will last or grow.' : 'So you are paying about what the market pays.'}` : ''}</p>`
+        : `<p>Taken together they earn no profit yet, so their price rests entirely on what they may earn later.</p>`)
+      + `<div class="in-facts num"><div><span>Your slice of their sales</span><b class="pv">${usd(a.sales)}</b><small>a year</small></div><div><span>Of their profit</span><b class="pv ${a.profit < 0 ? 'down' : ''}">${a.profit < 0 ? '−' : ''}${usd(Math.abs(a.profit))}</b><small>a year</small></div>${pe ? `<div><span>You pay</span><b>${inX(pe)}× profit</b><small>${mk.pe ? `the market: ${inX(mk.pe)}×` : ''}</small></div>` : ''}${cos.length ? `<div><span>Cash less debt</span><b class="pv">${cash - debt < 0 ? '−' : ''}${usd(Math.abs(cash - debt))}</b><small>behind your slices</small></div>` : ''}<div><span>Companies you are in</span><b>${rows.some(r => r.tracks) ? 'about ' + (500 + rows.filter(r => r.kind === 'company' && !a.own.some(e => e.symbol === r.symbol && e.via > 0)).length) : rows.filter(r => r.kind === 'company').length}</b><small>${rows.filter(r => r.kind === 'company').length} held directly</small></div></div>`
+      + (lone ? `<p class="note">${words(rows.filter(r => r.profit == null).map(r => esc(label(r.symbol))))} could not be looked through and ${rows.length - known.length > 1 ? 'are' : 'is'} left out of these sums.</p>` : '');
+  }
+  put($('inAll'), h);
+  const bars = [];
+  if (a.per100 != null) bars.push({ k: 'Your holdings', v: a.per100, t: inUsd(a.per100), me: 1, col: a.per100 < 0 ? null : 'var(--accent)' });
+  if (mk.ey) bars.push({ k: 'The S&amp;P 500', v: mk.ey, t: usd(mk.ey) });
+  if (mk.ten) bars.push({ k: 'A 10-year US bond', v: mk.ten, t: usd(mk.ten) });
+  rows.filter(r => r.per100 != null).forEach((r, i) => bars.push({ k: esc(label(r.symbol)), v: r.per100, t: inUsd(r.per100), sw: colors[r.symbol], col: r.per100 < 0 ? null : colors[r.symbol], gap: !i }));
+  put($('inAllSide'), bars.length ? `<h3>What $100 of it earns in a year</h3>${inPm(bars)}<p class="mk-say">Profit is not paid out to you; most companies keep it to grow. But it is what a share’s price finally rests on. ${mk.ten && a.per100 != null && a.per100 < mk.ten ? `Lending to the US government pays <b>${usd(mk.ten)}</b> on each $100 with no risk at all, so anyone who accepts <b>${usd(a.per100)}</b> from shares is counting on that figure to grow.` : 'The lower the figure, the more of the price is a wager on profits that have not arrived yet.'}</p>` : '');
+  // one by one
+  const priced = r => r.pe ? `${inX(r.pe)}× profit` : r.ps ? `${inX(r.ps)}× sales` : '—';
+  put($('inRows'), `<div class="r h"><span class="n">Holding</span><span>You hold</span><span class="c3">Your slice of sales</span><span>Of profit</span><span class="c2">$100 earns</span><span class="c2">Priced at</span><span class="c2">Deepest fall</span><span class="go"></span></div>`
+    + rows.map(r => `<button type="button" class="r" data-in="${esc(r.symbol)}"><span class="n"><i class="sw" style="background:${colors[r.symbol]}"></i><b>${esc(label(r.symbol))}</b><small>${esc(r.kind === 'fund' ? (r.tracks ? 'The 500 companies of the S&P 500' : 'A fund') : r.name)}</small></span>`
+      + `<span class="pv">${usd(r.value)}<small>${p1(r.share)} of everything</small></span><span class="c3 pv">${r.sales != null ? usd(r.sales) : '—'}</span><span class="pv ${r.profit < 0 ? 'down' : ''}">${r.profit != null ? (r.profit < 0 ? '−' : '') + usd(Math.abs(r.profit)) : '—'}</span>`
+      + `<span class="c2 ${r.per100 < 0 ? 'down' : ''}">${r.per100 != null ? (r.per100 < 0 ? '−' : '') + usd(Math.abs(r.per100)) : '—'}</span><span class="c2">${priced(r)}${r.pe ? '' : r.ps ? '<small>no profit yet</small>' : ''}</span>`
+      + `<span class="c2">${r.ride ? `${pct(r.ride.deepest, 0)}<small>in ${r.ride.years < 1 ? many(Math.max(1, Math.round(r.ride.years * 12)), 'month') : many(Math.round(r.ride.years), 'year')}</small>` : '—'}</span><span class="go">${ic('arrow', 15)}</span></button>`).join(''));
+  // what you really own
+  const own = a.own.filter(e => e.total >= 0.005), max = Math.max(...own.map(e => e.total), a.rest, 1e-9), funds = rows.filter(r => r.kind === 'fund'), twice = own.filter(e => e.direct > 0 && e.via > 0);
+  $('inOwnAllCard').hidden = $('inSecAllCard').hidden = false;
+  put($('inOwnAllTag'), funds.length ? 'solid: held directly · pale: through a fund' : '');
+  put($('inOwnAll'), own.map(e => `<div class="r" data-tip="${esc(`<b>${esc(e.name)}</b><div class="o">${e.direct ? `<i>Held directly</i><em class="pv">${usd(e.direct)}</em>` : ''}${e.via ? `<i>Through your funds</i><em class="pv">${usd(e.via)}</em>` : ''}<i>Of everything you have</i><em>${p1(e.total / a.total * 100, e.total / a.total < 0.01 ? 2 : 1)}</em></div>`)}"><span class="k">${colors[e.symbol] ? `<i class="sw" style="background:${colors[e.symbol]}"></i>` : ''}<span>${e.direct ? `<b>${esc(label(e.symbol))}</b>` : esc(e.name.replace(/ (Inc|Corp|and Co|Co)\b\.?/g, '').replace(/ Class ([A-C])/, ' ($1 shares)'))}</span></span>`
+      + `<div class="t" style="--c:${colors[e.symbol] || 'var(--neutral)'}">${e.direct ? `<i style="width:${e.direct / max * 100}%"></i>` : ''}${e.via ? `<i class="via" style="width:${e.via / max * 100}%"></i>` : ''}</div><span class="v pv">${usd(e.total)}${e.direct && e.via ? `<small>${usd(e.via)} of it through a fund</small>` : ''}</span></div>`).join('')
+    + (a.rest > 0.005 ? `<div class="r rest"><span class="k"><span>${funds.some(r => r.tracks) ? 'About 490 more companies' : 'The funds’ other holdings'}</span></span><div class="t"><i class="via" style="width:${a.rest / max * 100}%"></i></div><span class="v pv">${usd(a.rest)}</span></div>` : ''));
+  tips($('inOwnAll'));
+  put($('inOwnAllNote'), !funds.length ? 'You hold no fund, so what you see in your holdings is all there is.' : twice.length ? `${words(twice.map(e => esc(label(e.symbol))))} ${twice.length > 1 ? 'are' : 'is'} in your portfolio twice: once bought directly and once inside ${words(funds.map(r => esc(label(r.symbol))))}. A fund’s holdings are its ten largest, as Yahoo lists them; the rest are counted together.` : 'A fund’s holdings are its ten largest, as Yahoo lists them; the rest are counted together.');
+  const sec = a.sectors, top = sec[0];
+  put($('inSecAll'), lnBars(sec.map(s => ({ k: esc(s.name), v: s.usd, t: p1(s.usd / a.invested * 100, 1), sub: `<span class="pv">${usd(s.usd, 0)}</span>` }))));
+  put($('inSecAllSay'), top ? `<b>${esc(top.name)}</b> is <b>${p1(top.usd / a.invested * 100, 0)}</b> of what you hold${sec[1] ? `, and the two largest parts together are <b>${p1((top.usd + sec[1].usd) / a.invested * 100, 0)}</b>` : ''}. ${funds.length ? `Without ${funds.length > 1 ? 'the funds' : 'the fund'} you would be in ${many(rows.filter(r => r.kind === 'company').length, 'company', 'companies')} only; through ${funds.length > 1 ? 'them' : 'it'} a little of your money reaches all ${sec.length} parts.` : 'A broad fund would spread a little of your money over every part of the economy.'}` : '');
+}
+
+// ---- one company or fund ----
+function inHeroDraw(d) {
+  const co = d.company, fu = d.fund, you = d.you, dayP = d.prevClose ? (d.price / d.prevClose - 1) * 100 : 0, nm = inNm(d);
+  put($('inHeroH'), `Inside ${esc(label(d.symbol))}`);
+  put($('inHeroTag'), d.kind === 'company' ? 'figures from its last four reported quarters' : d.kind === 'fund' ? 'holdings as Yahoo lists them' : '');
+  const sub = [esc(d.symbol), esc(d.exchange || ''), d.sector && esc(d.sector), d.industry && esc(d.industry), d.kind === 'fund' && (d.tracks ? 'A fund that follows the S&amp;P 500' : 'A fund')].filter(Boolean).join('<i>·</i>');
+  let h = `<p class="in-sub">${sub}</p><p class="mk-head">${esc(d.name)}</p>`
+    + `<div class="in-px num"><b>${usd(d.price)}</b><span class="${cls(dayP)}">${arrow(dayP)} ${pct(dayP)} today</span>${d.wkLow ? `<span class="flat">past year ${usd(d.wkLow)} to ${usd(d.wkHigh)}</span>` : ''}</div>`
+    + `<div class="in-acts"><button class="btn ghost" type="button" data-act="chart">${ic('trend', 14)}Chart it</button><button class="btn ghost" type="button" data-act="trade">${ic('plus', 14)}Record a trade</button>${you || S.watch.some(w => w.symbol === d.symbol) || d.kind === 'other' ? '' : `<button class="btn ghost" type="button" data-act="watch">${ic('eye', 14)}Watch it</button>`}</div>`;
+  if (d.about) h += `<p>${esc(d.about)}</p>`;
+  const facts = [];
+  if (co) {
+    if (co.cap) facts.push(['The whole company', inBig(co.cap), 'every share, at today’s price']);
+    if (co.sales) facts.push(['Sold in a year', inBig(co.sales), co.growth?.revenue != null ? (Math.abs(co.growth.revenue) < 0.005 ? 'the same as a year before' : `${pct(co.growth.revenue * 100, 0)} on a year before`) : '']);
+    if (co.profit != null) facts.push([co.profit < 0 ? 'Lost in a year' : 'Kept as profit', inBig(Math.abs(co.profit)), co.sales ? `${co.profit < 0 ? '−' : ''}${usd(Math.abs(co.profit) / co.sales * 100)} of each $100 sold` : '']);
+    if (d.staff) facts.push(['People working there', d.staff.toLocaleString('en-US'), co.sales ? `${inB(co.sales / d.staff)} of sales each` : '']);
+    if (d.home) facts.push(['Based in', esc(d.home), '']);
+  } else if (fu) {
+    if (fu.assets) facts.push(['Money in the fund', inBig(fu.assets), fu.family ? esc(fu.family.replace(/ \(.*/, '')) : '']);
+    if (fu.ey) facts.push(['Its companies earn', usd(fu.ey * 100), `a year on each $100 · ${inX(1 / fu.ey)}× profit`]);
+    if (fu.cost) facts.push(['It costs', p1(fu.cost * 100, 2), `a year: ${usd(fu.cost * 10000, 0)} on $10,000`]);
+    if (fu.since) facts.push(['Running since', day(fu.since, { month: 'short', year: 'numeric' }), '']);
+    if (d.yield) facts.push(['Pays out', p1(d.yield, 2), 'a year in dividends']);
+  }
+  if (facts.length) h += `<div class="in-facts num">${facts.map(([k, v, s]) => `<div><span>${k}</span><b>${v}</b>${s ? `<small>${s}</small>` : ''}</div>`).join('')}</div>`;
+  const via = d.via || [], viaText = via.length ? `Through ${words(via.map(v => esc(label(v.fund))))} you ${you ? 'own another' : 'already own'} ${lm(via.reduce((s, v) => s + v.usd, 0))} of it.` : '';
+  if (you) {
+    const sl = you.slice, n = sl && 1 / sl.part;
+    h += `<div class="in-slice num"><h3>Your slice</h3><p>You hold <b class="pv">${lqty(you.qty)}</b> ${you.qty === 1 ? 'share' : 'shares'} worth ${lm(you.value)}, ${p1(you.share)} of everything you have, <span class="${cls(you.pl)}">${you.pl >= 0 ? 'up' : 'down'} <span class="pv">${usd(Math.abs(you.pl))}</span></span> on what you paid.</p>`
+      + (sl ? `<p>That is one part in <b class="pv">${n >= 1e9 ? (n / 1e9).toFixed(1) + ' billion' : n >= 1e6 ? (n / 1e6).toFixed(1) + ' million' : Math.round(n).toLocaleString('en-US')}</b> of ${esc(nm)}. Over the last four quarters your slice ${sl.revenue != null ? `sold ${lm(sl.revenue)}` : ''}${sl.profit != null ? ` and ${sl.profit < 0 ? `lost ${lm(-sl.profit)}` : `kept ${lm(sl.profit)} as profit`}` : ''}${sl.cash != null ? `; it has ${lm(sl.cash)} in the bank and owes ${lm(sl.debt || 0)}` : ''}.</p>` : '')
+      + (viaText ? `<p>${viaText}</p>` : '') + `</div>`;
+  } else h += `<div class="in-slice num"><h3>You and ${esc(label(d.symbol))}</h3><p>You don’t hold it directly. ${viaText || (S.positions.length ? 'None of your funds lists it among its largest holdings either.' : '')}</p></div>`;
+  if (d.peers?.length) h += `<p class="note" style="margin-top:14px">People who look at ${esc(label(d.symbol))} also look at</p><div class="in-peers num">${d.peers.map(p => `<button type="button" data-in="${esc(p.symbol)}" title="${esc(p.name)}"><b>${esc(p.symbol)}</b>${p.day != null ? `<span class="${cls(p.day)}">${pct(p.day, 1)}</span>` : ''}</button>`).join('')}</div>`;
+  put($('inHero'), h);
+}
+function inStoryDraw(d) {
+  const n = d.story, c = d.claude, off = c.busy || !c.available || !c.left ? ' disabled' : '';
+  let h = '';
+  if (c.busy) h += `<div class="ai-busy"><i class="spin"></i><b>Claude is reading the figures…</b><span id="inSecs" class="num"></span></div>`;
+  if (c.error) h += `<div class="err" role="alert">${esc(c.error)}</div>`;
+  if (!n) h += `<h3 style="margin-top:0">The story so far</h3><p>Folio has the figures; Claude can tell you what they add up to: ${d.kind === 'fund' ? `what ${esc(inNm(d))} holds and how it decides` : `what ${esc(inNm(d))} does and where its money comes from`}, what speaks for it and against it, what today’s price takes for granted, and what to keep an eye on.</p>`
+    + `<p class="note" style="margin:0 0 14px">${c.available ? 'It is sent the figures on this page and recent headlines, nothing else. It will not tell you to buy or sell.' : 'This needs Claude Code installed and signed in on the computer that runs Folio.'}</p>`
+    + (c.busy ? '' : `<button class="btn" type="button" data-act="story"${off}>${ic('spark', 14)}Ask Claude for the story</button>`);
+  else {
+    const li = a => a.map(x => `<li>${esc(x)}</li>`).join('');
+    h += `<p class="ai-head">${esc(n.title)}</p><p>${esc(n.what)}</p><h3>The numbers that say most</h3><p class="pv">${esc(n.numbers)}</p>`
+      + `<div class="in-two">${n.for?.length ? `<div><h3>What speaks for it</h3><ul>${li(n.for)}</ul></div>` : ''}${n.against?.length ? `<div><h3>What speaks against it</h3><ul>${li(n.against)}</ul></div>` : ''}</div>`
+      + (n.price ? `<h3>What the price takes for granted</h3><p>${esc(n.price)}</p>` : '')
+      + (n.watch?.length ? `<h3>Worth following</h3><ul>${n.watch.map(w => `<li><b>${esc(w.what.replace(/[.:]$/, ''))}.</b> ${esc(w.why || '')}</li>`).join('')}</ul>` : '')
+      + (n.missing ? `<h3>What Claude wasn’t told</h3><p>${esc(n.missing)}</p>` : '')
+      + (n.terms?.length ? `<h3>Words used</h3><dl class="ln-terms">${n.terms.map(t => `<div><dt>${esc(t.term)}:</dt> <dd>${esc(t.meaning)}</dd></div>`).join('')}</dl>` : '')
+      + `<div class="ln-next">${n.ask ? `<button class="ln-go" type="button" data-act="ask" data-q="${esc(n.ask)}"${c.available ? '' : ' disabled'}>${ic('chat', 15)}<b>Ask next</b><span>${esc(n.ask)}</span></button>` : ''}</div>`
+      + `<div class="ai-acts"><button class="mini" type="button" data-act="story"${off}>Ask again</button><span class="tag num">${esc(n.model || 'Claude')} · ${inAgo(n.at)} · from the figures here${n.heads ? ` and ${many(n.heads, 'headline')}` : ''}</span></div>`;
+  }
+  put($('inStory'), h);
+}
+
+const IN_SEG = [['cost', 'Making what it sells', 'var(--neutral)'], ['rnd', 'Research', 'var(--s7)'], ['sga', 'Selling and running it', 'var(--s4)'], ['other', 'Interest, tax and the rest', 'var(--line-2)'], ['net', 'Profit', 'var(--up)']];
+function inMoneyDraw(d) {
+  const co = d.company, ys = co.years.filter(y => y.revenue > 0 && y.net != null), card = $('inMoneyCard');
+  card.hidden = !ys.length; if (!ys.length) return;
+  const split = y => { const R = y.revenue, full = y.cost != null, c = full ? y.cost : R - y.net, rnd = full ? y.rnd || 0 : 0, sga = full ? y.sga || 0 : 0;
+    return { cost: c / R * 100, rnd: rnd / R * 100, sga: sga / R * 100, other: full ? (R - c - rnd - sga - y.net) / R * 100 : 0, net: y.net / R * 100, full }; };
+  const parts = ys.map(y => ({ y: inYear(y), p: split(y) })), tot = p => p.cost + p.rnd + p.sga + Math.max(0, p.other) + Math.max(0, Math.min(p.net, 100 - p.cost - p.rnd - p.sga)), width = Math.max(100, ...parts.map(x => tot(x.p)));
+  put($('inMoneyTag'), `${parts[0].y} to ${parts.at(-1).y}, by its own accounts`);
+  put($('inMoney'), parts.map(({ y, p }, n) => `<div class="r${n === parts.length - 1 ? ' now' : ''}"><span class="y">${y}</span><div class="t">${IN_SEG.map(([k, name, c]) => { const w = k === 'net' ? Math.min(p.net, 100 - p.cost - p.rnd - p.sga) : p[k]; return w > 0.4 ? `<i class="${k === 'other' ? 'lite' : ''}" style="width:${w / width * 100}%;--c:${c}" data-tip="${esc(`<b>${usd(p[k])}</b><span>of each $100 in ${y}: ${name.toLowerCase()}</span>`)}">${w / width > 0.075 ? '$' + Math.round(p[k]) : ''}</i>` : ''; }).join('')}${tot(p) > 100.5 ? `<em style="left:${100 / width * 100}%" title="Where the $100 of sales ends"></em>` : ''}</div>`
+    + `<span class="v ${p.net < 0 ? 'down' : 'up'}">${p.net < 0 ? '−' : ''}${usd(Math.abs(p.net))}<small>${p.net < 0 ? 'lost' : 'kept'}</small></span></div>`).join('')
+    + `<div class="in-leg">${IN_SEG.filter(([k]) => parts.some(x => x.p[k] > 0.4)).map(([k, name, c]) => `<span><i class="sw" style="background:${c}"></i>${parts.at(-1).p.full || k === 'net' ? name : 'All its costs'}</span>`).join('')}${width > 100.5 ? '<span><i style="border-left:2px dashed var(--text);height:12px"></i>where the $100 ends</span>' : ''}</div>`);
+  tips($('inMoney'));
+  const L = parts.at(-1), p = L.p, F = parts[0], nm = esc(inNm(d));
+  const bits = p.full ? [[p.cost, 'on making what it sells'], [p.rnd, 'on research'], [p.sga, 'on selling and on running the company'], [p.other, 'on interest, tax and everything else']].filter(([v]) => v >= 0.5).map(([v, t]) => `<b>${usd(v, 0)}</b> ${t}`) : [`<b>${usd(p.cost, 0)}</b> on all its costs`];
+  put($('inMoneySay'), `Of every $100 ${nm} took in during ${L.y}, ${words(bits)}${p.net >= 0 ? `, and <b>${usd(p.net)}</b> was left as profit` : `. That is more than the $100: it lost <b>${usd(-p.net)}</b> on each $100 of sales`}.${p.full && p.other < -0.5 ? ` Income from outside the business itself (interest on its cash, gains on what it owns, tax credits) added ${usd(-p.other, 0)}.` : ''}`
+    + (parts.length > 1 ? ` In ${F.y} it ${F.p.net >= 0 ? `kept <b>${usd(F.p.net)}</b>` : `lost <b>${usd(-F.p.net)}</b>`}${Math.abs(p.net - F.p.net) < 1 ? ', about the same' : p.net > F.p.net ? ', so more of each sale now stays with it' : ', so less of each sale now stays with it'}.` : '')
+    + ` What is left of each $100 is called the <b>profit margin</b>.`);
+}
+function inBarsSvg(el, rows, opt = {}) {  // rows: {k, a (pale bar), b (bar in front), tip}
+  const W = Math.max(280, el.clientWidth || 520), H = opt.h || 230, top = 18, bot = 24, left = 8, right = 8;
+  const vals = rows.flatMap(r => [r.a, r.b]).filter(v => v != null), hi = Math.max(0, ...vals), lo = Math.min(0, ...vals), span = hi - lo || 1, y = v => top + (hi - v) / span * (H - top - bot);
+  const slot = (W - left - right) / rows.length, bw = Math.min(46, slot * (opt.single ? 0.56 : 0.34));
+  let g = `<line class="grid zero" x1="${left}" x2="${W - right}" y1="${y(0)}" y2="${y(0)}"/>`;
+  rows.forEach((r, i) => { const cx = left + slot * (i + 0.5), xa = opt.single ? cx - bw / 2 : cx - bw - 1.5, xb = opt.single ? cx - bw / 2 : cx + 1.5;
+    const bar = (x, v, fill, o) => v == null ? '' : `<rect x="${x.toFixed(1)}" y="${Math.min(y(v), y(0)).toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(1.5, Math.abs(y(v) - y(0))).toFixed(1)}" rx="4" fill="${fill}" opacity="${o}"/>`;
+    g += `<g data-tip="${esc(r.tip)}"><rect x="${(cx - slot / 2).toFixed(1)}" y="0" width="${slot.toFixed(1)}" height="${H}" fill="transparent"/>${opt.single ? '' : bar(xa, r.a, 'var(--accent)', .55)}${bar(xb, r.b, r.b < 0 ? 'var(--down)' : 'var(--up)', 1)}`
+      + (opt.single ? `<text class="${r.b < 0 ? 'd' : 'v'}" x="${cx.toFixed(1)}" y="${(y(Math.max(0, r.b)) - 5).toFixed(1)}" text-anchor="middle">${r.bt}</text>` : r.a != null ? `<text class="v" x="${(xa + bw / 2).toFixed(1)}" y="${(y(r.a) - 5).toFixed(1)}" text-anchor="middle">${r.at}</text>` : '')
+      + `<text x="${cx.toFixed(1)}" y="${H - 6}" text-anchor="middle">${r.k}</text></g>`; });
+  el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" height="${H}" role="img" aria-label="${esc(opt.label || '')}">${g}</svg>`; el._h = null;
+  tips(el);
+}
+function inGrowDraw(d) {
+  const co = d.company, src = (inSpan === 'quarters' ? co.quarters : co.years).filter(r => r.revenue != null), card = $('inGrowCard');
+  card.hidden = !co.years.length && !co.quarters.length; if (card.hidden) return;
+  $('inSpan').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.span === inSpan));
+  const lab = r => inSpan === 'quarters' ? inQ(r) : String(inYear(r));
+  inBarsSvg($('inGrow'), src.map(r => ({ k: lab(r), a: r.revenue, b: r.net, at: inB(r.revenue), tip: `<b>${lab(r)}</b><div class="o"><i>Sales</i><em>${inBig(r.revenue)}</em>${r.net != null ? `<i>${r.net < 0 ? 'Loss' : 'Profit'}</i><em>${inBig(Math.abs(r.net))}</em>` : ''}${r.fcf != null ? `<i>Cash left over</i><em>${inBig(r.fcf)}</em>` : ''}</div>` })), { label: 'Sales and profit by period' });
+  const ch = (a, b) => b ? (a / b - 1) * 100 : null, nm = esc(inNm(d));
+  let say = '';
+  if (src.length > 1) { const L = src.at(-1), P = inSpan === 'quarters' ? (src.length >= 5 ? src.at(-5) : null) : src.at(-2), F = src[0];
+    if (P) { const g = ch(L.revenue, P.revenue);
+      say = `${inSpan === 'quarters' ? `In the three months to ${inQ(L)}` : `In ${inYear(L)}`} ${nm} sold <b>${inBig(L.revenue)}</b>, ${Math.abs(g) < 0.5 ? 'the same as' : `<b>${p1(g, 0)} ${g > 0 ? 'more' : 'less'}</b> than`} ${inSpan === 'quarters' ? 'in the same months a year before' : 'the year before'}`
+        + (L.net != null && P.net != null ? `, and ${L.net < 0 ? `lost <b>${inBig(-L.net)}</b>` : `kept <b>${inBig(L.net)}</b>`} (${P.net < 0 ? `a loss of ${inBig(-P.net)}` : inBig(P.net)} before).` : '.'); }
+    if (inSpan === 'years' && src.length > 2 && F.revenue) { const yrs = inYear(src.at(-1)) - inYear(F), g = (Math.pow(src.at(-1).revenue / F.revenue, 1 / yrs) - 1) * 100; say += ` Since ${inYear(F)} its sales have ${g >= 0 ? 'grown' : 'shrunk'} by about <b>${p1(g, 0)} a year</b>.`; } }
+  put($('inGrowSay'), `<span class="in-leg" style="margin:0 0 8px"><span><i class="sw" style="background:var(--accent);opacity:.55"></i>Sales</span><span><i class="sw" style="background:var(--up)"></i>Profit</span><span><i class="sw" style="background:var(--down)"></i>Loss</span></span>${say}`);
+}
+function inPriceDraw(d) {
+  const co = d.company, mk = d.market, nm = esc(inNm(d)), card = $('inPriceCard');
+  card.hidden = !co.cap || !co.sales; if (card.hidden) return;
+  const gain = co.profit > 0, per100 = co.profit != null ? co.profit / co.cap * 100 : null;
+  put($('inPriceTag'), mk.pe ? `S&P 500: ${inX(mk.pe)}× profit, ${inX(mk.ps)}× sales` : '');
+  let h = `<div class="in-kv num"><div><span>All of ${nm} costs</span><b>${inBig(co.cap)}</b><small>every share at ${usd(d.price)}</small></div>`
+    + (gain ? `<div><span>A year of its profit, times</span><b>${inX(co.pe)}</b><small>${mk.pe ? `the market pays ${inX(mk.pe)}` : 'the price-to-earnings ratio'}</small></div>` : `<div><span>A year of its profit</span><b class="down">none yet</b><small>it lost ${inBig(-co.profit)}</small></div>`)
+    + `<div><span>A year of its sales, times</span><b>${inX(co.ps)}</b><small>${mk.ps ? `the market pays ${inX(mk.ps)}` : ''}</small></div></div>`;
+  const bars = [];
+  if (per100 != null) bars.push({ k: esc(label(d.symbol)), v: per100, t: inUsd(per100), me: 1, col: per100 < 0 ? null : colors[d.symbol] || 'var(--accent)' });
+  if (mk.ey) bars.push({ k: 'The S&amp;P 500', v: mk.ey, t: usd(mk.ey) });
+  if (mk.ten) bars.push({ k: 'A 10-year US bond', v: mk.ten, t: usd(mk.ten) });
+  if (bars.length > 1) h += `<h3 class="in-h3">What $100 of it earns in a year</h3>${inPm(bars)}`;
+  if (gain && mk.pe) {
+    const k = co.pe / mk.pe, need = n => (Math.pow(k, 1 / n) - 1) * 100;
+    if (k > 1.15) h += `<p class="in-say" style="margin-top:16px">Buyers pay <b>${inX(co.pe)} years</b> of today’s profit for ${nm}, against ${inX(mk.pe)} for the market. For it to stand at the market’s figure with the price where it is, profit would have to become <b>${inX(k)} times</b> what it is: from ${inBig(co.profit)} a year to <b>${inBig(co.cap / mk.pe)}</b>. How fast is that?</p>`
+      + `<div class="in-need num">${[3, 5, 10].map(n => `<div><span>If it takes ${n} years</span><b>${need(n) >= 1000 ? 'over 1,000%' : p1(need(n), 0)} a year</b></div>`).join('')}</div>`
+      + `<p class="in-say">That growth is what the price expects. ${co.fpe && co.pe / co.fpe > 1.05 ? `Analysts think next year’s profit will be about <b>${inX(co.pe / co.fpe)} times</b> this year’s, which would leave the price at ${inX(co.fpe)} times profit.` : ''} If profit grows faster, today’s price was cheap; if slower, it was dear. Nobody knows which.</p>`;
+    else if (k < 0.85) h += `<p class="in-say" style="margin-top:16px">Buyers pay <b>${inX(co.pe)} years</b> of today’s profit for ${nm}, less than the ${inX(mk.pe)} they pay for the market. A low figure is not a bargain by itself: it usually means buyers expect profit to stall or shrink${co.fpe && co.fpe > co.pe * 1.05 ? `, and analysts do see it falling next year (the price would then be ${inX(co.fpe)} times profit)` : co.fpe && co.fpe < co.pe * 0.95 ? `, though analysts see it rising next year (the price would then be ${inX(co.fpe)} times profit)` : ''}.</p>`;
+    else h += `<p class="in-say" style="margin-top:16px">Buyers pay <b>${inX(co.pe)} years</b> of today’s profit for ${nm}, about what they pay for the market as a whole (${inX(mk.pe)}). The price expects it to grow roughly as the average large company does.</p>`;
+  } else if (!gain && mk.pe) h += `<p class="in-say" style="margin-top:16px">${nm} lost money over its last four quarters, so there is no profit to hold the price against. Buyers are paying for what it may earn later. To stand at the market’s ${inX(mk.pe)} times profit at today’s price it would have to earn <b>${inBig(co.cap / mk.pe)}</b> a year, which is <b>${inX(co.cap / mk.pe / co.sales)} times</b> everything it sells today.${co.fpe > 0 ? ` Analysts expect a profit next year that would put the price at ${inX(co.fpe)} times it.` : ''}</p>`;
+  const t = co.target;
+  if (t?.mean) h += `<p class="in-say">${t.n ? many(t.n, 'analyst') : 'Analysts'} who follow it put its price a year from now between ${usd(t.low)} and ${usd(t.high)}, ${usd(t.mean)} on average: ${Math.abs(t.mean / d.price - 1) < 0.02 ? 'where it is today' : `${p1((t.mean / d.price - 1) * 100, 0)} ${t.mean > d.price ? 'above' : 'below'} today`}. The width of that range says how little is known.</p>`;
+  put($('inPrice'), h);
+  put($('inPriceNote'), `Worked from the last four reported quarters.${co.yahooPe > 0 && gain && Math.abs(co.yahooPe / co.pe - 1) > 0.05 ? ` Yahoo’s own figure (${inX(co.yahooPe)}), shown on the Overview, counts profit a little differently; such figures always depend on which profit is counted.` : co.yahooPe > 0 && !gain ? ` The Overview shows a P/E of ${inX(co.yahooPe)} from Yahoo, which counts a profit that leaves some costs out; by the company’s own reported accounts it lost money.` : ''}`);
+}
+function inBankDraw(d) {
+  const co = d.company, card = $('inBankCard'), nm = esc(inNm(d));
+  card.hidden = co.cash == null && co.debt == null; if (card.hidden) return;
+  const cash = co.cash || 0, debt = co.debt || 0, net = cash - debt, burn = co.fcf != null && co.fcf < 0 ? -co.fcf : 0, fy = co.years.filter(y => y.fcf != null);
+  let h = lnBars([{ k: 'Cash', v: cash, t: inB(cash), col: 'var(--up)' }, { k: 'Debt', v: debt, t: inB(debt), col: 'var(--down)' }], Math.max(cash, debt, 1));
+  h += `<p style="margin-top:12px">${nm} has <b>${inBig(cash)}</b> in cash and things it can sell quickly, and owes <b>${inBig(debt)}</b>. ${net >= 0 ? `It could pay off every loan and still have <b>${inBig(net)}</b>.` : `Its debt is <b>${inBig(-net)}</b> more than its cash${co.fcf > 0 ? `, about ${inX(-net / co.fcf)} years of the cash it brings in` : ''}.`}</p>`;
+  if (co.fcf != null) h += `<p>${co.fcf >= 0 ? `After paying for everything, including new factories and equipment, the business brought in <b>${inBig(co.fcf)}</b> more cash than it spent over the last four quarters. That is its <b>free cash flow</b>: money it can keep, pay out or use to buy back shares.` : `Over the last four quarters it spent <b>${inBig(burn)}</b> more cash than it brought in. At that pace its cash would last about <b>${inX(cash / burn)} years</b>, unless it borrows or sells new shares.`}</p>`;
+  else if (fy.length) { const y = fy.at(-1); h += `<p>In ${inYear(y)} the business ${y.fcf >= 0 ? `brought in <b>${inBig(y.fcf)}</b> more cash than it spent` : `spent <b>${inBig(-y.fcf)}</b> more cash than it brought in`}, after paying for new buildings and equipment. That is its <b>free cash flow</b>.</p>`; }
+  if (fy.length > 1) h += `<div class="in-leg num" style="margin-top:2px">${fy.map(y => `<span>${inYear(y)} <b class="${y.fcf < 0 ? 'down' : ''}">${inB(y.fcf)}</b></span>`).join('')}</div><p class="note">Cash left over each year.</p>`;
+  put($('inBank'), h);
+}
+function inOwnDraw(d) {
+  const o = d.company.owners, card = $('inOwnCard'), nm = esc(inNm(d));
+  card.hidden = o.insiders == null && o.institutions == null; if (card.hidden) return;
+  const ins = o.insiders || 0, inst = Math.min(o.institutions || 0, 100 - ins), rest = Math.max(0, 100 - ins - inst);
+  let h = `<div class="in-stack"><i style="width:${ins}%;--c:var(--s4)"></i><i style="width:${inst}%;--c:var(--accent)"></i><i style="width:${rest}%;--c:var(--neutral)"></i></div>`
+    + `<div class="in-leg num"><span><i class="sw" style="background:var(--s4)"></i>Insiders <b>${p1(ins, 0)}</b></span><span><i class="sw" style="background:var(--accent)"></i>Funds and institutions <b>${p1(inst, 0)}</b></span><span><i class="sw" style="background:var(--neutral)"></i>Everyone else <b>${p1(rest, 0)}</b></span></div>`
+    + `<p style="margin-top:12px"><b>Insiders</b> are the founders, directors and managers. ${ins >= 10 ? `They hold a large part of ${nm}, so the people running it gain and lose with you; it also means a few people decide a great deal.` : ins >= 1 ? 'They hold a modest part of it.' : 'They hold very little of it, as is usual for an old, large company.'} <b>Institutions</b> are pension funds, index funds and the like${o.holders ? `: ${o.holders.toLocaleString('en-US')} of them hold it` : ''}. ${d.you || d.via?.length ? 'You are in the last group' + (d.via?.length ? ', and in the middle one through your fund.' : '.') : ''}</p>`;
+  if (o.short != null) h += `<p><b>${p1(o.short, 1)}</b> of the shares that trade freely are <b>sold short</b>: borrowed and sold by people who expect the price to fall and plan to buy back cheaper. ${o.short >= 10 ? 'That is a lot: a sizeable crowd is betting against it.' : o.short >= 4 ? 'That is a noticeable number of doubters.' : 'That is a small number; few are betting against it.'}</p>`;
+  put($('inOwn'), h);
+}
+function inRepDraw(d) {
+  const co = d.company, reps = (co.reports || []).filter(r => r.actual != null), nx = co.next || {}, card = $('inRepCard'), usual = d.ride?.usual;
+  card.hidden = !reps.length && !nx.t; if (card.hidden) return;
+  const moves = reps.filter(r => r.move != null).map(r => Math.abs(r.move)), avg = moves.length ? moves.reduce((a, b) => a + b, 0) / moves.length : null, max = Math.max(...moves, usual || 0, 1);
+  put($('inRepTag'), usual ? `an ordinary day for it: ±${p1(usual, 1)}` : '');
+  let h = `<div class="in-rep num">${reps.map(r => { const beat = r.estimate != null ? r.actual - r.estimate : null;
+    return `<div class="r"><span class="q">${esc(r.q.replace(/^(\d)Q(\d{4})$/, 'Q$1 $2'))}</span><span class="e">${inUsd(r.actual)} a share<small>${r.estimate != null ? `${inUsd(r.estimate)} expected · ${Math.abs(beat) < 0.005 ? 'as expected' : beat > 0 ? 'more than expected' : 'less than expected'}` : isoDay(r.date)}</small></span>`
+      + `<div class="t">${r.move != null ? `<i style="${r.move < 0 ? 'right' : 'left'}:50%;width:${Math.abs(r.move) / max * 50}%;background:var(--${r.move < 0 ? 'down' : 'up'})"></i>` : ''}</div><span class="m ${r.move != null ? cls(r.move) : ''}">${r.move != null ? pct(r.move, 1) : '—'}</span></div>`; }).join('')}</div>`;
+  if (avg != null) { const beats = reps.filter(r => r.estimate != null && r.actual > r.estimate && r.move != null), sour = beats.filter(r => r.move < 0).length;
+    h += `<p style="margin-top:12px">Four times a year a company tells what it sold and earned. The bar is how the share moved in the first session after each report: <b>${p1(avg, 1)}</b> on average${usual ? `, against ${p1(usual, 1)} on an ordinary day` : ''}.${sour ? ` ${sour === beats.length && sour > 1 ? 'Each time' : sour === 1 ? 'Once' : sour === 2 ? 'Twice' : `${sour} times`} it earned more than expected and fell anyway: the price moves on what is said about the months ahead, not only on the quarter just closed.` : ''}</p>`; }
+  if (nx.t) h += `<p>The next report is ${nx.estimate ? 'expected around' : 'set for'} <b>${day(nx.t, { month: 'long', day: 'numeric', year: 'numeric' })}</b>${nx.estimate ? ' (not confirmed)' : ''}.${nx.eps != null ? ` Analysts expect ${nx.eps < 0 ? 'a loss' : 'a profit'} of <b>${usd(Math.abs(nx.eps))}</b> a share${nx.low != null && nx.high != null ? ` (their guesses run from ${inUsd(nx.low)} to ${inUsd(nx.high)})` : ''}${nx.revenue ? ` on sales of ${inBig(nx.revenue)}` : ''}.` : ''}</p>`;
+  put($('inRep'), h);
+}
+
+// ---- the whole price history, on a scale where equal steps are equal percentages ----
+function inRideDraw(d) {
+  const r = d.ride, card = $('inRideCard'), nm = r?.of ? 'the S&amp;P 500' : esc(inNm(d));
+  card.hidden = !r || r.pts.length < 10; if (card.hidden) return;
+  put($('inRideTag'), `${r.of ? 'the index it follows · ' : ''}${inMy(r.since)} to today`);
+  const el = $('inRide'), W = Math.max(300, el.clientWidth || 800), H = W < 520 ? 240 : W < 900 ? 320 : 420, left = 8, right = 54, top = 12, bot = 22;
+  const T = s => Date.parse(s + 'T12:00Z'), pts = r.pts.map(([s, c]) => [T(s), c]), t0 = pts[0][0], t1 = pts.at(-1)[0];
+  const lo = Math.min(...pts.map(p => p[1])), hi = Math.max(...pts.map(p => p[1])), l0 = Math.log(lo * 0.94), l1 = Math.log(hi * 1.06);
+  const x = t => left + (t - t0) / (t1 - t0 || 1) * (W - left - right), y = c => top + (l1 - Math.log(c)) / (l1 - l0) * (H - top - bot), f = n => n.toFixed(1);
+  const base = pts[0][1], mult = c => c / base;
+  let g = '';
+  const decades = Math.log10(hi / lo), marks = [];
+  for (let e = Math.floor(Math.log10(lo / base)) - 1; e <= Math.ceil(Math.log10(hi / base)); e++) for (const m of decades > 2.6 ? [1] : decades > 1.2 ? [1, 3] : [1, 2, 5]) { const v = m * 10 ** e * base; if (v >= lo * 0.97 && v <= hi * 1.03) marks.push(v); }
+  for (const v of marks) g += `<line class="grid" x1="${left}" x2="${W - right}" y1="${f(y(v))}" y2="${f(y(v))}"/><text x="${W - right + 6}" y="${f(y(v) + 4)}">${usd(100 * mult(v), mult(v) < 0.1 ? 2 : 0).replace(/(\d),000,000$/, '$1M').replace(/(\d),000$/, '$1k')}</text>`;
+  const y0 = +r.since.slice(0, 4), y1 = +r.until.slice(0, 4), every = Math.max(1, Math.ceil((y1 - y0 + 1) / Math.max(3, Math.floor(W / 70))));
+  if (y1 - y0 >= 2) for (let yy = Math.ceil((y0 + 0.01) / every) * every; yy <= y1; yy += every) { const tx = x(Date.UTC(yy, 0, 1)); if (tx > left + 14 && tx < W - right - 14) g += `<text x="${f(tx)}" y="${H - 5}" text-anchor="middle">${yy}</text>`; }
+  else g += `<text x="${left}" y="${H - 5}">${inMy(r.since)}</text><text x="${W - right}" y="${H - 5}" text-anchor="end">today</text>`;
+  const deep = [...r.falls].sort((a, b) => a.depth - b.depth).slice(0, 5);
+  for (const fl of r.falls) { const xa = x(T(fl.from)), xb = fl.back ? x(T(fl.back)) : W - right; g += `<rect class="fall" x="${f(xa)}" y="${top}" width="${f(Math.max(1.5, xb - xa))}" height="${H - top - bot}"/>`; }
+  const path = pts.map(([t, c], i) => `${i ? 'L' : 'M'}${f(x(t))} ${f(y(c))}`).join('');
+  g += `<path class="area" d="${path}L${f(x(t1))} ${H - bot}L${f(x(t0))} ${H - bot}Z"/><path class="line" d="${path}" style="${colors[d.symbol] ? `stroke:${colors[d.symbol]}` : ''}"/>`;
+  for (const fl of deep) { const p = pts.find(p => p[0] >= T(fl.low)) || pts.at(-1); g += `<text class="d" x="${f(clamp(x(p[0]), left + 16, W - right - 16))}" y="${f(Math.min(H - bot - 4, y(p[1]) + 14))}" text-anchor="middle">${pct(fl.depth, 0)}</text>`; }
+  const near = t => pts.reduce((a, p) => Math.abs(p[0] - t) < Math.abs(a[0] - t) ? p : a);
+  if (!r.of) for (const t of (d.you?.trades || []).filter(t => t.type === 'buy' && T(t.date) >= t0)) { const p = near(T(t.date)); g += `<circle class="buy" cx="${f(x(T(t.date)))}" cy="${f(y(p[1]))}" r="4"><title>You bought on ${isoDay(t.date)}</title></circle>`; }
+  g += `<line class="cross" id="inRideX" y1="${top}" y2="${H - bot}" x1="0" x2="0" visibility="hidden"/>`;
+  el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" height="${H}" role="img" aria-label="The whole price history of ${esc(r.of || d.name)}">${g}</svg><div class="tip num"></div>`; el._h = null;
+  const tip = el.querySelector('.tip'), cross = el.querySelector('#inRideX');
+  let run = 0, tops = []; for (const p of pts) { run = Math.max(run, p[1]); tops.push(run); }
+  el.onpointermove = e => { const b = el.getBoundingClientRect(), px = (e.clientX - b.left) * W / b.width, t = t0 + (px - left) / (W - left - right) * (t1 - t0);
+    if (px < left || px > W - right) return el.onpointerleave();
+    const i = pts.reduce((a, p, k) => Math.abs(p[0] - t) < Math.abs(pts[a][0] - t) ? k : a, 0), p = pts[i], below = (p[1] / tops[i] - 1) * 100;
+    cross.setAttribute('x1', f(x(p[0]))); cross.setAttribute('x2', f(x(p[0]))); cross.setAttribute('visibility', 'visible');
+    tip.innerHTML = `<b>${new Date(p[0]).toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' })}</b><div class="o"><i>$100 at the start</i><em>${usd(100 * mult(p[1]), 0)}</em><i>Against its high so far</i><em>${below > -0.05 ? 'at the high' : pct(below, 0)}</em></div>`;
+    tip.style.display = 'block'; const half = tip.offsetWidth / 2 + 4; tip.style.left = clamp(x(p[0]) * b.width / W, half, b.width - half) + 'px'; tip.style.top = '4px'; };
+  el.onpointerleave = () => { tip.style.display = 'none'; cross.setAttribute('visibility', 'hidden'); };
+  // in words
+  const worst = r.falls.reduce((a, b) => !a || b.depth < a.depth ? b : a, null), open = r.falls.find(fl => !fl.back), young = r.n < 260;
+  let say = `<b>$100</b> put into ${nm} ${r.of ? `at the end of ${r.since.slice(0, 4)}` : `when it began trading in ${inMY(r.since)}`} would be <b>${usd(100 * r.grew, 0)}</b> today${r.cagr != null && !young ? `: about <b>${pct(r.cagr, 0)} a year</b> over ${r.years.toFixed(0)} years` : ''}. `;
+  if (young) say += `It has only traded for ${inSpanWords(r.n)}, which is too short to say anything about how it behaves over time. So far its deepest fall from a high has been <b>${pct(r.deepest, 0)}</b>.`;
+  else if (r.falls.length) say += `On the way it fell by ${r.cut}% or more <b>${many(r.falls.length, 'time')}</b> (the shaded stretches)${r.halved && r.cut < 50 ? `, and by half or more <b>${many(r.halved, 'time')}</b>` : ''}. The worst took <b>${pct(worst.depth, 0)}</b> off it between ${inMy(worst.from)} and ${inMy(worst.low)}${worst.days ? `, and it was ${inSpanWords(worst.days)} before it stood at its old high again` : ', and it has not been back to that high since'}.`;
+  else say += `It has not fallen by ${r.cut}% from a high in that time.`;
+  say += r.now.from < -0.5 ? ` Today it is <b>${pct(r.now.from, 0)}</b> from its high of ${inMy(r.now.high)}${open && open.depth <= -r.cut ? ', inside one of those stretches' : ''}.` : ' Today it stands at its highest so far.';
+  put($('inRideSay'), say);
+  put($('inRideNote'), `The scale is in equal percentage steps, so a doubling is the same height anywhere on it; the amounts at the right are what $100 at the start became. Prices only${d.kind === 'company' ? ', with share splits taken out' : ''}; dividends would lift the figures. ${r.of || d.kind !== 'company' ? 'The past of an index shows how rough the ride can be, not where it goes next.' : 'A share’s past shows how rough the ride can be, not where it goes next, and it flatters: this chart exists because the company is still here. Many are not.'}`);
+  const o1 = r.odds.find(o => o.days === 252), ix = d.index, show = r.odds.filter(o => [21, 252, 756, 1260, 2520].includes(o.days));
+  let side = '';
+  if (show.length) { side += `<h3>If you had held it for…</h3><div class="ln-odds num tipbox" id="inOdds">${show.map(o => `<div class="r" data-tip="${esc(`<b>Held for ${o.name}</b><div class="o"><i>Ended ahead</i><em>${o.ahead}%</em><i>Typical result</i><em>${pct(o.mid, 0)}</em><i>One in ten ended below</i><em>${pct(o.low, 0)}</em><i>Worst</i><em>${pct(o.worst, 0)}</em><i>Best</i><em>${pct(o.best, 0)}</em></div><span>${o.n.toLocaleString('en-US')} stretches</span>`)}"><span class="k">${o.name}</span><div class="t"><i style="width:${o.ahead}%"></i><span>${o.ahead >= 28 ? `ahead ${p1(o.ahead, 0)} of the time` : ''}</span><b class="half"></b></div><span class="v">${pct(o.mid, 0)}</span></div>`).join('')}</div><div class="ln-odds-x"><span></span><div><span>0%</span><span>half</span><span>100%</span></div><span style="text-align:right">typical</span></div>`;
+    if (o1) side += `<p class="mk-say num">Every one-year stretch there has been: ${nm} ended ahead in <b>${p1(o1.ahead, 0)}</b> of them; the worst lost <b>${p1(-o1.worst, 0)}</b> and the best gained ${p1(o1.best, 0)}.${ix && !r.of ? ` For the S&amp;P 500 since ${ix.since} the same figures are ${p1(ix.year.ahead, 0)}, ${p1(-ix.year.worst, 0)} and ${p1(ix.year.best, 0)}: a single company swings much wider than the whole market, both ways.` : ''}</p>`; }
+  const list = [...r.falls].sort((a, b) => a.depth - b.depth).slice(0, 6).sort((a, b) => a.from < b.from ? -1 : 1);
+  if (list.length && !young) side += `<h3>Its deepest falls</h3><div class="in-falls num"><div class="r h"><span>From its high in</span><span>Fell</span><span>Back after</span></div>${list.map(fl => `<div class="r"><span>${inMy(fl.from)}</span><span class="down">${pct(fl.depth, 0)}</span><span>${fl.days ? inSpanWords(fl.days).replace('about ', '') : 'not yet'}</span></div>`).join('')}</div>`;
+  if (young && ix) side += `<h3>What a longer history looks like</h3><p class="mk-say num" style="margin-top:0">For the S&amp;P 500 since ${ix.since}, any one year ended ahead ${p1(ix.year.ahead, 0)} of the time and any five years ${p1(ix.five.ahead, 0)}. A single young company has no such record yet, and can do far better or far worse.</p>`;
+  side += `<p class="mk-say num">An ordinary day for it is a move of <b>±${p1(r.usual, 1)}</b>${d.you ? `, which on your holding is about <span class="pv">${usd(d.you.value * r.usual / 100)}</span>` : ''}. Its biggest day was <b>${pct(r.best.pct, 0)}</b> (${inMy(r.best.date)}), its worst <b>${pct(r.worst.pct, 0)}</b> (${inMy(r.worst.date)}).</p>`;
+  put($('inRideSide'), side); if ($('inOdds')) tips($('inOdds'));
+}
+function inFitDraw(d) {
+  const ft = d.fit, you = d.you, card = $('inFitCard'), nm = esc(d.tracks ? 'The S&P 500 fund' : label(d.symbol));
+  card.hidden = !S.positions.length || (!ft && !you); if (card.hidden) return;
+  put($('inFitH'), you ? 'Among what you hold' : 'How it would sit with what you hold');
+  put($('inFitTag'), ft?.days ? `daily moves over ${many(ft.days, 'trading day')}` : '');
+  let h = '';
+  if (you && you.risk != null) h += lnBars([{ k: 'Of your money', v: you.share, t: p1(you.share, 0), col: 'var(--neutral)' }, { k: 'Of your swings', v: Math.max(0, you.risk), t: p1(you.risk, 0), col: colors[d.symbol] }], Math.max(you.share, you.risk, 1))
+    + `<p style="margin-top:12px">${nm} is <b>${p1(you.share, 0)}</b> of your money and causes <b>${p1(you.risk, 0)}</b> of your portfolio’s day-to-day swings. ${you.risk > you.share * 1.15 ? 'It moves more than the rest, so it shakes the whole more than its size suggests.' : you.risk < you.share * 0.85 ? 'It is calmer than the rest, so it steadies the whole.' : 'Its weight in the swings matches its weight in the money.'}</p>`;
+  if (ft?.with?.length) { const best = ft.with[0], word = c => c >= 0.75 ? 'nearly in step' : c >= 0.5 ? 'often together' : c >= 0.25 ? 'loosely together' : c > -0.1 ? 'on its own' : 'the other way';
+    h += `<h3 class="in-h3">How closely it moves with each</h3>` + lnBars([...(ft.portfolio != null ? [{ k: you ? 'The rest of your holdings' : 'Your portfolio', v: Math.max(0, ft.portfolio), t: ft.portfolio.toFixed(2), sub: word(ft.portfolio), me: 1 }] : []),
+      ...ft.with.filter(w => w.c != null).map(w => ({ k: esc(label(w.symbol)), v: Math.max(0, w.c), t: w.c.toFixed(2), sub: word(w.c), sw: colors[w.symbol], col: colors[w.symbol] })), ...(ft.bench != null ? [{ k: 'The S&amp;P 500', v: Math.max(0, ft.bench), t: ft.bench.toFixed(2), sub: word(ft.bench), col: 'var(--neutral)' }] : [])], 1)
+      + `<p style="margin-top:12px">1 means two things rise and fall on the same days; 0 means one says nothing about the other. ${ft.portfolio != null ? (you ? `${nm} and the rest of what you hold score <b>${ft.portfolio.toFixed(2)}</b>` : `${nm} and your portfolio score <b>${ft.portfolio.toFixed(2)}</b>`) + (ft.portfolio >= 0.6 ? `: ${you ? 'it mostly falls when the rest falls, so it adds little shelter' : 'it would mostly fall when what you hold falls, so it would add little shelter'}.` : ft.portfolio >= 0.3 ? `: ${you ? 'it goes its own way often enough to smooth the whole a little' : 'it would go its own way often enough to smooth the whole a little'}.` : `: ${you ? 'it goes its own way, which steadies the whole' : 'it would go its own way, which would steady the whole'}.`) : ''}${ft.beta != null ? ` When the S&amp;P 500 moves 1%, it has typically moved <b>${ft.beta.toFixed(1)}%</b> the same way.` : ''}</p>`; }
+  else if (ft && ft.days < 40) h += `<p>There are not yet enough days on which it and your holdings all traded to say how they move together.</p>`;
+  const via = d.via || [];
+  if (!you && via.length) h += `<p>You already own ${lm(via.reduce((s, v) => s + v.usd, 0))} of it through ${words(via.map(v => esc(label(v.fund))))}. Buying it directly would add to that, not start from nothing.</p>`;
+  put($('inFit'), h || '<p>Folio needs about two months of shared trading days to measure this.</p>');
+}
+function inFundDraw(d) {
+  const fu = d.fund, you = d.you, mine = fu.mine || fu.holdings || [], top = mine.reduce((s, h) => s + h.pct, 0), max = Math.max(...mine.map(h => h.pct), 1), nm = esc(inNm(d));
+  $('inTopCard').hidden = !mine.length; $('inSecCard').hidden = !Object.keys(fu.sectors || {}).length; $('inYrsCard').hidden = !(fu.years || []).length;
+  put($('inTopTag'), fu.via ? 'as listed for the US fund that follows the same index' : 'its ten largest holdings');
+  put($('inTop'), mine.map(h => `<div class="r"><span class="k">${colors[h.symbol] ? `<i class="sw" style="background:${colors[h.symbol]}"></i>` : ''}<span>${h.direct ? `<b>${esc(h.name.replace(/ (Inc|Corp|and Co|Co)\b\.?/g, '').replace(/ Class ([A-C])/, ' ($1 shares)'))}</b>` : esc(h.name.replace(/ (Inc|Corp|and Co|Co)\b\.?/g, '').replace(/ Class ([A-C])/, ' ($1 shares)'))}</span></span><div class="t" style="--c:${colors[h.symbol] || 'var(--neutral)'}"><i style="width:${h.pct / max * 100}%"></i></div>`
+    + `<span class="v">${p1(h.pct, 1)}${you ? `<small><span class="pv">${usd(h.usd)}</span> of yours${h.direct ? ` · <span class="pv">${usd(h.direct, 0)}</span> directly` : ''}</small>` : ''}</span></div>`).join(''));
+  const dbl = mine.filter(h => h.direct);
+  put($('inTopSay'), `These ten are <b>${p1(top, 0)}</b> of ${nm}${d.tracks ? ', which holds about 500 companies: the index gives each a weight by its size, so the largest count for most' : ''}.${you ? ` Of your <span class="pv">${usd(you.value)}</span> in it, <span class="pv">${usd(you.value * top / 100)}</span> sits in these ten.` : ''}${dbl.length ? ` You also hold ${words(dbl.map(h => esc(label(h.symbol))))} directly, so ${dbl.length > 1 ? 'they are' : 'it is'} in your portfolio twice.` : ''}`);
+  const sec = Object.entries(fu.sectors || {});
+  put($('inSec'), sec.length ? lnBars(sec.map(([k, v]) => ({ k: esc(k), v, t: p1(v, 1) }))) + `<p style="margin-top:12px"><b>${esc(sec[0][0])}</b> is the largest part, at ${p1(sec[0][1], 0)}. A fund that follows an index holds whatever the index holds, in its proportions; nobody chooses.</p>` : '');
+  const ys = fu.years || [];
+  if (ys.length) { inBarsSvg($('inYrs'), ys.map(y => ({ k: String(y.y), b: y.pct, bt: pct(y.pct, 0), tip: `<b>${y.y}</b><span>${pct(y.pct, 1)} for the year</span>` })), { single: 1, h: 200, label: 'Return each calendar year' });
+    const up = ys.filter(y => y.pct > 0).length, worst = ys.reduce((a, y) => y.pct < a.pct ? y : a), g = ys.reduce((a, y) => a * (1 + y.pct / 100), 1);
+    put($('inYrsTag'), `${ys[0].y} to ${ys.at(-1).y}, dividends counted`);
+    put($('inYrsSay'), `${cap1(nm)} rose in <b>${up} of ${ys.length}</b> full years; its worst was <b>${pct(worst.pct, 0)}</b> in ${worst.y}. Over those years together $100 became <b>${usd(100 * g, 0)}</b>${ys.length > 1 ? `, about ${pct((Math.pow(g, 1 / ys.length) - 1) * 100, 0)} a year` : ''}. No single year looked like the average.`); }
+}
+let inSizeT = 0;
+addEventListener('resize', () => { clearTimeout(inSizeT); inSizeT = setTimeout(() => { if (view === 'inside' && inD()) renderInside(); }, 180); });
+
 
 refresh();
 setInterval(() => { if (!document.hidden && !document.querySelector('dialog[open]')) refresh(); }, 5000);
