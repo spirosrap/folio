@@ -1287,7 +1287,7 @@ body[data-mood="down"] #wall::before { --mood: color-mix(in srgb, var(--down) 14
 .ln-rules li:first-child { border-top: 0; padding-top: 2px; }
 .ln-rules .m { width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; margin-top: 1px; background: color-mix(in srgb, var(--tone) 18%, transparent); color: var(--tone); }
 .ln-rules b { font-size: 15px; font-weight: 600; }
-.ln-rules .s { grid-column: 2; font-size: 13px; line-height: 1.55; color: var(--text-2); }
+.ln-rules .s { grid-column: 2; font-size: 13px; line-height: 1.55; color: var(--text-2); } .ln-rules .s b { color: var(--text); font-weight: 600; } .ln-rules .s .mini { margin: 2px 0 2px 4px; padding: 2px 9px; }
 .ln-rules .st { font-size: 12px; font-weight: 600; color: var(--tone); white-space: nowrap; padding-top: 2px; }
 .ln-rules .why { grid-column: 2; justify-self: start; border: 0; background: transparent; padding: 0; font-size: 12px; color: var(--text-3); display: inline-flex; align-items: center; gap: 4px; }
 .ln-rules .why:hover { color: var(--accent); }
@@ -2022,7 +2022,7 @@ body[data-mood="down"] #wall::before { --mood: color-mix(in srgb, var(--down) 14
       <div id="betBody"></div>
       <form id="betForm" novalidate hidden>
         <div class="bet-f">
-          <label>Name<input id="betName" maxlength="40" placeholder="e.g. Musk companies" autocomplete="off"></label>
+          <label>Name<input id="betName" maxlength="40" placeholder="e.g. Chip makers" autocomplete="off"></label>
           <div><span>What is in it</span><div class="chips" id="betMembers" role="group" aria-label="Holdings in this bet"></div></div>
           <div><span>Keep it between</span><span class="in"><input class="tin num" id="betLo" inputmode="decimal" aria-label="Lowest share, in percent"><span>% and</span><input class="tin num" id="betHi" inputmode="decimal" aria-label="Highest share, in percent"><span>% of the portfolio</span></span></div>
         </div>
@@ -2067,6 +2067,7 @@ body[data-mood="down"] #wall::before { --mood: color-mix(in srgb, var(--down) 14
       <table id="nxCandT"><thead><tr><th>Name</th><th class="c1">Price</th><th title="How far the latest price is from the average you paid">Since you bought</th><th class="c4" title="Where the latest price sits between the lowest and highest of the past year">52-week range</th><th class="c3" title="The average of analysts’ price targets, and how far that is from the latest price. An opinion, not a forecast.">Analysts’ target</th><th title="How much its price has swung in a year, going by the daily moves of the past year">Yearly swing</th><th class="c2" title="How closely its daily moves have matched your holdings taken together: 1 means in step, 0 means unrelated">Moves with yours</th><th class="c2">Your share</th><th class="c2" title="How much of your portfolio’s swing this holding causes. More than its share of the money means it adds more than its weight.">Share of the swing</th><th></th></tr></thead><tbody id="nxCandRows"></tbody></table>
       <div class="inl"><div class="sg"><input id="nxIdea" placeholder="Weigh something else: a ticker or a company name" autocomplete="off" spellcheck="false" aria-label="Ticker to weigh"></div></div>
       <div class="err" id="nxIdeaErr" role="alert"></div>
+      <p class="note" id="nxSoon" hidden></p>
       <p class="note">Your holdings, your watchlist, and anything you add here. Adding an idea only puts it in the comparison. Click a row to chart it.</p>
     </section>
   </div>
@@ -4618,7 +4619,9 @@ async function loadNext(force) {
 
 // everything a buy could go to: what you hold, a broad fund, your watchlist and your ideas
 function nxCands() {
-  const all = NX.cands.map(c => ({ ...c, k: c.symbol, label: c.tracks === BROAD ? `S&P 500 (${c.symbol.split('.')[0]})` : c.symbol, price: priceOf(c.symbol) ?? c.price, usd: !c.currency || c.currency === 'USD' }));
+  const fr = NX.fresh, soon = c => fr && !c.held && c.listed && (Date.now() - new Date(c.listed + 'T12:00')) / 864e5 < fr.wait && !fr.except.includes(c.symbol);  // too new to buy, by your rule on new listings
+  NX.soon = NX.cands.filter(soon);
+  const all = NX.cands.filter(c => !soon(c)).map(c => ({ ...c, k: c.symbol, label: c.tracks === BROAD ? `S&P 500 (${c.symbol.split('.')[0]})` : c.symbol, price: priceOf(c.symbol) ?? c.price, usd: !c.currency || c.currency === 'USD' }));
   const mine = all.filter(c => c.held).sort((a, b) => (held(b.k)?.value || 0) - (held(a.k)?.value || 0));
   const out = [...mine, ...(NS.broad && !all.some(c => c.tracks === BROAD) && NX.cov.names.includes(BROAD) ? [{ k: BROAD, symbol: BROAD, label: 'S&P 500 fund', name: 'Any fund that tracks the S&P 500', broad: true, usd: true }] : []), ...all.filter(c => !c.held)];
   let n = Object.keys(colors).length;  // colour follows the holding; the others take the next ones, in a fixed order
@@ -4918,6 +4921,8 @@ function renderNxCands(m) {
       <td class="num c2">${p && S.total ? (p.value / S.total * 100).toFixed(1) + '%' : '<span class="flat">—</span>'}</td>
       <td class="num c2">${p && m.now.shares[c.k] != null ? m.now.shares[c.k].toFixed(0) + '%' : '<span class="flat">—</span>'}</td>
       <td>${c.idea ? `<button class="xb" type="button" data-unidea="${esc(c.k)}" aria-label="Stop weighing ${esc(c.label)}" title="Stop weighing it">${ic('x', 14)}</button>` : ''}</td></tr>`; }).join(''));
+  { const sn = NX.soon || [], el = $('nxSoon'); el.hidden = !sn.length;
+    if (sn.length) put(el, `<b style="color:var(--text-2)">Left out by your rule on new listings:</b> ${sn.map(c => `${esc(c.symbol)} has traded for ${many(Math.round((Date.now() - new Date(c.listed + 'T12:00')) / 864e5), 'day')}`).join('; ')}. The rule waits ${many(Math.round(NX.fresh.wait / 30), 'month')}.`); }
   if (document.activeElement !== $('nxBroad')) $('nxBroad').checked = NS.broad;
   const own = m.C.find(c => c.tracks === BROAD); $('nxBroad').disabled = !!own; $('nxBroad').parentElement.title = own ? `${own.label} is one, so it stands for the fund.` : '';
 }
@@ -5945,6 +5950,14 @@ function lnRules() {
   if (f.target.length) { const far = [...f.target].sort((a, b) => (a.now - a.want) - (b.now - b.want))[0], gap = far.want - far.now;
     out.push({ t: 'Send new money toward your target mix', tone: gap > 5 ? 'warn' : 'up', st: gap > 5 ? 'On the way' : 'There', l: 'rebalance',
       s: gap > 0.5 ? `${cap1(lsym(far.symbol))} is furthest below: ${p1(far.now)} against ${far.want}%.` : 'Every holding is at or above its share.' }); }
+  if (f.fresh) { const fr = f.fresh, mo = Math.round(fr.wait / 30), bad = fr.rows.filter(r => !r.excepted && (r.early || r.over)), exc = fr.rows.filter(r => r.excepted), other = fr.except.filter(s => !fr.rows.some(r => r.symbol === s));
+    const say = r => `${cap1(lsym(r.symbol))} began trading on ${lday(r.listed)}${r.waited != null ? `, you first bought it ${r.waited < 1 ? 'that day' : many(r.waited, 'day') + ' later'}` : ''}, and it is <b>${p1(r.share, 0)}</b> of your portfolio`;
+    const btn = (sym, on) => `<button class="mini" type="button" data-except="${esc(sym)}" data-on="${on ? 1 : 0}">${on ? 'Make it my exception' : 'No longer an exception'}</button>`;
+    out.push({ t: `A new listing: wait ${many(mo, 'month')}, then keep it under ${fr.cap}% for its first year`, tone: bad.length ? 'warn' : 'up', st: bad.length ? (bad.some(r => r.over) ? 'Over' : 'Too soon') : exc.length ? 'Kept, with an exception' : 'Kept', l: 'ride',
+      s: bad.map(r => `${say(r)}. ${r.over ? `That is above the ${fr.cap}% it may be while it is young, so new money goes elsewhere until it is back under.` : `That was inside the first ${many(mo, 'month')}; keep it small until ${lday(new Date(new Date(r.listed).getTime() + fr.year * 864e5).toISOString().slice(0, 10))}.`} ${btn(r.symbol, true)}`).join('<br>')
+        + (bad.length && (exc.length || other.length) ? '<br>' : '') + exc.map(r => `${say(r)}. You named it as your exception, so it is left out of the count. ${btn(r.symbol, false)}`).join('<br>')
+        + (!bad.length && !exc.length ? `Nothing you hold has traded for less than a year${fr.rows.length ? ', apart from what is small and was bought after the wait' : ''}.` : !bad.length ? ' Nothing else you hold has traded for less than a year.' : '')
+        + ' In steps, on your usual buying days, and never one large buy.' }); }
   const cost = f.fees + f.costs.reduce((a, c) => a + Math.max(0, c.usd), 0), share = f.deposited > 0 ? cost / f.deposited * 100 : 0;
   out.push({ t: 'Keep costs small', tone: share < 0.5 ? 'up' : 'warn', st: share < 0.5 ? 'Kept' : 'Watch', l: 'costs', s: `About ${lm(cost)} in fees and currency exchange so far, ${p1(share, 2)} of what you put in.` });
   return out;
@@ -6070,6 +6083,7 @@ async function lnPop(btn) {
 document.addEventListener('click', e => {
   const b = e.target.closest('.lrn'); if (b) { e.preventDefault(); e.stopPropagation(); return void lnPop(b); }
   const hm = e.target.closest('[data-home]'); if (hm && LN) return void lnPut({ home: hm.dataset.home });
+  const ex = e.target.closest('[data-except]'); if (ex && LN) { nxAt = 0; return void lnPut({ except: { symbol: ex.dataset.except, on: ex.dataset.on === '1' } }); }
   const o = e.target.closest('#lnPop [data-open]'); if (o) { lnPopClose(); lnOpen(o.dataset.open); go('learn'); return; }
   if (!$('lnPop').hidden && !e.target.closest('#lnPop')) lnPopClose();
 });

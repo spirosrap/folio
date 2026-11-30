@@ -33,7 +33,7 @@ try:
 except Exception:  # no time zone database on this system
     NY = timezone(timedelta(hours=-5))
 
-VERSION = "12.0"
+VERSION = "12.1"
 ROOT = Path(__file__).resolve().parent
 DATA = Path(os.environ.get("FOLIO_DATA", ROOT / "data" / "portfolio.json"))
 PORT = int(os.environ.get("FOLIO_PORT", "8791"))
@@ -1685,6 +1685,13 @@ def next_data():
     full = quotes_full(syms)
     kinds = {s: (full.get(s) or {}).get("quoteType") or ((q.get(s) or {}).get("type")) for s in syms}
     funds = {s: f for s, f in [(s, _pool.submit(fundamentals, s)) for s in syms if kinds[s] == "EQUITY"]}
+    rides = {s: _pool.submit(ride, s) for s in syms if kinds[s] == "EQUITY"}
+
+    def listed(s):
+        try:
+            return rides[s].result()["since"] if s in rides else None
+        except Exception:
+            return None
     cands = []
     for s in syms:
         qt = q.get(s)
@@ -1694,8 +1701,10 @@ def next_data():
         cands.append({"symbol": s, "name": qt["name"], "kind": kinds[s], "currency": qt["currency"],
                       "held": s in pos, "watch": s in watch, "idea": s in ideas, "tracks": tracks(s), "native": qt.get("native"), "holds": fund_holdings(s) if kinds[s] in ("ETF", "MUTUALFUND") else None,
                       "price": qt["price"], "prevClose": qt["prevClose"], "wkHigh": qt["wkHigh"], "wkLow": qt["wkLow"],
-                      "target": target, "rating": (full.get(s) or {}).get("averageAnalystRating")})
+                      "target": target, "rating": (full.get(s) or {}).get("averageAnalystRating"), "listed": listed(s)})
     out["cands"] = cands
+    with _learn_lock:
+        out["fresh"] = {**FRESH, "except": learn_load()["fresh"]["except"]}
     out["missing"] = [s for s in syms if s not in got or not q.get(s)]
     out["claude"] = read_view(doc)
     out["fundHolds"] = fund_holdings("VOO")  # what an S&P 500 fund holds, for the fund that stands in until you name yours
@@ -1973,7 +1982,7 @@ def _packet(doc, facts, budget):
                  | {"meaning": "typical, lo, hi: the middle and range of the last five buying days, in dollars. gap: usual days between buys. since: days since the last one. monthly: dollars a month over the last 90 days."},
         "plan": plan or None,
         "target_mix_they_set": {(next((s for s in syms if tracks(s)), FUND) if k == BENCH[0] else k): v for k, v in (nx.get("target") or {}).items()} or None,
-        "note_from_the_investor": (nx.get("brief") or "").strip() or None, "tax_where_they_live": tax_note(),
+        "note_from_the_investor": (nx.get("brief") or "").strip() or None, "tax_where_they_live": tax_note(), "rules_they_keep": rule_notes(),
         "deliberate_bets": [{"name": b["name"], "members": b["members"], "keep_between_pct_of_portfolio": [b["lo"], b["hi"]],
                              "share_now_pct": rnd(sum(pos[m]["qty"] * q[m]["price"] for m in b["members"] if m in pos and q.get(m)) / total * 100, 1) if total else None}
                             for b in nx.get("bets") or []] or None,
@@ -2969,6 +2978,20 @@ TAX_HOMES = {"GR": {"name": "Greece", "limit": 0.5, "note": "Tax resident in Gre
                     "also": "Two things are separate and still apply: a levy of 0.1% on each sale, and tax on dividends. A US company’s dividend reaches you with 30% already kept back for the US."}}
 
 
+# a rule the Learn page checks: nothing bought in its first months of trading, and a small share while it is young. Days, days, percent of the portfolio
+FRESH = {"wait": 90, "year": 365, "cap": 10}
+
+
+def rule_notes():
+    """The rules the investor keeps, in words, for Claude: the one about new listings, and the ones they wrote themselves."""
+    with _learn_lock:
+        box = learn_load()
+    exc = box["fresh"]["except"]
+    new = (f"A new listing is not bought in its first {FRESH['wait']} days of trading, and a company that has traded for under a year is kept under {FRESH['cap']}% of the portfolio"
+           + (f". {' and '.join(exc)} {'is' if len(exc) == 1 else 'are'} the exception they named and hold on purpose" if exc else "") + ".")
+    return [new] + box["rules"]
+
+
 def tax_note():
     with _learn_lock:
         return (TAX_HOMES.get(learn_load()["home"]) or {}).get("note")
@@ -2984,6 +3007,8 @@ def learn_load():
     box.setdefault("rules", [])
     box.setdefault("daily", False)
     box.setdefault("home", "")
+    box.setdefault("fresh", {})
+    box["fresh"].setdefault("except", [])
     return box
 
 
@@ -3154,8 +3179,18 @@ def _learn_facts(doc):
     old = past_brief()
     if old:
         met["past"] = ""  # met, on no particular day
+    with _learn_lock:
+        named = learn_load()["fresh"]["except"]
+    began, young = {r["symbol"]: (r.get("ride") or {}).get("since") for r in (through or {}).get("rows", []) if r["kind"] == "company"}, []
+    for r in rows:  # the companies that have traded for less than a year: when they began, how soon you bought, and how large they have grown
+        d0 = began.get(r["symbol"])
+        age = (date(today) - date(d0)).days if d0 else None
+        if age is not None and age < FRESH["year"]:
+            waited = (date(r["first"]) - date(d0)).days if r["first"] else None
+            young.append({"symbol": r["symbol"], "listed": d0, "age": age, "first": r["first"], "waited": waited, "share": r["share"],
+                          "early": waited is not None and waited < FRESH["wait"], "over": r["share"] > FRESH["cap"], "excepted": r["symbol"] in named})
     return {
-        "inside": through, "past": old,
+        "inside": through, "past": old, "fresh": {**FRESH, "rows": young, "except": named},
         "today": today, "held": {"since": txs[0]["date"] if txs else None, "days": (date(today) - date(txs[0]["date"])).days if txs else 0, "entries": len(txs)},
         "total": total, "invested": st["invested"], "cost": st["cost"], "pl": st["pl"], "plPct": st["plPct"], "deposited": st["deposited"], "cash": st["cash"],
         "realized": st["realized"], "dividends": st["dividends"], "day": {"pct": st["dayPct"], "change": st["dayChange"]},
@@ -3176,7 +3211,9 @@ def learn_facts(doc=None):
             doc = load()
     if not doc["transactions"]:
         return None
-    key = ("learn", _ledger_sig(doc), zlib.crc32(json.dumps([doc["next"], doc["plan"]], sort_keys=True).encode()))
+    with _learn_lock:
+        exc = tuple(learn_load()["fresh"]["except"])
+    key = ("learn", _ledger_sig(doc), zlib.crc32(json.dumps([doc["next"], doc["plan"]], sort_keys=True).encode()), exc)
     return cached(key, 60, lambda: _learn_facts(doc))
 
 
@@ -3214,6 +3251,10 @@ def set_learn(body):
             box["daily"] = body["daily"] is True
         if "home" in body:
             box["home"] = body["home"] if body["home"] in TAX_HOMES else ""
+        ex = body.get("except")
+        if isinstance(ex, dict) and isinstance(ex.get("symbol"), str) and re.fullmatch(r"[A-Z0-9.^=-]{1,20}", ex["symbol"]):  # a holding named as the exception to the rule on new listings, or no longer
+            keep = [s for s in box["fresh"]["except"] if s != ex["symbol"]]
+            box["fresh"]["except"] = (keep + [ex["symbol"]])[-12:] if ex.get("on") else keep
         if isinstance(body.get("rules"), list):
             box["rules"] = [r for r in (_clean(x, 160) for x in body["rules"][:8] if isinstance(x, str)) if r]
         if body.get("drop"):
@@ -3314,7 +3355,7 @@ def _learn_packet(doc, box):
         "buying": {"buying_days": f["habit"]["days"], "usual_amount": f["habit"]["typical"], "usual_days_between": f["habit"]["gap"], "days_since_last": f["habit"]["since"], "usual_next": f["habit"]["due"]},
         "deliberate_bets": [{"name": b["name"], "members": b["members"], "keep_between_pct": [b["lo"], b["hi"]], "share_now_pct": b["share"]} for b in f["bets"]] or None,
         "target_mix_pct": {t["symbol"]: {"want": t["want"], "now": t["now"]} for t in f["target"]} or None, "plan": {k: v for k, v in f["plan"].items() if v} or None,
-        "note_from_the_investor": (doc["next"].get("brief") or "").strip() or None, "tax_where_they_live": (TAX_HOMES.get(box.get("home")) or {}).get("note"), "in_euros": fx,
+        "note_from_the_investor": (doc["next"].get("brief") or "").strip() or None, "tax_where_they_live": (TAX_HOMES.get(box.get("home")) or {}).get("note"), "rules_they_keep": rule_notes(), "in_euros": fx,
         "currency_exchanges": [{"date": c["date"], "for": c["symbol"], "dollars_per_unit_paid": c["paid"], "market_rate_that_day": c["market"], "cost_pct": c["pct"]} for c in f["costs"]] or None,
         "markets_last_session": m and {"us_market": m.get("state"), "session": day(m.get("asOf")), "sp500": m.get("sp") and {"move_pct": m["sp"]["day"], "its_ordinary_day_pct": m["sp"]["usual"], "from_its_52_week_high_pct": m["sp"]["fromHigh"], "one_month_pct": m["sp"]["m1"]},
                                         "vix": m.get("vix") and {"level": m["vix"]["level"], "higher_than_pct_of_days": m["vix"]["below"], "usual": m["vix"]["median"]},
@@ -4014,6 +4055,7 @@ def _story_packet(symbol):
         pass
     pk["headlines"] = heads
     pk["tax_where_they_live"] = tax_note()
+    pk["rules_they_keep"] = rule_notes()
     return _trim(pk), d["name"]
 
 
