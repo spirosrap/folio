@@ -33,7 +33,7 @@ try:
 except Exception:  # no time zone database on this system
     NY = timezone(timedelta(hours=-5))
 
-VERSION = "12.2"
+VERSION = "13.0"
 ROOT = Path(__file__).resolve().parent
 DATA = Path(os.environ.get("FOLIO_DATA", ROOT / "data" / "portfolio.json"))
 PORT = int(os.environ.get("FOLIO_PORT", "8791"))
@@ -48,7 +48,7 @@ RANGES = {  # range -> (yahoo interval, cache seconds)
     "1y": ("1d", 1800),
     "5y": ("1wk", 3600),
 }
-SPANS = {**RANGES, "2y": ("1d", 1800), "10y": ("1wk", 3600)}  # longer runs, for moving averages
+SPANS = {**RANGES, "6mo": ("60m", 1800), "2y": ("1d", 1800), "10y": ("1wk", 3600)}  # longer runs, for moving averages
 BENCH = ("^GSPC", "S&P 500")  # what the chart's comparison view measures against
 
 HIST = DATA.with_name("history.jsonl")  # recorded portfolio value over time
@@ -199,7 +199,7 @@ def _in_dollars(q, fx, div):
     out["prevClose"] = None if q["prevClose"] is None else q["prevClose"] * prev
     out["points"] = [(t, c * at(t)) for t, c in q["points"]]
     out["bars"] = [(t, o * r, h * r, l * r, c * r, v) for t, o, h, l, c, v in q["bars"] for r in (at(t),)]
-    out["native"] = {"currency": "GBP" if div != 1 else q["currency"], "price": q["price"] / div, "rate": fx["price"], "per": now}  # per: dollars for one unit as the exchange quotes it
+    out["native"] = {"currency": "GBP" if div != 1 else q["currency"], "price": q["price"] / div, "rate": fx["price"], "per": now, "prev": prev}  # per: dollars for one unit as the exchange quotes it
     out["currency"] = "USD"
     return out
 
@@ -506,6 +506,7 @@ def state():
             "spark": [c for _, c in qt["points"]] if qt else [],
             "state": qt["state"] if qt else "closed", "time": qt and qt["time"],
             "fx": ((qt or {}).get("native") or {}).get("per"),  # live ticks arrive in the listing's own currency
+            "fxPrev": ((qt or {}).get("native") or {}).get("prev"), "cur": ((qt or {}).get("native") or {}).get("currency"),
         })
         value += v
         cost += p["cost"]
@@ -779,41 +780,71 @@ def averages(symbol, rng, ts):
     return out
 
 
-def history(rng, symbol=None, compare=False, avg=False):
-    if rng == "all" and symbol:
-        rng = "1y"
-    if rng == "all":  # the portfolio's real recorded value
-        rows = full_rows()
-        idx = growth(rows)
-        if rows and rows[-1]["t"] - rows[0]["t"] > 14 * 86400:  # a long stretch: the last value of each day, so time runs evenly
-            by = {}  # each day's value at the regular close, or its last one where there is none
-            for i, row in enumerate(rows):
-                at = datetime.fromtimestamp(row["t"], NY)
-                day, late = at.strftime("%Y-%m-%d"), (at.hour, at.minute) > (16, 5)
-                if day not in by or not late or by[day][1]:
-                    by[day] = (i, late)
-            keep = sorted({i for i, _ in by.values()} | {len(rows) - 1})
-            keep = keep[::max(1, len(keep) // 1500)] + ([keep[-1]] if (len(keep) - 1) % max(1, len(keep) // 1500) else [])
-        else:
-            step = max(1, len(rows) // 1500)
-            keep = list(range(0, len(rows), step))
-            if rows and keep[-1] != len(rows) - 1:
-                keep.append(len(rows) - 1)
-        ts = [rows[i]["t"] for i in keep]
-        out = {"t": ts, "v": [rows[i]["v"] for i in keep], "pct": [round((idx[i] - 1) * 100, 3) for i in keep],
-               "base": None, "regular": None, "missing": [], "flow": rows[-1]["d"] - rows[0]["d"] if rows else 0}
-        if compare and len(ts) > 1:  # the benchmark over the same stretch, from the shortest range that covers it
-            span = (ts[-1] - ts[0]) / 86400
-            brng = "5d" if span < 3 else "1mo" if span < 25 else "3mo" if span < 80 else "1y" if span < 350 else "5y"
-            try:
+REACH = {"5d": 7, "1mo": 30, "3mo": 91, "1y": 365, "5y": 1826}  # how many days back each range of the portfolio's own chart reaches
+
+
+def _recorded(rng, compare):
+    """The portfolio's real value over a range ("all": from the first entry). None when a range holds under two points of it."""
+    rows = full_rows()
+    idx = growth(rows)
+    lo, since, start = 0, None, None
+    if rng != "all":
+        start = time.time() - REACH[rng] * 86400
+        lo = max(0, bisect.bisect_right([r["t"] for r in rows], start) - 1)  # the last value before the range opens: how things stood then
+        if rows and rows[0]["t"] > start:
+            since = rows[0]["t"]  # the portfolio is younger than the range
+        if len(rows) - lo < 2:
+            return None
+    n = len(rows)
+    if rows and rows[-1]["t"] - rows[lo]["t"] > 14 * 86400:  # a long stretch: the last value of each day, so time runs evenly
+        by = {}  # each day's value at the regular close, or its last one where there is none
+        for i in range(lo, n):
+            at = datetime.fromtimestamp(rows[i]["t"], NY)
+            day, late = at.strftime("%Y-%m-%d"), (at.hour, at.minute) > (16, 5)
+            if day not in by or not late or by[day][1]:
+                by[day] = (i, late)
+        keep = sorted({i for i, _ in by.values()} | {lo, n - 1})
+        keep = keep[::max(1, len(keep) // 1500)] + ([keep[-1]] if (len(keep) - 1) % max(1, len(keep) // 1500) else [])
+    else:
+        step = max(1, (n - lo) // 1500)
+        keep = list(range(lo, n, step))
+        if rows and keep[-1] != n - 1:
+            keep.append(n - 1)
+    ts = [rows[i]["t"] for i in keep]
+    if start and ts and ts[0] < start:
+        ts[0] = int(start)
+    out = {"t": ts, "v": [rows[i]["v"] for i in keep], "pct": [round((idx[i] / idx[lo] - 1) * 100, 3) for i in keep],
+           "base": None, "regular": None, "missing": [], "flow": rows[-1]["d"] - rows[lo]["d"] if rows else 0, "real": True}
+    if since:
+        out["since"] = since
+    if compare and len(ts) > 1:  # the benchmark over the same stretch, from the shortest range that covers it
+        span = (ts[-1] - ts[0]) / 86400
+        brng = "5d" if span < 3 else "1mo" if span < 25 else "3mo" if span < 80 else "1y" if span < 350 else "5y"
+        try:
+            if rng == "all":
                 vals = _ffill(ts, yahoo(BENCH[0], brng)["points"])
                 base = next((v for v in vals if v is not None), None)
                 out["versus"] = [{"symbol": BENCH[0], "name": BENCH[1], "pct": _pct(vals, base)}]
-            except Bad:
-                pass
-        return out
+            else:  # and each holding beside it
+                with _lock:
+                    doc = load()
+                out["versus"] = _versus(ts, brng, [BENCH[0]] + list(replay(doc["transactions"])[0]), dict([BENCH]))
+        except Bad:
+            pass
+    return out
+
+
+def history(rng, symbol=None, compare=False, avg=False):
+    if rng == "all" and symbol:
+        rng = "1y"
+    if rng == "all":
+        return _recorded(rng, compare) or {"t": [], "v": [], "pct": [], "base": None, "regular": None, "missing": [], "flow": 0, "real": True}
     if rng not in RANGES:
         raise Bad("Unknown range")
+    if not symbol and rng in REACH:  # your own history where there is some; a portfolio entered today has none yet
+        got = _recorded(rng, compare)
+        if got:
+            return got
     with _lock:
         doc = load()
     pos, cash, _, _, _ = replay(doc["transactions"])
@@ -1175,7 +1206,8 @@ def daily(symbol):
                     rows.insert(len(rows) - 1, (gap, q["prevClose"], q["prevClose"]))
             except Bad:
                 pass
-        return {"symbol": meta["symbol"], "name": meta.get("longName") or meta.get("shortName") or meta["symbol"], "rows": rows}
+        return {"symbol": meta["symbol"], "name": meta.get("longName") or meta.get("shortName") or meta["symbol"], "rows": rows,
+                "fx": (pair, div, "GBP" if div != 1 else meta.get("currency")) if pair else None}
     try:
         return cached(("daily", symbol), 43200, make)
     except Bad:
@@ -1576,6 +1608,196 @@ def journey():
             "same": same, "sp": [x and float(f"{x:.7g}") for x in sp], "bench": BENCH[1],
             "hold": list(hold.values()), "events": events, "lots": lots,
             "missing": [s for s in own if s not in got]}
+
+
+def _money(symbol):
+    """For a holding listed in another currency: (the pair that turns it into dollars, what to divide by, the currency's code)."""
+    try:
+        return daily(symbol).get("fx")
+    except Bad:
+        return None
+
+
+def _rate_days(fx, days):
+    """Dollars for one unit of a currency at each of those days' closes; today's from the live rate."""
+    rows = daily(fx[0])["rows"]
+    ds = [r[0] for r in rows]
+    out = [rows[max(bisect.bisect_right(ds, d) - 1, 0)][1] / fx[1] for d in days]
+    if days and days[-1] >= ny_day(time.time()):
+        try:
+            out[-1] = yahoo(fx[0], "1d")["price"] / fx[1]
+        except Bad:
+            pass
+    return out
+
+
+def _own_and_rate(part, a, r0, b, r1, trades):
+    """A holding's part split in two: its own move, and what the exchange rate did to the money held in it.
+
+    a and b are its value in dollars at the two ends, r0 and r1 the dollars for one unit of its currency then;
+    trades are (cost in dollars, rate that day) for what was bought (or, negative, sold) in between."""
+    if not r1 or (a and not r0):
+        return part, 0.0
+    own = (b / r1 - (a / r0 if a else 0.0) - sum(c / r for c, r in trades if r)) * r1
+    return own, part - own
+
+
+def review():
+    """Month by month, year by year and in all: what went in, what it made, and where that came from."""
+    j = journey()
+    days = j["days"]
+    if not days or not j.get("v"):
+        return {"months": [], "years": [], "all": None}
+    hold, v, flow, sp, same, ev = j["hold"], j["v"], j["flow"], j["sp"], j["same"], j["events"]
+    money = {}
+    for h in hold:
+        fx = _money(h["symbol"])
+        if fx:
+            try:
+                money[h["symbol"]] = (fx[2], _rate_days(fx, days))
+            except Bad:
+                pass
+    pl = [v[i] - (v[i - 1] if i else 0.0) - flow[i] for i in range(len(days))]  # each day's result, the money put in left out
+
+    def span(key, i0, i1, running=False):
+        val = lambda h, i: h["q"][i] * (h["p"][i] or 0.0) if i >= 0 else 0.0
+        inside = [e for e in ev if i0 < e["i"] <= i1]
+        parts, curs = [], {}
+        for h in hold:
+            s = h["symbol"]
+            tr = [e for e in inside if e["symbol"] == s and e["type"] in ("buy", "sell")]
+            cost = sum((1 if e["type"] == "buy" else -1) * e["qty"] * e["price"] for e in tr)
+            a, b = val(h, i0), val(h, i1)
+            if not (a or b or tr):
+                continue
+            part, rate, move = b - a - cost, None, None
+            if s in money:
+                cur, r = money[s]
+                rate = r
+                part, m = _own_and_rate(part, a, r[i0] if i0 >= 0 else None, b, r[i1], [((1 if e["type"] == "buy" else -1) * e["qty"] * e["price"], r[e["i"]]) for e in tr])
+                curs[cur] = curs.get(cur, 0.0) + m
+            if a and h["p"][i0] and h["p"][i1]:  # how far its own price went, in its own currency
+                move = (h["p"][i1] / (rate[i1] if rate else 1)) / (h["p"][i0] / (rate[i0] if rate else 1)) - 1
+            parts.append({"symbol": s, "name": h["name"], "start": round(a, 2), "end": round(b, 2), "bought": round(cost, 2),
+                          "part": round(part, 2), "move": None if move is None else round(move * 100, 2), "cur": money[s][0] if s in money else None})
+        div = round(sum(e["amount"] for e in inside if e["type"] == "dividend"), 2)
+        fees = round(sum(e["fee"] or 0 for e in inside), 2)
+        put = sum(flow[i0 + 1:i1 + 1])
+        start, end = (v[i0] if i0 >= 0 else 0.0), v[i1]
+        curs = {c: round(x, 2) for c, x in curs.items()}
+        odd = round(end - start - put, 2) - round(sum(x["part"] for x in parts) + sum(curs.values()) + div - fees, 2)
+        if parts and abs(odd) < 0.05:  # a cent or two of rounding goes to the largest part
+            big = max(parts, key=lambda x: abs(x["part"]))
+            big["part"] = round(big["part"] + odd, 2)
+        g = 1.0
+        for i in range(i0 + 1, i1 + 1):
+            prev = v[i - 1] if i else 0.0
+            g *= (v[i] - flow[i]) / prev if prev > 0 else (v[i] / flow[i] if flow[i] > 0 else 1.0)
+        b0 = max(i0, 0)
+        ds = [{"date": days[i], "pl": round(pl[i], 2)} for i in range(i0 + 1, i1 + 1)]
+        ranked = sorted(ds, key=lambda d: d["pl"])
+        return {"key": key, "from": days[i0] if i0 >= 0 else None, "first": days[i0 + 1], "to": days[i1], "running": running,
+                "start": round(start, 2), "end": round(end, 2), "put": round(put, 2), "made": round(end - start - put, 2), "pct": round((g - 1) * 100, 2),
+                "bench": round((sp[i1] / sp[b0] - 1) * 100, 2) if sp[i1] and sp[b0] else None,
+                "same": round(same[i1] - (same[i0] if i0 >= 0 else 0.0) - put, 2) if same[i1] is not None and (i0 < 0 or same[i0] is not None) else None,
+                "parts": sorted(parts, key=lambda x: -abs(x["part"])), "currency": [{"code": c, "part": x} for c, x in curs.items() if x],
+                "dividends": div, "fees": fees, "days": ds, "up": sum(d["pl"] > 0.005 for d in ds), "down": sum(d["pl"] < -0.005 for d in ds),
+                "best": ranked[-1] if ranked else None, "worst": ranked[0] if ranked else None,
+                "did": [{k: e[k] for k in ("type", "date", "symbol", "qty", "price", "amount", "fee")} for e in inside]}
+    now_m = ny_day(time.time())[:7]
+    out = {"months": [], "years": [], "bench": j["bench"]}
+    for size, name in ((7, "months"), (4, "years")):
+        i0 = -1
+        for i in range(len(days)):
+            if i == len(days) - 1 or days[i + 1][:size] != days[i][:size]:
+                out[name].append(span(days[i][:size], i0, i, now_m.startswith(days[i][:size])))
+                i0 = i
+    out["all"] = span("all", -1, len(days) - 1, True)
+    return out
+
+
+def _at(symbol, t):
+    """A price at a moment, in the listing's own currency, from the finest bars that reach back that far (trades outside regular hours
+    included, as the recorded value has them); failing those, the close of that day in dollars is not known here, so None."""
+    age = (time.time() - t) / 86400
+    rng, interval = ("5d", "5m") if age < 4 else ("1mo", "30m") if age < 25 else ("6mo", "60m") if age < 170 else ("2y", "1d") if age < 700 else ("10y", "1wk")
+
+    def make():
+        res = fetch(f"https://query1.finance.yahoo.com/v8/finance/chart/{urllib.parse.quote(symbol)}?range={rng}&interval={interval}&includePrePost=true", timeout=20)["chart"]["result"][0]
+        close = ((res.get("indicators") or {}).get("quote") or [{}])[0].get("close") or []
+        return [(t, c) for t, c in zip(res.get("timestamp") or [], close) if c]
+    try:
+        return _ffill([t], cached(("at", symbol, rng), 1800, make))[0]
+    except Exception:
+        return None
+
+
+def _close_on(symbol, day):
+    try:
+        rows = daily(symbol)["rows"]
+    except Bad:
+        return None
+    i = bisect.bisect_right([r[0] for r in rows], day) - 1
+    return rows[i][1] if i >= 0 else None
+
+
+def where(rng):
+    """Where the change over one of the portfolio chart's ranges came from.
+
+    The start side only: what each holding was worth as the range opened and what was bought or sold in it since.
+    The page sets that against the live value of each holding, so the parts always add up to the change it shows."""
+    if rng != "all" and rng not in REACH:
+        raise Bad("Unknown range")
+    rows = full_rows()
+    lo = 0
+    if rng != "all":
+        lo = max(0, bisect.bisect_right([r["t"] for r in rows], time.time() - REACH[rng] * 86400) - 1)
+    if len(rows) - lo < 2:
+        return {"parts": None}
+    r0 = rows[lo]
+    t0, built, day0 = r0["t"], bool(r0.get("b")), ny_day(r0["t"])
+    with _lock:
+        doc = load()
+    txs = sorted(doc["transactions"], key=lambda t: t["date"])
+    cut = sum(1 for t in txs if (t["date"] <= day0 if built or lo == 0 else t["date"] < day0))
+    pos0, cash0, _, _, _ = replay(txs[:cut])
+    later = txs[cut:]
+    syms = list(dict.fromkeys(list(pos0) + [t["symbol"] for t in later if t["type"] in ("buy", "sell")]))
+    def then(sym, fx):  # dollars for one share (or one unit of a currency) as the range opened
+        if built:
+            return _close_on(sym, day0)
+        raw = _at(sym, t0)
+        if raw and fx:
+            rate = _at(fx[0], t0)
+            return raw * rate / fx[1] if rate else None
+        return raw or _close_on(sym, day0)
+    price = {s: (then(s, _money(s)) or pos0[s]["cost"] / pos0[s]["qty"]) for s in pos0}
+    held = sum(pos0[s]["qty"] * price[s] for s in pos0)
+    gap = r0["v"] - cash0 - held  # the recorded value against these quotes: a few cents of timing, settled across the holdings
+    if held > 0 and abs(gap) < max(0.5, 0.015 * held):
+        price = {s: x * (1 + gap / held) for s, x in price.items()}
+        gap = 0.0
+    parts, rates = [], {}
+    for s in syms:
+        fx = _money(s)
+        tr = [t for t in later if t.get("symbol") == s and t["type"] in ("buy", "sell")]
+        a = pos0[s]["qty"] * price[s] if s in pos0 else 0.0
+        row = {"symbol": s, "qty": (pos0.get(s) or {}).get("qty", 0.0), "name": (pos0.get(s) or {}).get("name") or next((t.get("name") for t in tr if t.get("name")), s),
+               "start": a, "bought": sum((1 if t["type"] == "buy" else -1) * t["qty"] * t["price"] for t in tr)}
+        if fx:
+            r_0 = (then(fx[0], None) or 0) / fx[1]
+            try:
+                rates[fx[2]] = yahoo(fx[0], "1d")["price"] / fx[1]
+            except Bad:
+                pass
+            own = []  # what was traded since, in the holding's own currency
+            for t in tr:
+                r = (t.get("native") or {}).get("rate") or (_close_on(fx[0], t["date"]) or 0) / fx[1]
+                own.append((1 if t["type"] == "buy" else -1) * t["qty"] * t["price"] / r if r else 0.0)
+            row.update(cur=fx[2], startOwn=a / r_0 if r_0 else None, boughtOwn=sum(own))
+        parts.append(row)
+    return {"from": t0, "parts": parts, "rates": rates, "gap": round(gap, 2),
+            "dividends": sum(t["amount"] for t in later if t["type"] == "dividend"), "fees": sum(float(t.get("fee") or 0) for t in later if t["type"] in ("buy", "sell"))}
 
 
 def _rungs(lo, hi):
@@ -2640,12 +2862,42 @@ def set_inbox(body):
         inbox_save(box)
 
 
+def _months_brief():
+    """The months in a few figures each, for Claude."""
+    try:
+        r = review()
+    except Exception:
+        return None
+    return [{"month": m["key"], "still_running": m["running"], "money_added": m["put"], "made_with_own_money_left_out": m["made"], "percent": m["pct"], "sp500_percent": m["bench"],
+             "value_at_end": m["end"], "by_holding": {p["symbol"]: p["part"] for p in m["parts"]}, "exchange_rate": {c["code"]: c["part"] for c in m["currency"]} or None}
+            for m in r["months"]]
+
+
+def month_note():
+    """Once a month has closed, one line in the inbox with what it made."""
+    last = (datetime.now(NY).replace(day=1) - timedelta(days=1)).strftime("%Y-%m")
+    if f"month:{last}" in inbox_load()["marks"]:
+        return
+    try:
+        m = next((x for x in review()["months"] if x["key"] == last and not x["running"]), None)
+    except Exception:
+        return
+    if not m:
+        return
+    top = m["parts"][0] if m["parts"] else None
+    emit("summary", f"month:{last}", f"{datetime.strptime(last, '%Y-%m').strftime('%B')} is done: {'down' if m['made'] < 0 else 'up'} ${abs(m['made']):,.2f}",
+         (f"Most of it was {top['symbol']} ({'−' if top['part'] < 0 else '+'}${abs(top['part']):,.2f}). " if top else "") + "Month by month goes through where it came from.",
+         None, "down" if m["made"] < 0 else "up", quiet=True, go="journey:months")
+
+
 def notice(beat):
     """Look over the holdings for things worth a line in the inbox."""
     st = inbox_load()["settings"]
     if not any(st[k] for k in ("moves", "highs", "earnings", "summary", "milestones", "rhythm")):
         return
     now = time.time()
+    if st["summary"] and beat % 20 == 0:
+        month_note()
     if st["rhythm"] and beat % 20 == 0:
         with _lock:
             doc = load()
@@ -3444,6 +3696,7 @@ def _learn_packet(doc, box):
                                         "vix": m.get("vix") and {"level": m["vix"]["level"], "higher_than_pct_of_days": m["vix"]["below"], "usual": m["vix"]["median"]},
                                         "us_10_year_yield_pct": m.get("ten") and m["ten"]["now"], "sectors_pct": {x["name"]: x["pct"] for x in m.get("sectors") or []}},
         "sp500_history": lr,
+        "each_month_so_far_with_what_each_holding_did": _months_brief(),
         "their_trading_in_earlier_years_kept_apart_from_this_portfolio": f.get("past") and {
             "from": f["past"]["from"], "last_trade": f["past"]["last"], "this_portfolio_began": f["past"]["until"], "money_put_in": f["past"]["put"], "money_taken_out": f["past"]["out"],
             "result": f["past"]["result"], "shares_bought_in_all": f["past"]["turnover"], "buys": f["past"]["buys"], "sales": f["past"]["sells"], "stocks": f["past"]["symbols"],
@@ -4549,6 +4802,10 @@ class Handler(BaseHTTPRequestHandler):
                     return self.send(200, stress())
                 if u.path == "/api/lab":
                     return self.send(200, lab_data(arg("symbols").split(","), arg("mine") == "1"))
+                if u.path == "/api/review":
+                    return self.send(200, review())
+                if u.path == "/api/where":
+                    return self.send(200, where(arg("range", "1mo")))
                 if u.path == "/api/journey":
                     return self.send(200, journey())
                 if u.path == "/api/next":

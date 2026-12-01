@@ -371,6 +371,11 @@ th.w, td.w { display: none; }
 }
 /* on a big screen the whole dashboard fits the window: the chart takes the spare height, the side columns scroll inside */
 @media (min-width: 2250px) and (min-height: 1220px) {
+  #where:not(.open) { margin-top: 8px; padding-top: 0; border-top: 0; }
+  #chartCard:has(#where:not([hidden]):not(.open)) #chartNote { display: none; }  /* the one line takes the note's place, so the table below keeps its room */
+  #where .wh-h { cursor: pointer; flex-wrap: nowrap; } #where .wh-h h3 { white-space: nowrap; }
+  #where:not(.open) :is(.wh-rows, .mk-say) { display: none; }
+  #where:not(.open) .wh-line { display: flex; }
   main { height: 100vh; box-sizing: border-box; align-items: stretch; grid-template-rows: auto auto auto minmax(auto, 1fr) auto; }
   #chartCard { display: flex; flex-direction: column; }
   .chart-body { flex: 1 0 auto; min-height: 0; grid-template-rows: minmax(250px, 1fr) auto; }
@@ -1495,6 +1500,53 @@ body[data-mood="down"] #wall::before { --mood: color-mix(in srgb, var(--down) 14
 
 /* ---- the years before: older trading read from a broker's statement ---- */
 #journey:not([data-tab="past"]) > .pa { display: none; }
+#journey:not([data-tab="months"]) > .mo { display: none; }
+#journey[data-tab="months"] > section:not(.mo) { display: none; }
+/* ---- where a change came from: under the chart, and month by month ---- */
+@media (min-width: 861px) and (max-width: 1010px) { .vno { display: none; } }  /* where the name itself gives way to the menu */
+.vno { margin-left: -3px; font-size: 11px; font-weight: 500; letter-spacing: .02em; color: var(--text-3); opacity: .75; align-self: flex-end; padding-bottom: 2px; }
+.wh { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
+.wh[hidden] { display: none; }
+.wh-h { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.wh-h h3 { margin: 0; font-size: 14px; font-weight: 600; color: var(--text); }
+.wh .mk-say { margin-top: 6px; }
+.wh-line { display: none; flex: 1; flex-wrap: wrap; gap: 2px 18px; font-size: 13px; color: var(--text-2); min-width: 0; }
+.wh-line span { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; } .wh-line b { font-weight: 600; }
+.wh-line .sw { width: 8px; height: 8px; border-radius: 2px; background: var(--neutral); }
+#moParts { max-width: 1100px; }
+.wh-rows { display: grid; margin-top: 10px; }
+.wh-r { display: grid; grid-template-columns: minmax(120px, 1.2fr) minmax(70px, 2fr) minmax(96px, auto); align-items: center; gap: 14px; padding: 6px 0; font-size: 13.5px; }
+.wh-r .n { display: flex; align-items: baseline; gap: 8px; min-width: 0; color: var(--text); }
+.wh-r .n b { font-weight: 600; white-space: nowrap; } .wh-r .n small { color: var(--text-3); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wh-r .sw { width: 8px; height: 8px; border-radius: 2px; flex: none; background: var(--neutral); align-self: center; }
+.wh-r .bar { position: relative; height: 16px; }
+.wh-r .bar::before { content: ''; position: absolute; left: 50%; top: -6px; bottom: -6px; width: 1px; background: var(--line-2); }
+.wh-r .bar i { position: absolute; top: 3px; bottom: 3px; left: 50%; min-width: 2px; border-radius: 0 4px 4px 0; background: var(--up); }
+.wh-r .bar i.down { left: auto; right: 50%; border-radius: 4px 0 0 4px; background: var(--down); }
+.wh-r .a { text-align: right; font-weight: 600; white-space: nowrap; }
+.wh-r.plain .bar::before { display: none; } .wh-r.plain .a { color: var(--text); }
+.wh-r.plain .n b { font-weight: 500; color: var(--text-2); }
+.wh-r.line { border-top: 1px solid var(--line); margin-top: 6px; padding-top: 11px; }
+.wh-r.ex .n b { white-space: normal; line-height: 1.25; }
+@container (max-width: 520px) { .wh-r { grid-template-columns: minmax(0, 1.3fr) minmax(40px, 1fr) auto; gap: 10px; } .wh-r .n small { display: none; } }
+@media (max-width: 560px) { .wh-r { grid-template-columns: minmax(0, 1.3fr) minmax(40px, 1fr) auto; gap: 10px; } .wh-r .n small { display: none; } }
+.mo-strip { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: thin; }
+.mo-strip button { flex: 1 0 86px; max-width: 140px; display: grid; gap: 6px; text-align: left; border: 1px solid var(--line); background: var(--surface); border-radius: 10px; padding: 10px 12px; color: var(--text-2); }
+.mo-strip button:hover { border-color: var(--line-2); }
+.mo-strip button[aria-pressed="true"] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 11%, var(--surface)); }
+.mo-strip .l { font-size: 12.5px; font-weight: 600; color: var(--text); white-space: nowrap; } .mo-strip .l em { font-style: normal; font-weight: 400; color: var(--text-3); }
+.mo-strip .m { height: 34px; display: flex; align-items: center; }
+.mo-strip .m i { display: block; width: 100%; border-radius: 3px; background: var(--up); align-self: flex-start; margin-top: 17px; transform-origin: top; }
+.mo-strip .m i.up { align-self: flex-end; margin: 0 0 17px; }
+.mo-strip .m i.down { background: var(--down); }
+.mo-strip .v { font-size: 13px; font-weight: 600; white-space: nowrap; }
+.mo-strip .sep { flex: 0 0 1px; background: var(--line); margin: 4px 4px; }
+.mo-did { display: grid; }
+.mo-did .r { display: grid; grid-template-columns: 84px minmax(0, 1fr) auto; gap: 14px; padding: 8px 0; border-top: 1px solid var(--line); font-size: 13.5px; align-items: baseline; }
+.mo-did .r:first-child { border-top: 0; } .mo-did .d { color: var(--text-3); } .mo-did .w b { font-weight: 600; color: var(--text); } .mo-did .w { color: var(--text-2); } .mo-did .a { font-weight: 600; white-space: nowrap; }
+.mo-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 20px; }
+.mo-tiles .k { font-size: 12px; color: var(--text-3); } .mo-tiles .v { font-size: 18px; font-weight: 600; color: var(--text); margin-top: 2px; }
+#moDays svg { display: block; width: 100%; } #moDays text { font-size: 11px; fill: var(--text-3); font-variant-numeric: tabular-nums; }
 #journey[data-tab="past"] > section:not(.pa) { display: none; }
 .pa-tabs[hidden] { display: none; }
 #journey .pa { container-type: inline-size; }
@@ -1527,7 +1579,7 @@ body[data-mood="down"] #wall::before { --mood: color-mix(in srgb, var(--down) 14
 <body>
 <main>
   <header>
-    <h1><img src="/icon.svg" alt="">Folio</h1>
+    <h1><img src="/icon.svg" alt="">Folio<small class="vno num" id="vno" title="The version of Folio that is running"></small></h1>
     <nav class="tabs views" id="views" aria-label="Pages"><button data-view="overview" title="Your portfolio (O)">Overview</button><button data-view="journey" title="Your investment from the first day (J)">Journey</button><button data-view="next" title="What to buy next, and how much (X)">Next</button><button data-view="inside" title="The business behind each thing you own (I)">Inside</button><button data-view="markets" title="Markets around the world (W)">Markets</button><button data-view="analysis" title="Risk, spread and sectors (A)">Analysis</button><button data-view="plan" title="A goal and a target mix (P)">Plan</button><button data-view="lab" title="What if you had bought something else (L)">Lab</button><button data-view="learn" title="Learn as you go, from your own holdings (E)">Learn</button></nav>
     <button class="search" id="searchBox" title="Search for any stock, or jump to anything"><span>Search or jump to…</span><kbd id="palKey">Ctrl K</kbd></button>
     <span class="grow"></span>
@@ -1567,6 +1619,11 @@ body[data-mood="down"] #wall::before { --mood: color-mix(in srgb, var(--down) 14
     <div class="chart-body"><div id="chart"><div class="tip num" id="tip"></div></div><div class="side"><div class="tabs sm" id="sideTabs" role="group" aria-label="What to show beside the chart" hidden></div><div class="stats" id="stats"></div><div class="deep" id="deep" hidden></div></div></div>
     <p class="about" id="about"></p>
     <div class="note" id="chartNote"></div>
+    <div class="wh" id="where" hidden>
+      <div class="wh-h" id="whHead"><h3>Where it came from</h3><div class="wh-line num" id="whLine"></div><span class="tag num" id="whTag"></span></div>
+      <p class="mk-say num" id="whSay"></p>
+      <div class="wh-rows num" id="whRows"></div>
+    </div>
   </section>
 
   <section class="card" id="holdCard">
@@ -1920,7 +1977,29 @@ body[data-mood="down"] #wall::before { --mood: color-mix(in srgb, var(--down) 14
   </div>
 
   <div class="page" id="journey">
-    <div class="in-bar pa-tabs" id="jTabs" hidden><div class="in-chips" role="group" aria-label="Which part of your history"><button type="button" data-jt="now" id="jTabNow">This journey</button><button type="button" data-jt="past" id="jTabPast">The years before</button></div></div>
+    <div class="in-bar pa-tabs" id="jTabs" hidden><div class="in-chips" role="group" aria-label="Which part of your history"><button type="button" data-jt="now" id="jTabNow">This journey</button><button type="button" data-jt="months" id="jTabMonths">Month by month</button><button type="button" data-jt="past" id="jTabPast">The years before</button></div></div>
+    <section class="card mo" id="moPickCard">
+      <div class="ch"><h2>Month by month</h2><span class="tag num" id="moTag"></span></div>
+      <div class="mo-strip num" id="moStrip" role="group" aria-label="Which period"></div>
+    </section>
+    <section class="card mo" id="moHeroCard">
+      <div class="ch"><h2 id="moH">The month</h2><span class="tag num" id="moHTag"></span></div>
+      <div class="mk-read"><div id="moHero"></div><div class="in-side" id="moSide"></div></div>
+    </section>
+    <section class="card mo" id="moPartsCard">
+      <div class="ch"><h2>From its start to its end</h2><span class="tag">What you added, then what each holding did</span></div>
+      <div class="wh-rows num" id="moParts"></div>
+      <p class="note" id="moPartsNote"></p>
+    </section>
+    <section class="card mo" id="moDaysCard">
+      <div class="ch"><h2>Day by day</h2><span class="tag num" id="moDaysTag"></span></div>
+      <div class="in-svg" id="moDays"></div>
+      <p class="mk-say num" id="moDaysSay"></p>
+    </section>
+    <section class="card mo" id="moDidCard">
+      <div class="ch"><h2>What you did</h2><span class="tag num" id="moDidTag"></span></div>
+      <div class="mo-did num" id="moDid"></div>
+    </section>
     <section class="card pa" id="paHeroCard">
       <div class="ch"><h2>The years before</h2><span class="tag num" id="paTag"></span></div>
       <div class="mk-read"><div id="paHero"></div><div class="in-side" id="paSame"></div></div>
@@ -2389,7 +2468,7 @@ function setState(s) {
   const evs = S.inbox?.events || [];  // anything noticed since this page last looked
   if (evTop) for (const e of evs.filter(e => !evTop.has(e.id)).reverse()) toast(e.title + (e.body ? ' · ' + e.body : ''));
   evTop = new Set(evs.map(e => e.id));
-  $('ver').textContent = 'Folio ' + (S.version || '');
+  $('ver').textContent = 'Folio ' + (S.version || ''); $('vno').textContent = S.version || '';
   recalc(); if (sincePending || (!document.hidden && Date.now() - sinceAt > 60000)) sinceCheck(); render(); renderInbox(); if (view === 'lab' && !L) labLoad(); renderPages(); connect(); loadNews();
 }
 function paint() {
@@ -2730,7 +2809,7 @@ let avgOn = store.get('avg') === '1';
 const MACOL = ['var(--s7)', 'var(--s5)'];
 const avgOk = () => !!sel && mode !== 'compare' && ['3mo', '1y', '5y'].includes(rangeOf());  // averages need daily or weekly bars
 const chartKey = () => `${sel || ''}|${range}|${mode === 'compare' ? 'c' : 'v'}${avgOn && avgOk() ? 'a' : ''}`;
-const rangeLbl = () => RANGES.find(r => r[0] === rangeOf())[2];
+const rangeLbl = () => RANGES.find(r => r[0] === (!sel && H?.since && H.key === chartKey() ? 'all' : rangeOf()))[2];  // a portfolio younger than the range: say so
 function fmtTime(ts, axis) {
   const d = new Date(ts * 1000), r = rangeOf();
   const hm = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }), md = d.toLocaleDateString([], { month: 'short', day: 'numeric' });
@@ -2779,6 +2858,7 @@ function drawChart() {
 }
 
 function drawValue(box, tip, W, Hh) {
+  if (!sel && H.real && range !== '1d' && S?.total > 0) H.v[H.v.length - 1] = S.total;  // the right-hand end is now, as it is on the day's chart
   const u = unit(), lbl = rangeLbl(), pf = !sel, candle = style === 'candles' && sel && H.candles?.length > 1;
   const pl = 4, pr = 62, pt = 16, pb = 22;
   const v = H.v.map(x => x * u.k), n = v.length - 1, ref = (H.base ?? H.v[0]) * u.k;
@@ -2796,12 +2876,13 @@ function drawValue(box, tip, W, Hh) {
   const x = i => candle ? pl + (i + .5) * slot : pl + i * slot, edge = i => candle ? pl + i * slot : x(i);
   const y = val => pt + (hi - val) / (hi - lo) * (bot - pt);
   const sg = d => sign(d) + u.fmt(Math.abs(d), dec(ref));
-  const chg = v[n] - ref - (H.flow || 0) * u.k, chgPct = range === 'all' && pf && H.pct ? H.pct[n] : ref ? chg / ref * 100 : 0;
+  const chg = v[n] - ref - (H.flow || 0) * u.k, chgPct = pf && H.real && H.pct ? H.pct[n] : ref ? chg / ref * 100 : 0;
   $('rangeChg').innerHTML = `<span class="${cls(chg)}">${arrow(chg)} <span class="${pf ? 'pv' : ''}">${sg(chg)}</span> (${pct(chgPct)})</span> <small>${lbl}</small>`;
   const avg = sel && H.avg ? H.avg * u.k : 0;
   let note = range === 'all' && pf ? 'Your portfolio’s actual value since your first entry: recorded by Folio while it has been running, rebuilt from your entries and closing prices before that. The change shown leaves out deposits and withdrawals.'
     : range === '1d' ? 'Dashed line is the previous close. Shaded areas are pre-market and after-hours trading.'
-    : sel ? '' : 'Shows what today’s holdings and cash would have been worth over this period.';
+    : sel ? '' : H.real ? `Your portfolio’s actual value over this period${H.since ? `, which here begins with your first entry on ${new Date(H.since * 1000).toLocaleDateString([], { month: 'long', day: 'numeric', year: 'numeric' })}` : ''}. The change shown leaves out deposits and withdrawals.`
+    : 'You have no history over this period yet, so this shows what today’s holdings and cash would have been worth.';
   if (candle) note += ` Each candle is ${H.per > 1 ? H.per + ' ' : 'one '}${{ '1d': 'minute', '5d': 'half-hour', '1mo': 'hour', '5y': 'week' }[rangeOf()] || 'day'}${H.per > 1 ? 's' : ''}: green closed higher than it opened, red lower.`;
   if (sel && avg > lo && avg < hi) note += ' Yellow dashed line is your average cost.';
   if (H.marks?.length) note += ' Triangles mark your buys and sells.';
@@ -2876,7 +2957,7 @@ function drawValue(box, tip, W, Hh) {
       : `<b>${u.fmt(val, dp)}</b><span>${fmtTime(T[i])} · </span><span class="${cls(d)}">${sg(d)}</span>${avgs}${mine}`;
     if (anchor != null && anchor !== i) {
       const a = Math.min(anchor, i), b = Math.max(anchor, i), va = candle ? C[a][4] : v[a], vb = candle ? C[b][4] : v[b], dv = vb - va;
-      const dp2 = pf && range === 'all' && H.pct ? ((1 + H.pct[b] / 100) / (1 + H.pct[a] / 100) - 1) * 100 : va ? dv / va * 100 : 0;  // recorded history: deposits left out
+      const dp2 = pf && H.real && H.pct ? ((1 + H.pct[b] / 100) / (1 + H.pct[a] / 100) - 1) * 100 : va ? dv / va * 100 : 0;  // recorded history: deposits left out
       meas.setAttribute('x', x(a)); meas.setAttribute('width', x(b) - x(a)); meas.style.display = '';
       tip.innerHTML = `<b class="${cls(dp2)}">${arrow(dp2)} ${pct(dp2)}</b><span>${fmtTime(T[a])} to ${fmtTime(T[b])} · </span><span class="${cls(dv)}">${sg(dv)}</span>`;
     } else meas.style.display = 'none';
@@ -2904,7 +2985,7 @@ function drawCompare(box, tip, W, Hh) {
   const bench = rest.find(s => s.bench), gap = bench && me.last != null && bench.last != null ? me.last - bench.last : null;
   $('rangeChg').innerHTML = `<span class="${cls(me.last || 0)}">${arrow(me.last || 0)} ${pct(me.last || 0)}</span> <small>${lbl}${gap == null ? '' : ` · ${Math.abs(gap).toFixed(1)} points ${gap >= 0 ? 'ahead of' : 'behind'} the S&amp;P 500`}</small>`;
   $('chartNote').textContent = (range === '1d' ? 'Each line is the change since the previous close.' : 'Each line is the change since the start of the period.')
-    + (range === 'all' && !sel ? ' Your line leaves out deposits and withdrawals.' : !sel && range !== '1d' ? ' Your line shows today’s holdings and cash over the period.' : '');
+    + (!sel && H.real ? ' Your line leaves out deposits and withdrawals.' : !sel && range !== '1d' ? ' Your line shows today’s holdings and cash over the period.' : '');
   const lgh = [me, ...rest].filter(s => s.last != null).map(s => `<span><i class="key" style="border-color:${s.col}"></i>${esc(s.name)} <b>${pct(s.last)}</b></span>`).join('');
   if ($('cmpl')._h !== lgh) { $('cmpl').innerHTML = lgh; $('cmpl')._h = lgh; }
 
@@ -2945,6 +3026,7 @@ function drawCompare(box, tip, W, Hh) {
 
 // ---- the facts under the chart ----
 function renderStats() {
+  renderWhere();
   const st = (k, v, s, t) => `<div class="st"${t ? ` title="${esc(t)}"` : ''}><div class="k">${k}</div><div class="v num">${v}</div>${s ? `<div class="s num">${s}</div>` : ''}</div>`;
   let out = '', about = '';
   const fresh = H && H.key === chartKey() && H.v?.length > 1;
@@ -3014,7 +3096,7 @@ function reloadChart() { hovering = false; if (H) $('chart').classList.add('busy
 let beat = 0;
 async function refresh() {
   try { const n = beat++;
-    if (n % 12 === 0) { loadMarket(); loadInsights(); loadDetail(); if (view === 'analysis' || view === 'plan' || view === 'lab') loadAnalysis(); if (view === 'lab') labLoad(); if (view === 'journey') { loadJourney(); loadPast(); } if (view === 'next' || view === 'overview') loadNext(); if (view === 'learn') loadLearn(); if (view === 'inside') loadInside(); }
+    if (n % 12 === 0) { loadMarket(); loadInsights(); loadDetail(); if (view === 'analysis' || view === 'plan' || view === 'lab') loadAnalysis(); if (view === 'lab') labLoad(); if (view === 'journey') { loadJourney(); loadPast(); loadMonths(); } loadWhere(); if (view === 'next' || view === 'overview') loadNext(); if (view === 'learn') loadLearn(); if (view === 'inside') loadInside(); }
     if (n % 60 === 0 && view === 'overview') loadLearn();
     if (n % 6 === 0 && view === 'markets') loadWorld();
     if (n % 120 === 0) loadCalendar();
@@ -3153,7 +3235,7 @@ $('cancel').onclick = () => $('dlg').close();
 $('seg').onclick = e => e.target.dataset.t && !e.target.disabled && setType(e.target.dataset.t);
 $('fSym').onchange = symChanged;
 ['fQty', 'fPrice', 'fFee', 'fAmt'].forEach(id => $(id).oninput = updateSum);
-const afterLedger = () => { reloadChart(); loadInsights(); loadCalendar(); anAt = 0; wAt = 0; labKey = null; jLoadAt = 0; loadNext(true); if (view === 'journey') loadJourney(true); if (view === 'markets') loadWorld(); else if (view === 'learn') loadLearn(true); else if (view === 'inside') { IN.all = null; IN.one = {}; loadInside(true); } else if (view !== 'overview') loadAnalysis(); if (view === 'lab') labLoad(); lnAt = 0; };
+const afterLedger = () => { WHD = null; MO = null; moAt = 0; reloadChart(); loadInsights(); loadCalendar(); anAt = 0; wAt = 0; labKey = null; jLoadAt = 0; loadNext(true); if (view === 'journey') loadJourney(true); if (view === 'markets') loadWorld(); else if (view === 'learn') loadLearn(true); else if (view === 'inside') { IN.all = null; IN.one = {}; loadInside(true); } else if (view !== 'overview') loadAnalysis(); if (view === 'lab') labLoad(); lnAt = 0; };
 
 $('form').onsubmit = async e => {
   e.preventDefault();
@@ -3733,6 +3815,7 @@ function palLocal(q) {
   const acts = [
     ['Record a trade', 'T', () => openTrade(sel && held(sel) ? sel : undefined), 'plus', 'buy sell deposit withdraw dividend add'],
     ['Overview', 'O', () => setView('overview'), 'home', 'dashboard portfolio holdings page'],
+    ['Month by month', '', () => { jTab = 'months'; store.set('jtab', 'months'); moKey = ''; setView('journey'); renderPast(); loadMonths(); }, 'cal', 'journey review monthly report recap where it came from each holding part attribution contribution november december year result'],
     ['Journey', 'J', () => setView('journey'), 'route', 'story history timeline day by day replay time machine every purchase scored months calendar moments milestones page'],
     ['Next buy', 'X', () => setView('next'), 'target', 'what to buy next how much suggestion suggestions amount budget habit rebalance average down spread calm page'],
     ['Record from a screenshot or pasted text', '', () => openImport(), 'spark', 'import read revolut broker screenshot paste photo picture statement orders claude add trades'],
@@ -4259,7 +4342,7 @@ function renderInbox() {
   $('bellBtn').classList.toggle('has', n > 0); $('bellN').textContent = n > 9 ? '9+' : n || '';
   $('bellBtn').setAttribute('aria-label', n ? `Noticed for you: ${n} new` : 'Noticed for you');
   if ($('inbox').hidden) return;
-  put($('inList'), box.events.map(e => `<li class="${e.t > inSeen ? 'new' : ''}"${e.symbol ? ` data-sym="${esc(e.symbol)}" title="Show ${esc(e.symbol)} on the chart"` : e.go ? ` data-go="${esc(e.go)}" title="Open ${e.go.startsWith('learn') ? 'Learn' : 'Next'}"` : ''}><span class="ico" style="--tone:var(--${e.tone === 'up' || e.tone === 'down' ? e.tone : 'accent'})">${ic(EVI[e.kind] || 'bell', 14)}</span><div class="w"><b>${esc(e.title)}</b><span class="sub">${e.body ? esc(e.body) + ' · ' : ''}${ago(e.t)}</span></div></li>`).join('')
+  put($('inList'), box.events.map(e => `<li class="${e.t > inSeen ? 'new' : ''}"${e.symbol ? ` data-sym="${esc(e.symbol)}" title="Show ${esc(e.symbol)} on the chart"` : e.go ? ` data-go="${esc(e.go)}" title="Open ${e.go.startsWith('learn') ? 'Learn' : e.go.startsWith('journey') ? 'Month by month' : 'Next'}"` : ''}><span class="ico" style="--tone:var(--${e.tone === 'up' || e.tone === 'down' ? e.tone : 'accent'})">${ic(EVI[e.kind] || 'bell', 14)}</span><div class="w"><b>${esc(e.title)}</b><span class="sub">${e.body ? esc(e.body) + ' · ' : ''}${ago(e.t)}</span></div></li>`).join('')
     || '<li class="flat">Nothing yet. Folio keeps an eye on your holdings while markets trade and leaves a line here when something happens.</li>');
   if (!$('inForm').contains(document.activeElement)) for (const el of $('inForm').querySelectorAll('[data-n]')) el.type === 'checkbox' ? el.checked = !!box.settings[el.dataset.n] : el.value = box.settings[el.dataset.n] ?? '';
 }
@@ -4273,7 +4356,7 @@ async function toggleInbox(on = $('inbox').hidden) {
 $('bellBtn').onclick = e => { e.stopPropagation(); toggleInbox(); };
 document.addEventListener('pointerdown', e => { if (!$('inbox').hidden && !e.target.closest('#inbox, #bellBtn')) toggleInbox(false); });
 addEventListener('resize', () => { if (!$('inbox').hidden) placeInbox(); });
-$('inList').onclick = e => { const li = e.target.closest('[data-sym], [data-go]'); if (li) { toggleInbox(false); if (li.dataset.go) { const [v, l] = li.dataset.go.split(':'); if (l) lnOpen(l); go(v); } else show(li.dataset.sym); } };
+$('inList').onclick = e => { const li = e.target.closest('[data-sym], [data-go]'); if (li) { toggleInbox(false); if (li.dataset.go) { const [v, l] = li.dataset.go.split(':'); if (v === 'journey' && l) { jTab = l; store.set('jtab', l); moKey = ''; } else if (l) lnOpen(l); go(v); } else show(li.dataset.sym); } };
 $('inSet').onclick = () => { $('inForm').hidden = !$('inForm').hidden; $('inSet').setAttribute('aria-pressed', !$('inForm').hidden); };
 $('inClear').onclick = async () => { try { const s = await post('/api/inbox', { clear: true, seen: true }); S.inbox = s.inbox; renderInbox(); } catch (err) { toast(err.message, true); } };
 $('inForm').onsubmit = e => e.preventDefault();
@@ -5282,6 +5365,133 @@ $('aiBrief').oninput = e => { if (NS) { NS.brief = e.target.value; nxSave(); } }
 $('aiAuto').onchange = e => { if (NS) { NS.auto = e.target.checked; nxSave(); renderNxAi(); } };
 { const ro = new ResizeObserver(() => { if (view === 'next' && S && NX && nxM) drawNxRoad(); }); ro.observe($('nxRoad')); }
 
+// ================= where a change came from =================
+// Under the chart: the change over the chosen range, split by holding. The server gives how things stood as the range opened;
+// the live prices give the rest, so the parts always add up to the figure above the chart.
+let WHD = null, whBusy = false, whAt = 0;
+const CURN = { EUR: 'euro', GBP: 'pound', CHF: 'Swiss franc', JPY: 'yen', CAD: 'Canadian dollar', SEK: 'Swedish krona' };
+const whRow = (r, max) => `<div class="wh-r${r.line ? ' line' : ''}${r.plain ? ' plain' : ''}${r.symbol || r.plain || r.line ? '' : ' ex'}"${r.tip && !hide ? ` title="${esc(r.tip)}"` : ''}><div class="n">${r.plain || r.bare ? '' : `<i class="sw"${r.col ? ` style="background:${r.col}"` : ''}></i>`}<b>${esc(r.name)}</b>${r.sub ? `<small>${r.sub}</small>` : ''}</div><div class="bar">${r.plain || !max || Math.abs(r.part) < 0.005 ? '' : `<i class="${r.part < 0 ? 'down' : ''}" style="width:${Math.max(0.6, Math.abs(r.part) / max * 50).toFixed(1)}%"></i>`}</div><div class="a ${r.plain ? '' : cls(r.part)}"><span class="pv">${r.plain ? usd(r.part) : sgn(r.part)}</span></div></div>`;
+const whExtras = (curs, div, fees, gap) => [
+  ...Object.entries(curs).filter(([, x]) => Math.abs(x) >= 0.005).map(([c, x]) => ({ name: `The ${CURN[c] || c} against the dollar`, part: x, tip: `What the change in the exchange rate did to the money you hold in ${c}. The holding’s own line leaves it out.` })),
+  ...(div > 0.004 ? [{ name: 'Dividends', part: div }] : []), ...(fees > 0.004 ? [{ name: 'Fees', part: -fees }] : []),
+  ...(Math.abs(gap || 0) >= 0.01 ? [{ name: 'Not placed', part: gap, tip: 'Folio’s record of the value at the start differs from the prices of that moment by this much, usually because an entry was corrected afterwards.' }] : [])];
+async function loadWhere(force) {
+  if (!S || sel || range === '1d' || view !== 'overview' || whBusy || (!force && WHD?.key === range && Date.now() - whAt < 60000)) return;
+  whBusy = true; const k = range;
+  try { const d = await api('/api/where?range=' + k); d.key = k; WHD = d; whAt = Date.now(); if (k === range && H?.key === chartKey()) drawChart(); } catch {} finally { whBusy = false; }
+}
+function whParts() {
+  const rows = [], curs = {};
+  if (range === '1d') {
+    for (const p of S.positions) {
+      let part = p.qty * (p.price - p.prevClose), move = p.prevClose ? (p.price / p.prevClose - 1) * 100 : null;
+      if (p.fx && p.fxPrev && p.cur) { const own = p.qty * (p.price / p.fx - p.prevClose / p.fxPrev) * p.fx; curs[p.cur] = (curs[p.cur] || 0) + part - own; part = own; move = ((p.price / p.fx) / (p.prevClose / p.fxPrev) - 1) * 100; }
+      rows.push({ symbol: p.symbol, name: p.symbol, part, sub: move == null ? '' : pct(move), col: colors[p.symbol] });
+    }
+    return { rows, extra: whExtras(curs, 0, 0, 0) };
+  }
+  if (!WHD || WHD.key !== range) return null;
+  if (!WHD.parts) return { rows: [], extra: [] };
+  const pos = Object.fromEntries(S.positions.map(p => [p.symbol, p]));
+  for (const r of WHD.parts) {
+    const p = pos[r.symbol], now = p ? p.value : 0, r1 = r.cur && (p?.fx || WHD.rates?.[r.cur]);
+    let part = now - r.start - r.bought, move = null;
+    if (r.cur && r1 && (r.startOwn != null || !r.start)) { const own = (now / r1 - (r.startOwn || 0) - r.boughtOwn) * r1; curs[r.cur] = (curs[r.cur] || 0) + part - own; part = own; }
+    if (p && r.qty > 0 && r.start > 0) move = r.cur && r1 && r.startOwn ? ((p.price / r1) / (r.startOwn / r.qty) - 1) * 100 : (p.price / (r.start / r.qty) - 1) * 100;
+    const sub = !p ? 'sold since' : !r.start ? 'bought since' : (move == null ? '' : pct(move)) + (Math.abs(r.bought) > 0.004 ? ` · ${r.bought > 0 ? 'bought' : 'sold'} <span class="pv">${usd(Math.abs(r.bought), 0)}</span>` : '');
+    rows.push({ symbol: r.symbol, name: r.symbol, part, sub, col: colors[r.symbol], tip: `${p?.name || r.name}: worth ${usd(r.start)} then${Math.abs(r.bought) > 0.004 ? `, ${usd(Math.abs(r.bought))} ${r.bought > 0 ? 'bought' : 'sold'} since` : ''}, ${usd(now)} now.` });
+  }
+  return { rows, extra: whExtras(curs, WHD.dividends, WHD.fees, WHD.gap), from: WHD.from };
+}
+function whSay(rows, extra, total, verb) {  // one sentence: the largest part, then the rest together
+  const all = [...rows].sort((a, b) => Math.abs(b.part) - Math.abs(a.part)), top = all[0];
+  if (!top || Math.abs(top.part) < 0.005) return 'Nothing has moved yet.';
+  const rest = total - top.part, n = all.length - 1 + extra.length, amt = x => `<b class="pv">${usd(Math.abs(x))}</b>`;
+  const lead = `<b>${esc(top.name)}</b> ${top.part < 0 ? 'took off' : 'added'} ${amt(top.part)}`;
+  if (!n || Math.abs(rest) < 0.005) return lead + (n ? ', and the rest came to nothing between them.' : '.');
+  const same = rest * top.part > 0;
+  return `${lead}${same ? ' and' : ', while'} ${n === 1 ? 'the other part' : n === 2 ? 'the other two' : 'everything else together'} ${rest < 0 ? 'took off' : 'added'} ${same ? 'a further ' : ''}${amt(rest)}.`;
+}
+function renderWhere() {
+  const box = $('where'), ok = S && !sel && S.positions.length && H && H.key === chartKey() && H.v?.length > 1 && (range === '1d' || H.real);
+  if (!ok) return void (box.hidden = true);
+  const w = whParts();
+  if (!w) { loadWhere(); return void (box.hidden = !box._h); }
+  if (!w.rows.length) return void (box.hidden = true);
+  const rows = w.rows.sort((a, b) => Math.abs(b.part) - Math.abs(a.part)), all = [...rows, ...w.extra];
+  const max = Math.max(...all.map(r => Math.abs(r.part)), 0.01), total = all.reduce((t, r) => t + r.part, 0);
+  box.hidden = false; box._h = 1;
+  put($('whTag'), range === '1d' ? 'since the previous close' : `since ${new Date(w.from * 1000).toLocaleString([], Date.now() / 1000 - w.from < 9 * 86400 ? { weekday: 'long', hour: '2-digit', minute: '2-digit' } : { month: 'long', day: 'numeric', year: 'numeric' })}`);
+  put($('whSay'), whSay(rows, w.extra, total));
+  put($('whLine'), all.map(r => `<span>${r.symbol ? `<i class="sw"${r.col ? ` style="background:${r.col}"` : ''}></i>` : ''}${esc(r.symbol ? r.name : r.name.replace(/^The (.+) against the dollar$/, 'the $1'))} <b class="${cls(r.part)}"><span class="pv">${sgn(r.part)}</span></b></span>`).join(''));
+  put($('whRows'), all.map(r => whRow(r, max)).join('') + whRow({ name: 'Together', part: total, line: true, bare: true }, 0));
+}
+
+$('where').classList.toggle('open', store.get('whopen') === '1');
+$('whHead').onclick = () => { if (!matchMedia('(min-width: 2250px) and (min-height: 1220px)').matches) return; const on = $('where').classList.toggle('open'); store.set('whopen', on ? '1' : null); };  // in the fitted layout the bars are folded into one line; a click opens them
+$('whHead').title = 'Show or fold the bars';
+
+// ================= month by month =================
+let MO = null, moAt = 0, moKey = '', moSel = null, moBusy = false;
+async function loadMonths(force) {
+  if (jTab !== 'months' || moBusy) return;
+  if (!force && MO && Date.now() - moAt < 60000) return renderMonths();
+  moBusy = true;
+  try { MO = await api('/api/review'); moAt = Date.now(); } catch { if (!MO) MO = { months: [], years: [], all: null }; } finally { moBusy = false; }
+  renderMonths();
+}
+const moName = (m, long) => m.key === 'all' ? (long ? 'Since your first entry' : 'All') : m.key.length === 4 ? m.key : isoDay(m.key + '-15', long ? { month: 'long', year: 'numeric' } : { month: 'short' });
+function renderMonths() {
+  if (view !== 'journey' || jTab !== 'months' || !S) return;
+  if (!MO) return void loadMonths();
+  const list = [...MO.months, ...(MO.years.length > 1 || MO.months.length > 1 ? MO.years : []), ...(MO.years.length > 1 ? [MO.all] : [])].filter(Boolean);
+  if (!list.length) { put($('moStrip'), '<span class="flat">Record a buy, and each month will be gone through here.</span>'); for (const id of ['moHeroCard', 'moPartsCard', 'moDaysCard', 'moDidCard']) $(id).hidden = true; return; }
+  const m = list.find(x => x.key === moSel) || MO.months.findLast(x => !x.running || x.days.length > 2) || MO.months.at(-1);
+  const key = [moAt, m.key, cur, hide, innerWidth].join('|'); if (key === moKey) return;
+  for (const id of ['moHeroCard', 'moPartsCard', 'moDaysCard', 'moDidCard']) $(id).hidden = false;
+  const big = Math.max(...MO.months.map(x => Math.abs(x.made)), 1), M2 = (n, d) => `<b class="pv">${usd(Math.abs(n), d)}</b>`;
+  const tile = x => `<button type="button" data-mo="${x.key}" aria-pressed="${x.key === m.key}" title="${esc(moName(x, true))}"><span class="l">${esc(moName(x))}${x.key.length === 7 ? ` <em>${x.key.slice(2, 4)}</em>` : ''}${x.running && x.key !== 'all' ? ' <em>so far</em>' : ''}</span>${x.key.length === 7 ? `<span class="m"><i class="${x.made < 0 ? 'down' : 'up'}" style="height:${Math.max(2, Math.abs(x.made) / big * 17).toFixed(1)}px"></i></span>` : ''}<span class="v ${cls(x.made)}"><span class="pv">${paSg(x.made, Math.abs(x.made) >= 100 ? 0 : 2)}</span></span></button>`;
+  put($('moStrip'), MO.months.map(tile).join('') + (list.length > MO.months.length ? '<span class="sep"></span>' + list.slice(MO.months.length).map(tile).join('') : ''));
+  put($('moTag'), `${many(MO.months.length, 'month')} · what each made, your own money left out`);
+  // ---- in words ----
+  const name = moName(m, true), isM = m.key.length === 7, so = m.running ? ' so far' : '', first = !m.from;
+  const dl = s => isoDay(s, { month: 'long', day: 'numeric' }), gap = m.bench == null ? null : m.pct - m.bench;
+  put($('moH'), esc(name) + (m.running && isM ? ' so far' : ''));
+  put($('moHTag'), `${first ? 'from your first entry' : 'from the close on ' + dl(m.from)} to ${m.running ? 'the latest close, ' : 'the close on '}${dl(m.to)}`);
+  const head = Math.abs(m.made) < 0.005 ? `${isM ? 'The month' : 'It'} ended where it began.` : `${m.made < 0 ? 'Down' : 'Up'} <span class="${cls(m.made)}"><span class="pv">${usd(Math.abs(m.made))}</span></span>${so}, your own money left out.`;
+  const added = m.put > 0.004 ? `You added ${M2(m.put)}` : m.put < -0.004 ? `You took out ${M2(m.put)}` : 'You added nothing';
+  const p1 = `${added}${first ? '' : ` to the ${M2(m.start)} you began with`}. What you held ${m.made < 0 ? 'lost' : 'made'} ${M2(m.made)} (<span class="${cls(m.pct)}">${pct(m.pct)}</span> on the money at work), which left ${M2(m.end)} at the ${m.running ? 'latest close' : 'end'}.`;
+  const p2 = m.bench == null ? '' : `<p>The ${esc(MO.bench)} ${Math.abs(m.bench) < 0.005 ? 'ended where it began' : `${m.bench < 0 ? 'fell' : 'rose'} <b>${Math.abs(m.bench).toFixed(1)}%</b>`} over the same days, so you were <b>${Math.abs(gap).toFixed(1)} points ${gap >= 0 ? 'ahead of' : 'behind'}</b> it.${m.same == null ? '' : ` The same money put into the index on the same days would have ${m.same < 0 ? 'lost' : 'made'} ${M2(m.same)}.`}</p>`;
+  const rows = m.parts.map(r => ({ ...r, name: r.symbol, col: colors[r.symbol], sub: (r.move == null ? (r.start ? '' : isM ? 'bought this month' : 'bought along the way') : pct(r.move)) + (r.move != null && Math.abs(r.bought) > 0.004 ? ` · ${r.bought > 0 ? 'bought' : 'sold'} <span class="pv">${usd(Math.abs(r.bought), 0)}</span>` : ''),
+    tip: `${r.name}: worth ${usd(r.start)} at the start${Math.abs(r.bought) > 0.004 ? `, ${usd(Math.abs(r.bought))} ${r.bought > 0 ? 'bought' : 'sold'}` : ''}, ${usd(r.end)} at the end.` }));
+  const extra = whExtras(Object.fromEntries(m.currency.map(c => [c.code, c.part])), m.dividends, m.fees, 0), all = [...rows, ...extra];
+  put($('moHero'), `<p class="mk-head num">${head}</p><p>${p1}</p>${p2}<p>${whSay(rows, extra, m.made)}</p>`);
+  put($('moSide'), `<h3>${esc(isM ? 'The month in four figures' : 'In four figures')}</h3><div class="mo-tiles num"><div><div class="k">${first ? 'Began with' : 'Began at'}</div><div class="v pv">${usd(m.start)}</div></div><div><div class="k">You added</div><div class="v pv">${usd(m.put)}</div></div><div><div class="k">It made</div><div class="v ${cls(m.made)}"><span class="pv">${sgn(m.made)}</span></div></div><div><div class="k">${m.running ? 'Stands at' : 'Ended at'}</div><div class="v pv">${usd(m.end)}</div></div></div>`
+    + (m.bench == null ? '' : `<p class="mk-say num">You <b class="${cls(m.pct)}">${pct(m.pct, 1)}</b> · ${esc(MO.bench)} <b class="${cls(m.bench)}">${pct(m.bench, 1)}</b></p>`));
+  // ---- the account ----
+  const max = Math.max(...all.map(r => Math.abs(r.part)), 0.01);
+  put($('moParts'), (first ? '' : whRow({ name: 'Began at', part: m.start, plain: true })) + whRow({ name: m.put < -0.004 ? 'You took out' : 'You added', part: Math.abs(m.put), plain: true }) + all.map(r => whRow(r, max)).join('')
+    + whRow({ name: 'What it made', part: m.made, line: true, bare: true }, 0) + whRow({ name: m.running ? 'Stands at' : 'Ended at', part: m.end, plain: true }));
+  put($('moPartsNote'), `Each holding’s line is what it was worth at the end, less what it was worth at the start and what you paid for more of it in between. ${m.currency.length ? 'A holding priced in another currency is counted in that currency, and the exchange rate has a line of its own. ' : ''}The lines add up to what the ${isM ? 'month' : 'stretch'} made.`);
+  // ---- day by day ----
+  const ds = m.days, box = $('moDays'), W = Math.max(280, box.clientWidth || 600), Hh = 150, pl = 4, pr = 4, mid = Hh / 2, top = Math.max(...ds.map(d => Math.abs(d.pl)), 0.01);
+  const step = (W - pl - pr) / ds.length, bw = Math.max(2, Math.min(26, step - (step > 6 ? 3 : 1)));
+  const bars = ds.map((d, i) => { const h = Math.max(1, Math.abs(d.pl) / top * (mid - 18)), x = pl + i * step + (step - bw) / 2; return `<rect x="${x.toFixed(1)}" y="${(d.pl < 0 ? mid + 1 : mid - 1 - h).toFixed(1)}" width="${bw.toFixed(1)}" height="${h.toFixed(1)}" rx="${Math.min(3, bw / 2)}" fill="var(--${d.pl < 0 ? 'down' : 'up'})"><title>${hide ? '' : `${isoDay(d.date, { weekday: 'short', month: 'short', day: 'numeric' })}: ${sgn(d.pl)}`}</title></rect>`; }).join('');
+  const lab = (d, up) => { if (!d || ds.length < 3) return ''; const i = ds.indexOf(d), x = Math.min(W - 60, Math.max(60, pl + i * step + step / 2)); return `<text x="${x.toFixed(1)}" y="${up ? 11 : Hh - 3}" text-anchor="middle">${isoDay(d.date)}${hide ? '' : ' · ' + sgn(d.pl)}</text>`; };
+  put(box, ds.length ? `<svg viewBox="0 0 ${W} ${Hh}" height="${Hh}" role="img" aria-label="Each day’s result"><line x1="0" x2="${W}" y1="${mid}" y2="${mid}" stroke="var(--line-2)"/>${bars}${m.best?.pl > 0 ? lab(ds.find(d => d.date === m.best.date), true) : ''}${m.worst?.pl < 0 ? lab(ds.find(d => d.date === m.worst.date), false) : ''}</svg>` : '');
+  put($('moDaysTag'), `${many(ds.length, 'trading day')} · ${m.up} up, ${m.down} down`);
+  const sizes = ds.map(d => Math.abs(d.pl)).sort((a, b) => a - b), typical = sizes.length ? (sizes[(sizes.length - 1) >> 1] + sizes[sizes.length >> 1]) / 2 : 0, chance = Math.sqrt(ds.reduce((t, d) => t + d.pl * d.pl, 0));  // by chance: what days of these sizes come to when their directions are a coin toss
+  put($('moDaysSay'), ds.length < 2 ? '' : `The best day was <b>${dl(m.best.date)}</b> (<span class="${cls(m.best.pl)}"><span class="pv">${sgn(m.best.pl)}</span></span>) and the worst <b>${dl(m.worst.date)}</b> (<span class="${cls(m.worst.pl)}"><span class="pv">${sgn(m.worst.pl)}</span></span>). A typical day moved it about ${M2(typical, 0)} one way or the other. Days of these sizes, falling up or down by the toss of a coin, would come to about ${M2(chance, 0)} either way, so ending ${m.made < 0 ? 'down' : 'up'} ${M2(m.made, 0)} ${Math.abs(m.made) < chance ? 'is well inside what chance alone does' : 'is more than chance alone usually does'}.`);
+  // ---- what you did ----
+  const did = [...m.did].reverse(), nb = did.filter(e => e.type === 'buy').length;
+  put($('moDidTag'), did.length ? `${many(nb, 'buy')}${did.some(e => e.type === 'sell') ? ' · ' + many(did.filter(e => e.type === 'sell').length, 'sale') : ''}` : '');
+  put($('moDid'), did.length ? did.map(e => { const amt = e.type === 'buy' || e.type === 'sell' ? e.qty * e.price : e.amount;
+    return `<div class="r"><span class="d">${isoDay(e.date)}</span><span class="w">${e.type === 'buy' ? `Bought <b>${esc(e.symbol)}</b> · <span class="pv">${qty(e.qty)}</span> at ${usd(e.price)}` : e.type === 'sell' ? `Sold <b>${esc(e.symbol)}</b> · <span class="pv">${qty(e.qty)}</span> at ${usd(e.price)}` : e.type === 'dividend' ? `Dividend from <b>${esc(e.symbol)}</b>` : e.type === 'deposit' ? 'Added money' : 'Took money out'}</span><span class="a pv">${usd(amt)}</span></div>`; }).join('')
+    : `<span class="flat">No entries in this ${isM ? 'month' : 'stretch'}: you held what you had.</span>`);
+  moKey = key;
+}
+$('moStrip').onclick = e => { const b = e.target.closest('[data-mo]'); if (b) { moSel = b.dataset.mo; renderMonths(); } };
+
 // ================= since you last looked =================
 let sinceRef = null, sincePending = true, sinceAt = 0;
 const sinceSave = () => { if (S && S.positions.length && !S.stale?.length) store.set('seen', JSON.stringify({ t: Math.floor(Date.now() / 1000), total: S.total, dep: S.deposited, px: Object.fromEntries(S.positions.map(p => [p.symbol, p.price])) })); };
@@ -6159,7 +6369,7 @@ document.addEventListener('click', e => {
 addEventListener('scroll', () => { if (!$('lnPop').hidden) lnPopClose(); }, { passive: true });
 
 // ================= the years before: older trading, read from a broker's statement =================
-let PA = null, paAt = 0, paKey = '', jTab = /^#\/journey\/before/.test(location.hash) ? 'past' : store.get('jtab', 'now');  // /#/journey/before opens the years before
+let PA = null, paAt = 0, paKey = '', jTab = /^#\/journey\/before/.test(location.hash) ? 'past' : /^#\/journey\/months/.test(location.hash) ? 'months' : store.get('jtab', 'now');  // /#/journey/before opens the years before
 const paM = n => `<b class="pv">${usd(Math.abs(n), Math.abs(n) >= 1000 ? 0 : 2)}</b>`;
 const paSg = (n, d) => `${n > 0.004 ? '+' : n < -0.004 ? '−' : ''}${usd(Math.abs(n), d ?? (Math.abs(n) >= 1000 ? 0 : 2))}`;
 const paDays = d => d === 0 ? 'the same day' : d < 14 ? many(d, 'day') : d < 70 ? many(Math.round(d / 7), 'week') : many(Math.round(d / 30.4), 'month');
@@ -6168,17 +6378,18 @@ async function loadPast(force) {
   try { PA = await api('/api/past'); paAt = Date.now(); } catch { if (!PA) PA = { none: true }; }
   renderPast();
 }
-function jSetTab(t) { jTab = t; store.set('jtab', t); renderPast(); if (t === 'now') { jDrawAt = 0; renderJourney(); } scrollTo(0, 0); }
+function jSetTab(t) { jTab = t; store.set('jtab', t); renderPast(); if (t === 'now') { jDrawAt = 0; renderJourney(); } if (t === 'months') loadMonths(); scrollTo(0, 0); }
 $('jTabs').onclick = e => { const b = e.target.closest('[data-jt]'); if (b) jSetTab(b.dataset.jt); };
 $('journey').addEventListener('click', e => {
   const r = e.target.closest('.pa [data-in]'); if (r) return inOpen(r.dataset.in);
   const a = e.target.closest('.pa [data-ask]'); if (a) { const q = a.dataset.ask; setView('learn'); let n = 0; const run = () => LN ? lnAsk('ask', { question: q, about: 'record' }) : ++n < 40 && setTimeout(run, 300); run(); }
 });
 function renderPast() {
-  const has = PA && !PA.none, tab = has && jTab === 'past' ? 'past' : 'now', a = PA;
-  $('jTabs').hidden = !has; $('journey').dataset.tab = tab;
+  const has = PA && !PA.none, tab = jTab === 'months' && S?.transactions.length ? 'months' : has && jTab === 'past' ? 'past' : 'now', a = PA;
+  $('jTabs').hidden = !(S && S.transactions.length); $('journey').dataset.tab = tab; $('jTabPast').hidden = !has;
+  $('jTabNow').setAttribute('aria-pressed', tab === 'now'); $('jTabPast').setAttribute('aria-pressed', tab === 'past'); $('jTabMonths').setAttribute('aria-pressed', tab === 'months');
+  if (tab === 'months') renderMonths();
   if (!has) return;
-  $('jTabNow').setAttribute('aria-pressed', tab === 'now'); $('jTabPast').setAttribute('aria-pressed', tab === 'past');
   put($('jTabNow'), `This journey<span class="flat" style="font-weight:400"> · since ${isoDay(a.until, { month: 'short', year: 'numeric' })}</span>`);
   put($('jTabPast'), `The years before<span class="flat" style="font-weight:400"> · ${a.from.slice(0, 4)} to ${a.last.slice(0, 4)}</span>`);
   if (tab !== 'past' || view !== 'journey' || !S) return;  // the ledger may still be on its way
