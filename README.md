@@ -16,6 +16,7 @@ A small self-hosted dashboard for a stock portfolio. You record your buys and se
 - **How rough the ride has been**, on the same page: the share's whole price history on a scale of equal percentage steps, every fall of 30% or more shaded (10% for a fund or an index), your own buys marked, how often a month, a year, three, five and ten years ended ahead, its deepest falls and how long each took to come back, all beside the same figures for the S&P 500. A fund that follows the S&P 500 shows the index since 1927, its ten largest holdings with your dollars in each, its sectors and its calendar years
 - For a company you don't hold, the page also says how it would sit with what you have: how closely its daily moves match your portfolio's and each holding's, and how much of it you already own through a fund. **Look inside** on the Overview's chart opens it for whatever is charted
 - **Claude's story** on the Inside page: one press sends the figures on the page and recent headlines about that company or fund, and Claude answers with what it does and where its money comes from, the figures that say most, what speaks for it and against it, what the price takes for granted, what to follow, and what it wasn't told. The latest story for each is kept
+- **Reasons** page: why you own each thing, and whether it still holds. For each holding you write the reason in a sentence or two and pick what would have to stay true: sales that keep growing, a profit, so much of every $100 of sales left over, more cash coming in than going out, more cash than debt, a price within so many years of profit, reports that meet what was expected, its size in your portfolio or, for a fund, no single company too large in it. Folio reads each check against the company's own accounts, shows how it went in every year and quarter it has, and says which hold today; the figures in a check can be changed where they stand. A check in your own words is yours to tick. When a company's new accounts arrive, and when a check stops holding or holds again, the inbox says so, and a line about a sharp move in a price says how many of your checks on that holding still hold. Claude can write a first draft for you to rewrite, and is told your reasons when it weighs your next buy, writes a company's story or answers a question
 - **The years before**, a second view on the Journey page: older trading read from your broker's own statement and kept apart from the present portfolio. What went in and came out and what that left; the same deposits and withdrawals made in the S&P 500 on the same days; what your sales settled each year; what was earned by how long things were held; where the price went a month, six months and a year after each sale, and how often you bought the same thing back; gains set against losses; every stock and every sale; and a short account of what the record says, with a button that asks Claude the same question
 - **Markets** page: indices in the US, Europe and Asia, interest rates, commodities, currencies and coins with live prices; which exchanges are trading right now, on your clock; today's gainers, losers, most traded and trending US stocks; and a ranking of how far each market and each of your holdings has come today, this month, this year and over a year
 - **The markets, read**, at the top of that page: the day in plain words, each market's move set against its own ordinary day (so a 3.7% fall reads as "4.1 times an ordinary day, about twice a year"), where each stands against its high and its 200-day average, how nervous traders are (the VIX against ten years of itself), which parts of the market led and lagged with yours marked, what lending to the US pays now and a year ago, and what the day meant for your holdings: how far they usually move against the index, how far they did, and for each holding how much of its day the index explains and how much was its own. One press asks Claude for a brief of what seems to be behind it, drawn only from the headlines, and what it means for what you hold
@@ -43,7 +44,7 @@ A small self-hosted dashboard for a stock portfolio. You record your buys and se
 - Buy, sell, dividend, deposit and withdraw entries with notes, with average-cost and realised profit tracking; entries can be edited
 - Watchlist for stocks you don't own
 - Alerts with a desktop notification (uses `notify-send` where available): a price reached, or a move of so many percent in a day. Checked every 30 seconds while the server runs
-- An inbox (the bell) where Folio leaves a line when a holding moves sharply, reaches a 52-week high or low, or is about to report earnings, when the portfolio passes a round amount or closes at its highest so far, when your usual wait between buys has passed, and one on how each trading day closed; each kind can be switched off, or also sent to the desktop
+- An inbox (the bell) where Folio leaves a line when a holding moves sharply, reaches a 52-week high or low, or is about to report earnings, when the portfolio passes a round amount or closes at its highest so far, when your usual wait between buys has passed, when a company's new accounts are in or one of your checks on a holding changes, and one on how each trading day closed; each kind can be switched off, or also sent to the desktop
 - The **All** chart range: your portfolio's real value since your first entry, sampled every 5 minutes while markets trade, and rebuilt from your entries for the days before Folio was running
 - Export of every entry as CSV, and a backup copy of the ledger before every change
 - Amounts in dollars or euros, and a privacy mode that blurs what you own
@@ -68,7 +69,7 @@ Settings are environment variables:
 | `FOLIO_PORT` | `8791` | Port to listen on |
 | `FOLIO_HOST` | `0.0.0.0` | Address to bind. Use `127.0.0.1` to keep it to this machine |
 | `FOLIO_DATA` | `data/portfolio.json` | Where the ledger is stored |
-| `FOLIO_CLAUDE` | `claude` | The Claude Code command used for Claude's read, brief, lessons, answers and stories |
+| `FOLIO_CLAUDE` | `claude` | The Claude Code command used for Claude's read, brief, lessons, answers, stories and drafts |
 | `FOLIO_CLAUDE_MODEL` | `claude-opus-5-5` | The model that writes it |
 
 There is no login. With the default `FOLIO_HOST`, anyone on your network can view the dashboard, record trades and ask Claude.
@@ -78,7 +79,7 @@ There is no login. With the default `FOLIO_HOST`, anyone on your network can vie
 | Key | Action |
 |---|---|
 | `/` or `Ctrl K` | Search for any ticker, run any command, or type an entry |
-| `O` `J` `X` `I` `W` `A` `P` `L` `E` | Overview, Journey, Next, Inside, Markets, Analysis, Plan, Lab, Learn |
+| `O` `J` `X` `I` `R` `W` `A` `P` `L` `E` | Overview, Journey, Next, Inside, Reasons, Markets, Analysis, Plan, Lab, Learn |
 | `F` | Wall display (`Esc` leaves it) |
 | `N` | What Folio noticed for you |
 | `T` | Record a trade |
@@ -93,7 +94,7 @@ There is no login. With the default `FOLIO_HOST`, anyone on your network can vie
 | `D` | Switch between dark and light |
 | `?` | Show these shortcuts |
 
-A page can also be opened by its address: `/#/markets`, `/#/inside`, `/#/inside/TSLA` for one company, `/#/journey/months` for month by month, or `/#/journey/before` for the years before.
+A page can also be opened by its address: `/#/markets`, `/#/inside`, `/#/inside/TSLA` for one company, `/#/reasons` (or `/#/reasons/TSLA`), `/#/journey/months` for month by month, or `/#/journey/before` for the years before.
 
 ## Bringing in older trading
 
@@ -107,7 +108,7 @@ Everything dated before the ledger's first entry is kept in `data/past.json` and
 
 ## Your data
 
-Everything you enter (trades, watchlist, alerts, plan, the lab's mix, the Next page's settings) is kept in `data/portfolio.json`, the recorded value history in `data/history.jsonl`, the inbox in `data/inbox.json`, Claude's latest read in `data/claude.json`, its lessons and answers with what you have opened in `data/learn.json`, its story of each company in `data/inside.json`, and older trading brought in from a statement in `data/past.json`. Before any entry is added, edited or removed, the ledger as it was is copied to `data/backups/` (the newest 30 are kept). Git ignores the whole `data/` folder.
+Everything you enter (trades, watchlist, alerts, plan, the lab's mix, the Next page's settings) is kept in `data/portfolio.json`, the recorded value history in `data/history.jsonl`, the inbox in `data/inbox.json`, Claude's latest read in `data/claude.json`, its lessons and answers with what you have opened in `data/learn.json`, its story of each company in `data/inside.json`, your reasons and their checks in `data/reasons.json`, and older trading brought in from a statement in `data/past.json`. Before any entry is added, edited or removed, the ledger as it was is copied to `data/backups/` (the newest 30 are kept). Git ignores the whole `data/` folder.
 
 **Export** in the Activity card downloads every entry as a CSV file; the shortcuts window (`?`) also offers the full ledger as JSON. `portfolio.example.json` shows the format; copy it to `data/portfolio.json` to start from a sample.
 
@@ -129,6 +130,7 @@ systemctl --user enable --now folio.service
 - Total return is the portfolio's value minus what you put in (deposits less withdrawals), so it counts paper gains, sold gains and dividends together.
 - The Analysis page measures today's holdings over the past year of daily prices, or over the days all of them have traded if one is newer. It describes what happened, not what will.
 - The Inside page reads each company's accounts as Yahoo publishes them: up to four full years and five quarters, in dollars at today's exchange rate where a company reports in another currency. "A year" of sales or profit is the last four reported quarters. The price is divided by that profit, so the figure can differ from the P/E on the Overview, which is Yahoo's own and counts profit differently; a company that lost money over those quarters has none. Your slice is your holding's value divided by the price of the whole company, every class of its shares counted. For a fund, sales and profit are those of the companies in it, and only its ten largest holdings are listed by name. The S&P 500's figures are those of the fund VOO.
+- The Reasons page reads the same accounts. Growth sets the latest quarter beside the same quarter a year before; profit, the share of sales left over and cash are the last four reported quarters. Yahoo can take days or weeks to publish a quarter's full accounts after the report itself, and the page says when it is behind. Checks on a holding's size and on its price follow the live price, and reach the inbox only once they are clearly across the line. A check describes what was reported; it does not say what a price will do, and it is not advice.
 - A share's history on the Inside page is prices only, with splits taken out, in the listing's own currency. It describes companies that are still trading; the ones that failed have no page. The move after a report is the first full session after it was published.
 - The years before set each sale against the cost of the shares sold, oldest purchase first, and follow the price afterwards in today's shares; a stock that no longer trades has no "afterwards". "The same money in the S&P 500" puts every deposit into the index at that day's close and takes every withdrawal out the same way, dividends and fees left aside. It is a description of what happened, not of what would have happened had you acted differently.
 - No figure in Folio counts tax. The lesson on selling can be told where you live; for Greece it knows that a gain on listed shares is not taxed while you hold under 0.5% of the company, sets your largest slice beside that line, and Claude is told the same. Tax on dividends and levies on sales are named there but not counted.

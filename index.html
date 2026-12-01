@@ -13,7 +13,7 @@
   document.documentElement.dataset.theme = t === 'light' || t === 'dark' ? t : matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
   let v = null; try { v = localStorage.getItem('folio-view'); } catch {}
   const h = /^#\/([a-z]+)/.exec(location.hash); if (h) v = h[1];  // a page named in the address wins: /#/inside, /#/inside/TSLA
-  document.documentElement.dataset.view = ['journey', 'next', 'markets', 'analysis', 'plan', 'lab', 'learn', 'inside'].includes(v) ? v : 'overview';
+  document.documentElement.dataset.view = ['journey', 'next', 'markets', 'analysis', 'plan', 'lab', 'learn', 'inside', 'reasons'].includes(v) ? v : 'overview';
   let a = null; try { a = localStorage.getItem('folio-accent'); } catch {}
   if (['violet', 'rose', 'teal', 'orange'].includes(a)) document.documentElement.dataset.accent = a; })();
 </script>
@@ -1196,6 +1196,73 @@ body[data-mood="down"] #wall::before { --mood: color-mix(in srgb, var(--down) 14
 .secl .t i { position: absolute; top: 0; bottom: 0; border-radius: 4px; min-width: 2px; }
 .secl .v { text-align: right; }
 
+/* ---- reasons: why you own each thing, and whether it still holds ---- */
+:root[data-view="reasons"] #reasons { display: grid; }
+.rs-top { display: grid; gap: 22px 44px; grid-template-columns: minmax(0, 1fr); }
+#rsSay p.rs-head { font-size: clamp(22px, 2.2vw, 30px); line-height: 1.2; font-weight: 620; letter-spacing: -.015em; margin: 0 0 12px; color: var(--text); }
+#rsSay p { font-size: 14.5px; line-height: 1.6; color: var(--text-2); margin: 0 0 9px; max-width: 76ch; } #rsSay p b { color: var(--text); font-weight: 600; }
+.rs-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; align-items: center; }
+.rs-acts .btn:disabled { opacity: .5; cursor: default; }
+.rs-off { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 4px; max-width: 76ch; }
+.rs-off button { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 10px; width: 100%; text-align: left; border: 0; background: none; padding: 7px 8px; margin: 0 -8px; border-radius: 10px; font-size: 14px; line-height: 1.45; }
+.rs-off button:hover { background: var(--surface-2); }
+.rs-off span span { display: block; color: var(--text-2); font-size: 13px; }
+.rs-mark { width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; margin-top: 1px; color: var(--surface); background: var(--tone, var(--neutral)); flex: none; }
+.rs-mark.yes { --tone: var(--up); } .rs-mark.no { --tone: var(--down); }
+.rs-side h3 { font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--text-3); margin: 0 0 8px; }
+.rs-side h3:not(:first-child) { margin-top: 18px; }
+.rs-side ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 7px; font-size: 13.5px; color: var(--text-2); }
+.rs-side li { display: grid; grid-template-columns: 74px minmax(0, 1fr); gap: 10px; } .rs-side li b { color: var(--text); font-weight: 600; }
+#rsList { display: contents; }
+.rs-card { scroll-margin-top: 18px; grid-column: 1 / -1; }
+.rs-card.flash { animation: rsflash 1.8s ease-out; }
+@keyframes rsflash { 0%, 35% { box-shadow: 0 0 0 2px var(--accent), var(--shadow); } 100% { box-shadow: 0 0 0 2px transparent, var(--shadow); } }
+.rs-hd { display: flex; align-items: baseline; gap: 4px 10px; flex-wrap: wrap; }
+.rs-hd b { font-size: 19px; font-weight: 650; letter-spacing: -.01em; } .rs-hd .nm { color: var(--text-2); font-size: 14px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rs-score { margin-left: auto; align-self: center; font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: 999px; white-space: nowrap; color: var(--tone, var(--text-3)); background: color-mix(in srgb, var(--tone, var(--neutral)) 14%, transparent); }
+.rs-score.yes { --tone: var(--up); } .rs-score.no { --tone: var(--down); }
+.rs-sub { font-size: 12.5px; color: var(--text-3); margin: 4px 0 0; line-height: 1.5; }
+.rs-sub button { border: 0; background: none; padding: 0; color: inherit; text-decoration: underline; text-decoration-color: var(--line-2); text-underline-offset: 3px; font-size: inherit; } .rs-sub button:hover { color: var(--text); }
+.rs-lbl { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--text-3); margin: 18px 0 9px; min-height: 22px; }
+.rs-lbl .mini { text-transform: none; letter-spacing: 0; font-weight: 500; }
+.rs-why { display: block; width: 100%; text-align: left; font-size: 16px; line-height: 1.55; color: var(--text); margin: 0; white-space: pre-line; border: 0; border-left: 3px solid var(--accent); background: none; padding: 2px 0 2px 14px; border-radius: 0; cursor: text; }
+.rs-why.none { color: var(--text-3); border-left-color: var(--line-2); font-size: 14.5px; }
+.rs-why:hover { color: var(--text); }
+.rs-edit textarea { display: block; width: 100%; min-height: 96px; resize: vertical; font: inherit; font-size: 15px; line-height: 1.5; color: var(--text); background: var(--surface-2); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
+.rs-edit textarea:focus { outline: 2px solid var(--accent); outline-offset: 0; }
+.rs-edit div { display: flex; gap: 8px; align-items: center; margin-top: 8px; } .rs-edit .tag { margin-left: auto; }
+.rs-checks { list-style: none; margin: 0; padding: 0; }
+.rs-c { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; gap: 1px 12px; padding: 10px 0; border-top: 1px solid var(--line); align-items: start; }
+.rs-c:first-child { border-top: 0; padding-top: 2px; }
+.rs-c .say { font-size: 14.5px; font-weight: 560; line-height: 1.45; }
+.rs-c .now, .rs-c .because, .rs-hist, .rs-own { grid-column: 2 / -1; }
+.rs-c .now { font-size: 13px; color: var(--text-2); line-height: 1.45; }
+.rs-c .because { font-size: 12.5px; color: var(--text-3); line-height: 1.45; margin-top: 2px; }
+.rs-c .fig { width: 3ch; box-sizing: content-box; font: inherit; font-weight: 650; font-variant-numeric: tabular-nums; text-align: center; color: var(--accent); background: none; border: 0; border-bottom: 1px dashed var(--line-2); border-radius: 0; padding: 0 1px; margin: 0 1px; -moz-appearance: textfield; appearance: textfield; }
+.rs-c .fig::-webkit-outer-spin-button, .rs-c .fig::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.rs-c .fig:hover, .rs-c .fig:focus { border-bottom-color: var(--accent); outline: 0; }
+.rs-c .alt { color: var(--text-3); font-weight: 400; font-size: 13px; }
+.rs-hist { display: flex; gap: 3px; align-items: center; flex-wrap: wrap; margin-top: 6px; }
+.rs-hist i { width: 11px; height: 11px; border-radius: 3px; background: var(--up); } .rs-hist i.no { background: var(--down); }
+.rs-hist i.gap { width: 5px; background: none; }
+.rs-hist span { font-size: 11.5px; color: var(--text-3); margin-left: 6px; }
+.rs-x { border: 0; background: none; color: var(--text-3); padding: 3px; border-radius: 6px; opacity: 0; transition: opacity .15s; }
+.rs-c:hover .rs-x, .rs-x:focus-visible { opacity: 1; } .rs-x:hover { color: var(--down); }
+@media (hover: none) { .rs-x { opacity: .7; } }
+.rs-own { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 6px; }
+.rs-add { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; align-items: center; font-size: 12px; color: var(--text-3); }
+.rs-add .mini i { width: 7px; height: 7px; border-radius: 50%; background: var(--neutral); } .rs-add .mini i.yes { background: var(--up); } .rs-add .mini i.no { background: var(--down); }
+.rs-add form { display: flex; gap: 6px; flex: 1 1 100%; } .rs-add form input { flex: 1; min-width: 0; font: inherit; font-size: 14px; color: var(--text); background: var(--surface-2); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; }
+.rs-empty { font-size: 14px; color: var(--text-2); margin: 0 0 4px; line-height: 1.55; }
+.rs-foot { margin-top: auto; padding-top: 16px; }
+.rs-foot div { border-top: 1px solid var(--line); padding-top: 12px; font-size: 12.5px; line-height: 1.55; color: var(--text-2); display: flex; flex-wrap: wrap; gap: 4px 18px; align-items: baseline; }
+.rs-foot b { color: var(--text); font-weight: 600; } .rs-foot .mini { margin-left: auto; }
+.rs-draft { margin-top: 18px; padding: 14px 16px; border-radius: 12px; background: color-mix(in srgb, var(--accent) 7%, transparent); border: 1px solid color-mix(in srgb, var(--accent) 24%, transparent); }
+.rs-draft h3 { font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--accent); margin: 0 0 8px; display: flex; gap: 6px; align-items: center; }
+.rs-draft p { margin: 0 0 10px; font-size: 14.5px; line-height: 1.55; }
+.rs-draft ul { margin: 0 0 4px; padding: 0; list-style: none; display: grid; gap: 8px; font-size: 13.5px; line-height: 1.45; }
+.rs-draft li { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 10px; } .rs-draft li span span { display: block; color: var(--text-2); font-size: 12.5px; }
+@media (min-width: 1100px) { .rs-top { grid-template-columns: minmax(0, 1.55fr) minmax(280px, 1fr); } .rs-card { grid-column: span 6; } .rs-card:last-child:nth-child(odd) { grid-column: span 12; } }
 /* ---- learn: what your own holdings can teach you ---- */
 :root[data-view="learn"] #learn { display: grid; }
 #lnTodayCard .mk-read { align-items: start; }
@@ -1504,6 +1571,12 @@ body[data-mood="down"] #wall::before { --mood: color-mix(in srgb, var(--down) 14
 #journey[data-tab="months"] > section:not(.mo) { display: none; }
 /* ---- where a change came from: under the chart, and month by month ---- */
 @media (min-width: 861px) and (max-width: 1010px) { .vno { display: none; } }  /* where the name itself gives way to the menu */
+/* ten pages in the menu: each part gives way a little earlier, so the header stays on one line */
+@media (min-width: 1501px) and (max-width: 1780px) { #market .more { display: none; } .search { flex-basis: 210px; } }
+@media (min-width: 861px) and (max-width: 1400px) { .views button { padding: 5px 7px; } .search kbd { display: none; } .search { margin: 0 0 0 6px; } }
+@media (min-width: 861px) and (max-width: 1300px) { #market > span { display: none; } #market { padding: 8px 9px; } header { gap: 7px; } }
+@media (min-width: 861px) and (max-width: 1100px) { .views button { padding: 5px 6px; font-size: 12.5px; } .vno { display: none; } }
+@media (min-width: 861px) and (max-width: 1010px) { header { flex-wrap: nowrap; } .views { flex: 0 1 auto; min-width: 0; overflow-x: auto; scrollbar-width: none; } .views button { padding: 5px 5px; } }
 .vno { margin-left: -3px; font-size: 11px; font-weight: 500; letter-spacing: .02em; color: var(--text-3); opacity: .75; align-self: flex-end; padding-bottom: 2px; }
 .wh { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
 .wh[hidden] { display: none; }
@@ -1580,7 +1653,7 @@ body[data-mood="down"] #wall::before { --mood: color-mix(in srgb, var(--down) 14
 <main>
   <header>
     <h1><img src="/icon.svg" alt="">Folio<small class="vno num" id="vno" title="The version of Folio that is running"></small></h1>
-    <nav class="tabs views" id="views" aria-label="Pages"><button data-view="overview" title="Your portfolio (O)">Overview</button><button data-view="journey" title="Your investment from the first day (J)">Journey</button><button data-view="next" title="What to buy next, and how much (X)">Next</button><button data-view="inside" title="The business behind each thing you own (I)">Inside</button><button data-view="markets" title="Markets around the world (W)">Markets</button><button data-view="analysis" title="Risk, spread and sectors (A)">Analysis</button><button data-view="plan" title="A goal and a target mix (P)">Plan</button><button data-view="lab" title="What if you had bought something else (L)">Lab</button><button data-view="learn" title="Learn as you go, from your own holdings (E)">Learn</button></nav>
+    <nav class="tabs views" id="views" aria-label="Pages"><button data-view="overview" title="Your portfolio (O)">Overview</button><button data-view="journey" title="Your investment from the first day (J)">Journey</button><button data-view="next" title="What to buy next, and how much (X)">Next</button><button data-view="inside" title="The business behind each thing you own (I)">Inside</button><button data-view="reasons" title="Why you own each thing, and whether it still holds (R)">Reasons</button><button data-view="markets" title="Markets around the world (W)">Markets</button><button data-view="analysis" title="Risk, spread and sectors (A)">Analysis</button><button data-view="plan" title="A goal and a target mix (P)">Plan</button><button data-view="lab" title="What if you had bought something else (L)">Lab</button><button data-view="learn" title="Learn as you go, from your own holdings (E)">Learn</button></nav>
     <button class="search" id="searchBox" title="Search for any stock, or jump to anything"><span>Search or jump to…</span><kbd id="palKey">Ctrl K</kbd></button>
     <span class="grow"></span>
     <span class="pill" id="market"><i class="dot"></i><span>Loading</span></span>
@@ -1892,6 +1965,15 @@ body[data-mood="down"] #wall::before { --mood: color-mix(in srgb, var(--down) 14
       <div class="ch"><h2 id="inFitH">Among what you hold</h2><span class="tag num" id="inFitTag"></span></div>
       <div id="inFit"></div>
     </section>
+  </div>
+
+  <div class="page" id="reasons">
+    <section class="card" id="rsTop">
+      <div class="ch"><h2>Why you own what you own</h2><span class="tag num" id="rsTag"></span></div>
+      <div class="rs-top"><div id="rsSay"></div><div class="rs-side" id="rsSide"></div></div>
+    </section>
+    <div id="rsList"></div>
+    <p class="note" id="rsNote" hidden>A check is read from the company’s own accounts as Yahoo publishes them, in dollars: up to four full years and the last five quarters, so the figures can trail a report by days or weeks. Each small square is one of those years or quarters, the oldest on the left, green where the check held. “Its size with you” and “the price” follow the live price. A check you wrote in your own words is yours to tick. None of this says what a price will do, and none of it is advice.</p>
   </div>
 
   <div class="page" id="markets">
@@ -2241,7 +2323,7 @@ body[data-mood="down"] #wall::before { --mood: color-mix(in srgb, var(--down) 14
     <h3>Keyboard shortcuts</h3>
     <dl class="keys">
       <dt><kbd>/</kbd> or <kbd>Ctrl K</kbd></dt><dd>Search for any stock, jump to anything, or type an entry such as “buy 1 tsla at 403.46 on jun 16”, or “next 200” to see where $200 could go. Paste a screenshot of your broker’s orders anywhere on the page to record them</dd>
-      <dt><kbd>O</kbd> <kbd>J</kbd> <kbd>X</kbd> <kbd>W</kbd> <kbd>A</kbd> <kbd>P</kbd> <kbd>L</kbd> <kbd>E</kbd> <kbd>I</kbd></dt><dd>Overview, Journey, Next, Markets, Analysis, Plan, Lab, Learn, Inside</dd>
+      <dt><kbd>O</kbd> <kbd>J</kbd> <kbd>X</kbd> <kbd>W</kbd> <kbd>A</kbd> <kbd>P</kbd> <kbd>L</kbd> <kbd>E</kbd> <kbd>I</kbd> <kbd>R</kbd></dt><dd>Overview, Journey, Next, Markets, Analysis, Plan, Lab, Learn, Inside, Reasons</dd>
       <dt><kbd>F</kbd></dt><dd>Wall display: the portfolio full screen, for a screen across the room</dd>
       <dt><kbd>N</kbd></dt><dd>What Folio noticed for you</dd>
       <dt><kbd>T</kbd></dt><dd>Record a trade</dd>
@@ -2272,6 +2354,7 @@ body[data-mood="down"] #wall::before { --mood: color-mix(in srgb, var(--down) 14
     <label><input type="checkbox" data-n="milestones">Your portfolio passes a round amount or closes at its highest so far</label>
     <label><input type="checkbox" data-n="rhythm">Your usual wait between buys has passed</label>
     <label><input type="checkbox" data-n="lessons">Your entries bring a new lesson within reach</label>
+    <label><input type="checkbox" data-n="reasons">A company’s new accounts are in, or one of your checks on a holding changes</label>
     <label><input type="checkbox" data-n="desktop">Also show these as desktop notifications</label>
   </form>
 </div>
@@ -2335,6 +2418,7 @@ const IC = {
   route: '<circle cx="6" cy="18" r="2.500"/><circle cx="18" cy="6" r="2.500"/><path d="M8.500 18H14a3.500 3.500 0 0 0 0-7h-4a3.500 3.500 0 0 1 0-7h5.500"/>',
   drop: '<path d="M12 3s6 6.200 6 10.500a6 6 0 0 1-12 0C6 9.200 12 3 12 3Z"/>',
   spark: '<path d="M12 3l1.9 5.8a2 2 0 0 0 1.3 1.3L21 12l-5.8 1.9a2 2 0 0 0-1.3 1.3L12 21l-1.9-5.8a2 2 0 0 0-1.3-1.3L3 12l5.8-1.9a2 2 0 0 0 1.3-1.3L12 3Z"/>',
+  tick: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
   target: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.500"/><path d="M12 12h.01"/>',
 };
 const ic = (n, s = 16) => `<svg class="ic" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[n]}</svg>`;
@@ -2369,6 +2453,7 @@ const cls = n => n > 0.004 ? 'up' : n < -0.004 ? 'down' : 'flat';
 const arrow = n => n > 0.004 ? '▲' : n < -0.004 ? '▼' : '•';
 const qty = n => +n.toFixed(6) + '';
 const dec = n => Math.abs(n) >= 1 ? 2 : Math.abs(n) >= 0.01 ? 4 : 8;  // decimals a price of this size needs
+let RS = null;  // what /api/reasons sends: why you own each thing, and whether it still holds
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const label = sym => M.find(m => m.symbol === sym && m.group === 'index')?.name.replace(' (volatility)', '') || sym.replace(/\d*-USD$/, '');
 const day = (t, o = { month: 'short', day: 'numeric' }) => new Date(t * 1000).toLocaleDateString([], o);
@@ -2677,7 +2762,7 @@ function renderSubject() {
     a = (tradable ? `<button class="mini" data-trade="${esc(sel)}">${ic('plus', 13)}Trade</button>` : '')
       + (held(sel) ? '' : `<button class="mini" data-star="${esc(sel)}" aria-pressed="${watching}">${ic('star', 13)}${watching ? 'Watching' : 'Watch'}</button>`)
       + `<button class="mini" data-bell="${esc(sel)}">${ic('bell', 13)}Alert</button>`
-      + (tradable && !M.some(m => m.symbol === sel && m.group === 'index') ? `<button class="mini" data-inside="${esc(sel)}" title="The business behind it: what it sells, keeps, owes, and how rough its past has been">${ic('pie', 13)}Look inside</button>` : '');
+      + (tradable && !M.some(m => m.symbol === sel && m.group === 'index') ? `<button class="mini" data-inside="${esc(sel)}" title="The business behind it: what it sells, keeps, owes, and how rough its past has been">${ic('pie', 13)}Look inside</button>` : '') + (held(sel) ? rsBtn(sel) : '');
   }
   if (who._h !== h) { who.innerHTML = h; who._h = h; }
   if (px._h !== x) { px.innerHTML = x; px._h = x; }
@@ -3096,7 +3181,7 @@ function reloadChart() { hovering = false; if (H) $('chart').classList.add('busy
 let beat = 0;
 async function refresh() {
   try { const n = beat++;
-    if (n % 12 === 0) { loadMarket(); loadInsights(); loadDetail(); if (view === 'analysis' || view === 'plan' || view === 'lab') loadAnalysis(); if (view === 'lab') labLoad(); if (view === 'journey') { loadJourney(); loadPast(); loadMonths(); } loadWhere(); if (view === 'next' || view === 'overview') loadNext(); if (view === 'learn') loadLearn(); if (view === 'inside') loadInside(); }
+    if (n % 12 === 0) { loadMarket(); loadInsights(); loadDetail(); if (view === 'analysis' || view === 'plan' || view === 'lab') loadAnalysis(); if (view === 'lab') labLoad(); if (view === 'journey') { loadJourney(); loadPast(); loadMonths(); } loadWhere(); if (view === 'next' || view === 'overview') loadNext(); if (view === 'learn') loadLearn(); if (view === 'inside') loadInside(); if (view === 'reasons' || view === 'overview') loadReasons(); }
     if (n % 60 === 0 && view === 'overview') loadLearn();
     if (n % 6 === 0 && view === 'markets') loadWorld();
     if (n % 120 === 0) loadCalendar();
@@ -3138,8 +3223,9 @@ $('holdCard').querySelector('thead').onclick = e => {
 };
 $('plTabs').onclick = e => { const p = e.target.dataset.pl; if (p) { plMode = p; store.set('pl', p); render(); } };
 $('selActs').onclick = async e => {
-  const t = e.target.closest('[data-trade]'), s = e.target.closest('[data-star]'), b = e.target.closest('[data-bell]'), ins = e.target.closest('[data-inside]');
+  const t = e.target.closest('[data-trade]'), s = e.target.closest('[data-star]'), b = e.target.closest('[data-bell]'), ins = e.target.closest('[data-inside]'), why = e.target.closest('[data-why]');
   if (ins) return inOpen(ins.dataset.inside);
+  if (why) return rsOpen(why.dataset.why);
   if (t) openTrade(t.dataset.trade);
   if (s) try { const sym = s.dataset.star, on = S.watch.some(w => w.symbol === sym);
     setState(on ? await api('/api/watch/' + encodeURIComponent(sym), { method: 'DELETE' }) : await post('/api/watch', { symbol: sym }));
@@ -3235,7 +3321,7 @@ $('cancel').onclick = () => $('dlg').close();
 $('seg').onclick = e => e.target.dataset.t && !e.target.disabled && setType(e.target.dataset.t);
 $('fSym').onchange = symChanged;
 ['fQty', 'fPrice', 'fFee', 'fAmt'].forEach(id => $(id).oninput = updateSum);
-const afterLedger = () => { WHD = null; MO = null; moAt = 0; reloadChart(); loadInsights(); loadCalendar(); anAt = 0; wAt = 0; labKey = null; jLoadAt = 0; loadNext(true); if (view === 'journey') loadJourney(true); if (view === 'markets') loadWorld(); else if (view === 'learn') loadLearn(true); else if (view === 'inside') { IN.all = null; IN.one = {}; loadInside(true); } else if (view !== 'overview') loadAnalysis(); if (view === 'lab') labLoad(); lnAt = 0; };
+const afterLedger = () => { WHD = null; MO = null; moAt = 0; reloadChart(); loadInsights(); loadCalendar(); anAt = 0; wAt = 0; labKey = null; jLoadAt = 0; loadNext(true); if (view === 'journey') loadJourney(true); if (view === 'markets') loadWorld(); else if (view === 'learn') loadLearn(true); else if (view === 'inside') { IN.all = null; IN.one = {}; loadInside(true); } else if (view === 'reasons') loadReasons(true); else if (view !== 'overview') loadAnalysis(); if (view === 'lab') labLoad(); lnAt = 0; rsAt = 0; };
 
 $('form').onsubmit = async e => {
   e.preventDefault();
@@ -3321,6 +3407,7 @@ document.addEventListener('keydown', e => {
   else if (k === 'l') go('lab');
   else if (k === 'e') go('learn');
   else if (k === 'i') go('inside');
+  else if (k === 'r') go('reasons');
   else if (k === 'n') toggleInbox();
   else if (k === 'f') wall(true);
   else if (view === 'journey' && (k === 'arrowleft' || k === 'arrowright') && JN?.days.length) { e.preventDefault(); jSet(jIdx() + (k === 'arrowright' ? 1 : -1)); }
@@ -3359,6 +3446,7 @@ function setView(v) {
   else if (v === 'next') { nxDrawAt = 0; loadNext(); }
   else if (v === 'learn') loadLearn();
   else if (v === 'inside') loadInside();
+  else if (v === 'reasons') loadReasons();
   else { loadAnalysis(); if (v === 'lab') labLoad(); }
   if (v !== 'journey' && jTimer) jPlay(false);
   connect();
@@ -3409,6 +3497,7 @@ function renderPages(light) {
   else if (view === 'lab') renderLab(light);
   else if (view === 'learn') renderLearn(light);
   else if (view === 'inside') renderInside(light);
+  else if (view === 'reasons') renderReasons();
 }
 
 // ---- analysis ----
@@ -3826,6 +3915,8 @@ function palLocal(q) {
     ['Lab', 'L', () => setView('lab'), 'trend', 'what if bought something else backtest test a mix against the past my purchases history page'],
     ['Inside', 'I', () => setView('inside'), 'pie', 'company business sales profit margin cash debt owners history fundamentals look through what you own page'],
     ...(S?.positions || []).map(p => [`Look inside ${label(p.symbol)}`, '', () => inOpen(p.symbol), 'pie', 'company business fundamentals ' + p.name]),
+    ['Reasons', 'R', () => setView('reasons'), 'tick', 'why you own it thesis checks conditions still true holds sell rule accounts report conviction page'],
+    ...(S?.positions || []).map(p => [`Why you own ${label(p.symbol)}`, '', () => rsOpen(p.symbol), 'tick', 'reasons thesis checks ' + p.name]),
     ['Thinking of buying', '', () => { setView('next'); setTimeout(() => { $('nxThinkCard').scrollIntoView({ block: 'center' }); $('nxThinkQ').focus(); }, 300); }, 'star', 'ideas wish list watch consider ipo new listing rule when can i buy'],
     ['Learn', 'E', () => setView('learn'), 'book', 'lessons teach explain glossary what is meaning rules patience history waiting notebook page'],
     ['Ask Claude a question', '', () => { setView('learn'); setTimeout(() => { $('lnAskCard').scrollIntoView({ block: 'center' }); $('lnQ').focus(); }, 80); }, 'chat', 'claude ai why how explain question answer learn'],
@@ -4336,13 +4427,13 @@ $('mixTest').onclick = () => { if (!S) return; labInit(); const t = targetMix();
 
 // ================= inbox: what Folio noticed =================
 let evTop = null, inSeen = 0;
-const EVI = { move: 'pulse', high: 'trend', low: 'fall', earnings: 'cal', summary: 'flag', alert: 'bell', milestone: 'star', rhythm: 'target', learn: 'book' };
+const EVI = { move: 'pulse', high: 'trend', low: 'fall', earnings: 'cal', summary: 'flag', alert: 'bell', milestone: 'star', rhythm: 'target', learn: 'book', reasons: 'tick' };
 function renderInbox() {
   const box = S.inbox || { events: [], seen: 0, settings: {} }, n = box.events.filter(e => e.t > box.seen).length;
   $('bellBtn').classList.toggle('has', n > 0); $('bellN').textContent = n > 9 ? '9+' : n || '';
   $('bellBtn').setAttribute('aria-label', n ? `Noticed for you: ${n} new` : 'Noticed for you');
   if ($('inbox').hidden) return;
-  put($('inList'), box.events.map(e => `<li class="${e.t > inSeen ? 'new' : ''}"${e.symbol ? ` data-sym="${esc(e.symbol)}" title="Show ${esc(e.symbol)} on the chart"` : e.go ? ` data-go="${esc(e.go)}" title="Open ${e.go.startsWith('learn') ? 'Learn' : e.go.startsWith('journey') ? 'Month by month' : 'Next'}"` : ''}><span class="ico" style="--tone:var(--${e.tone === 'up' || e.tone === 'down' ? e.tone : 'accent'})">${ic(EVI[e.kind] || 'bell', 14)}</span><div class="w"><b>${esc(e.title)}</b><span class="sub">${e.body ? esc(e.body) + ' · ' : ''}${ago(e.t)}</span></div></li>`).join('')
+  put($('inList'), box.events.map(e => `<li class="${e.t > inSeen ? 'new' : ''}"${e.symbol ? ` data-sym="${esc(e.symbol)}" title="Show ${esc(e.symbol)} on the chart"` : e.go ? ` data-go="${esc(e.go)}" title="Open ${e.go.startsWith('learn') ? 'Learn' : e.go.startsWith('journey') ? 'Month by month' : e.go.startsWith('reasons') ? 'Reasons' : 'Next'}"` : ''}><span class="ico" style="--tone:var(--${e.tone === 'up' || e.tone === 'down' ? e.tone : 'accent'})">${ic(EVI[e.kind] || 'bell', 14)}</span><div class="w"><b>${esc(e.title)}</b><span class="sub">${e.body ? esc(e.body) + ' · ' : ''}${ago(e.t)}</span></div></li>`).join('')
     || '<li class="flat">Nothing yet. Folio keeps an eye on your holdings while markets trade and leaves a line here when something happens.</li>');
   if (!$('inForm').contains(document.activeElement)) for (const el of $('inForm').querySelectorAll('[data-n]')) el.type === 'checkbox' ? el.checked = !!box.settings[el.dataset.n] : el.value = box.settings[el.dataset.n] ?? '';
 }
@@ -4356,7 +4447,7 @@ async function toggleInbox(on = $('inbox').hidden) {
 $('bellBtn').onclick = e => { e.stopPropagation(); toggleInbox(); };
 document.addEventListener('pointerdown', e => { if (!$('inbox').hidden && !e.target.closest('#inbox, #bellBtn')) toggleInbox(false); });
 addEventListener('resize', () => { if (!$('inbox').hidden) placeInbox(); });
-$('inList').onclick = e => { const li = e.target.closest('[data-sym], [data-go]'); if (li) { toggleInbox(false); if (li.dataset.go) { const [v, l] = li.dataset.go.split(':'); if (v === 'journey' && l) { jTab = l; store.set('jtab', l); moKey = ''; } else if (l) lnOpen(l); go(v); } else show(li.dataset.sym); } };
+$('inList').onclick = e => { const li = e.target.closest('[data-sym], [data-go]'); if (li) { toggleInbox(false); if (li.dataset.go) { const [v, l] = li.dataset.go.split(':'); if (v === 'reasons') return rsOpen(l); if (v === 'journey' && l) { jTab = l; store.set('jtab', l); moKey = ''; } else if (l) lnOpen(l); go(v); } else show(li.dataset.sym); } };
 $('inSet').onclick = () => { $('inForm').hidden = !$('inForm').hidden; $('inSet').setAttribute('aria-pressed', !$('inForm').hidden); };
 $('inClear').onclick = async () => { try { const s = await post('/api/inbox', { clear: true, seen: true }); S.inbox = s.inbox; renderInbox(); } catch (err) { toast(err.message, true); } };
 $('inForm').onsubmit = e => e.preventDefault();
@@ -5777,6 +5868,168 @@ async function quickEntry(e) {
   (isStock(e.type) ? (!$('fQty').value ? $('fQty') : !$('fPrice').value ? $('fPrice') : $('save')) : !$('fAmt').value ? $('fAmt') : $('save')).focus();
 }
 
+// ================= reasons: why you own each thing, and whether it still holds =================
+// RS: what /api/reasons sends. rsEdit: the holding whose reason is being written. rsOwn: the holding getting a check in your own words.
+let rsAt = 0, rsBusy = false, rsErr = '', rsEdit = '', rsOwn = '', rsPoll = null,
+  rsGo = /^#\/reasons\/./.test(location.hash) ? decodeURIComponent(location.hash.slice(10)).toUpperCase().slice(0, 20) : '';
+const rsDay = d => new Date(d + 'T12:00').toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' });
+const rsMark = ok => `<span class="rs-mark ${ok === true ? 'yes' : ok === false ? 'no' : ''}" title="${ok === true ? 'Holds today' : ok === false ? 'Does not hold today' : 'Not known'}">${ok === true ? ic('tick', 12) : ok === false ? ic('x', 12) : '<b style="font-size:12px;line-height:1">?</b>'}</span>`;
+async function loadReasons(force) {
+  if (rsBusy || (!force && RS && Date.now() - rsAt < 45000)) return renderReasons();
+  rsBusy = true; renderReasons();
+  try { RS = await api('/api/reasons'); rsAt = Date.now(); rsErr = ''; if (RS.claude.busy) rsWatch(); } catch (e) { rsErr = e.message; }
+  rsBusy = false; renderReasons();
+}
+function rsWatch() {
+  if (rsPoll) return;
+  rsPoll = setInterval(async () => {
+    try { RS = await api('/api/reasons'); rsAt = Date.now(); if (!RS.claude.busy) { clearInterval(rsPoll); rsPoll = null; } renderReasons(); } catch {}
+  }, 3000);
+}
+async function rsPut(body) {
+  try { RS = await post('/api/reasons', body, 'PUT'); rsAt = Date.now(); } catch (e) { toast(e.message, true); }
+  renderReasons(true);
+}
+function rsOpen(sym) {
+  rsGo = sym || '';
+  if (view === 'reasons') renderReasons(); else go('reasons');
+}
+// on the Overview, beside the charted holding: how many of your checks on it hold
+function rsBtn(sym) {
+  const k = (RS?.items.find(x => x.symbol === sym)?.checks || []).filter(c => c.ok === true || c.ok === false), n = k.filter(c => c.ok).length;
+  const say = !k.length ? 'Reasons' : n < k.length ? `${n} of ${k.length} checks hold` : n === 1 ? 'Your check holds' : n === 2 ? 'Both checks hold' : `All ${n} checks hold`;
+  return `<button class="mini" data-why="${esc(sym)}" title="Why you own it, and whether what you asked of it still holds">${ic('tick', 13)}${say}</button>`;
+}
+// a check as a sentence, with the figures in it open to change
+function rsSay(c, sym) {
+  const fig = (k, max) => `<input class="fig num" type="number" inputmode="decimal" min="0" max="${max}" step="any" value="${c[k]}" style="width:${String(c[k]).length}ch" data-sym="${esc(sym)}" data-set="${c.id}" data-k="${k}" aria-label="${k === 'lo' ? 'At least, percent' : k === 'hi' ? 'At most, percent' : 'Figure'}">`;
+  if (!c.id) return esc(c.say);
+  if (c.kind === 'growth') return c.at > 0 ? `Sales grow by at least ${fig('at', 500)}% a year` : `Sales don’t shrink <span class="alt">(they grow by at least ${fig('at', 500)}% a year)</span>`;
+  if (c.kind === 'margin') return `At least $${fig('at', 100)} of every $100 of sales is left as profit`;
+  if (c.kind === 'price') return `The price is no more than ${fig('at', 5000)} years of its profit`;
+  if (c.kind === 'top') return `No single company is more than ${fig('at', 100)}% of it`;
+  if (c.kind === 'weight') return `It stays between ${fig('lo', 100)}% and ${fig('hi', 100)}% of the portfolio`;
+  return esc(c.say);
+}
+function rsHist(c) {
+  if (!c.hist?.length) return '';
+  let h = '', was = null;
+  for (const x of c.hist) { if (was !== null && !!x.q !== was) h += '<i class="gap"></i>'; was = !!x.q; h += `<i class="${x.ok ? '' : 'no'}" title="${esc(x.t)}: ${esc(x.v)}"></i>`; }
+  const part = (rows, word) => { const n = rows.filter(x => x.ok).length; return !rows.length ? '' : n === rows.length ? (n === 1 ? `the ${word}` : `all ${n} ${word}s`) : n ? `${n} of ${many(rows.length, word)}` : rows.length === 1 ? `not the ${word}` : `none of ${rows.length} ${word}s`; };
+  const said = [part(c.hist.filter(x => !x.q), 'year'), part(c.hist.filter(x => x.q), c.kind === 'beat' ? 'report' : 'quarter')].filter(Boolean);
+  return `<div class="rs-hist">${h}<span>held in ${said.join(' and ')}</span></div>`;
+}
+function rsCheck(c, sym) {
+  const own = c.kind === 'own';
+  return `<li class="rs-c">${rsMark(c.ok)}<div class="say">${rsSay(c, sym)}</div><button class="rs-x" type="button" data-act="drop" data-sym="${esc(sym)}" data-id="${c.id}" title="Take this check off" aria-label="Take this check off">${ic('x', 14)}</button>`
+    + (c.now ? `<div class="now">${esc(c.now)}.</div>` : '') + (c.because ? `<div class="because">${esc(c.because)}</div>` : '') + rsHist(c)
+    + (own ? `<div class="rs-own"><button class="mini" type="button" data-act="mark" data-ok="1" data-sym="${esc(sym)}" data-id="${c.id}"${c.ok === true ? ' aria-pressed="true"' : ''}>Still true</button><button class="mini" type="button" data-act="mark" data-ok="" data-sym="${esc(sym)}" data-id="${c.id}"${c.ok === false ? ' aria-pressed="true"' : ''}>Not any more</button></div>` : '') + '</li>';
+}
+function rsCard(i) {
+  const sym = esc(i.symbol), known = i.checks.filter(c => c.ok !== null && c.ok !== undefined), n = known.filter(c => c.ok).length;
+  const score = !i.checks.length ? '' : !known.length ? '<span class="rs-score">not checked yet</span>'
+    : `<span class="rs-score ${n === known.length ? 'yes' : 'no'}">${n === known.length ? (n === 1 ? 'it holds' : n === 2 ? 'both hold' : `all ${n} hold`) : `${n} of ${known.length} hold`}</span>`;
+  let h = `<section class="card rs-card" id="rs-${sym}" data-sym="${sym}"><div class="rs-hd"><b>${esc(label(i.symbol))}</b><span class="nm">${esc(i.name)}</span>${score}</div>`
+    + `<p class="rs-sub num">${i.share != null ? `${i.share.toFixed(1)}% of the portfolio` : ''}${i.first ? ` · held since ${rsDay(i.first)}` : ''}`
+    + i.bets.map(b => ` · part of <button type="button" data-act="next" title="Open Next, where this bet is kept">${esc(b.name)}</button>, ${b.now != null ? `${b.now.toFixed(1)}% now, ` : ''}kept between ${b.lo}% and ${b.hi}%`).join('') + '</p>';
+  if (i.error) h += `<div class="err" style="margin-top:12px">${esc(i.error)}</div>`;
+  h += `<div class="rs-lbl"><span>Why you own it</span>${i.why && rsEdit !== i.symbol ? `<span class="tag" style="text-transform:none;letter-spacing:0;font-weight:400">written ${rsDay(i.written)}</span>` : ''}</div>`;
+  if (rsEdit === i.symbol) h += `<div class="rs-edit"><textarea id="rsText" maxlength="700" placeholder="In a sentence or two, as you would say it to a friend: what does it have to keep doing for you to keep owning it?">${esc(i.why)}</textarea><div><button class="btn" type="button" data-act="save" data-sym="${sym}">Save</button><button class="btn ghost" type="button" data-act="cancel">Cancel</button><span class="tag">Ctrl Enter saves</span></div></div>`;
+  else h += `<button class="rs-why pv${i.why ? '' : ' none'}" type="button" data-act="why" data-sym="${sym}" title="${i.why ? 'Rewrite it' : 'Write it'}">${i.why ? esc(i.why) : 'Nothing written yet. Write it in a sentence or two, as you would say it to a friend.'}</button>`;
+  h += `<div class="rs-lbl"><span>What would have to stay true</span></div>`;
+  if (i.checks.length) h += `<ul class="rs-checks">${i.checks.map(c => rsCheck(c, i.symbol)).join('')}</ul>`;
+  else if (!i.error) h += `<p class="rs-empty">Nothing to check yet. Pick from below what would have to stay true${i.starter?.length ? ', or start with what an owner of this sort of holding usually watches' : ''}.</p>`;
+  if (!i.error) {
+    const own = rsOwn === i.symbol;
+    h += `<div class="rs-add">${!i.checks.length && i.starter?.length ? `<button class="btn ghost" type="button" data-act="suggest" data-sym="${sym}">${ic('plus', 13)}Start with Folio’s ${many(i.starter.length, 'check')}</button>` : ''}`
+      + i.menu.map(c => `<button class="mini" type="button" data-act="add" data-sym="${sym}" data-kind="${c.kind}" title="${esc(c.say)}. ${esc(c.now)}"><i class="${c.ok === true ? 'yes' : c.ok === false ? 'no' : ''}"></i>${esc(c.name)}</button>`).join('')
+      + (i.checks.length < 8 && !own ? `<button class="mini" type="button" data-act="own" data-sym="${sym}">${ic('pencil', 12)}In your own words</button>` : '')
+      + (own ? `<form data-own="${sym}" autocomplete="off"><input id="rsOwnText" maxlength="200" placeholder="Something no figure shows, true today, that you can tick later" aria-label="A check in your own words"><button class="btn" type="submit">Add</button><button class="btn ghost" type="button" data-act="ownoff">Cancel</button></form>` : '') + '</div>';
+  }
+  const d = i.draft, has = new Set(i.checks.filter(c => c.kind !== 'own').map(c => c.kind));
+  if (d) h += `<div class="rs-draft"><h3>${ic('spark', 13)}${esc(d.model || 'Claude')}’s draft · ${inAgo(d.at)}</h3>${d.why ? `<p>${esc(d.why)}</p>` : ''}`
+    + (d.checks.length ? `<ul>${d.checks.map(c => `<li>${rsMark(c.ok)}<span><b>${esc(c.say)}</b>${c.because ? `<span>${esc(c.because)}</span>` : ''}${c.now && c.kind !== 'own' ? `<span>${esc(c.now)}.</span>` : ''}${has.has(c.kind) ? '<span><i>You already have this check; yours stays as it is.</i></span>' : ''}</span></li>`).join('')}</ul>` : '')
+    + `<div class="rs-acts"><button class="btn" type="button" data-act="use" data-sym="${sym}">${i.why ? 'Add these checks' : 'Start from this'}</button>${i.why && d.why ? `<button class="btn ghost" type="button" data-act="useall" data-sym="${sym}">Take its words too</button>` : ''}<button class="btn ghost" type="button" data-act="dismiss" data-sym="${sym}">Dismiss</button><span class="tag">Rewrite it in your own words afterwards.</span></div></div>`;
+  const foot = [];
+  if (i.next) { const days = Math.round((i.next.t - Date.now() / 1000) / 86400); foot.push(`<span>Reports next <b>${day(i.next.t, { month: 'short', day: 'numeric' })}</b>${days >= 0 ? `, ${days === 0 ? 'today' : days === 1 ? 'tomorrow' : `in ${days} days`}` : ''}${i.next.estimate ? ' (date not confirmed)' : ''}</span>`); }
+  if (i.last) foot.push(`<span>Last reported ${rsDay(i.last.date)}${i.last.move != null ? `; the share ${i.last.move >= 0 ? 'rose' : 'fell'} ${Math.abs(i.last.move).toFixed(1)}% the next session` : ''}</span>`);
+  if (i.behind) foot.push(`<span>The full accounts of that quarter aren’t in yet; the checks read the ones before.</span>`);
+  h += `<div class="rs-foot"><div>${foot.join('')}<button class="mini" type="button" data-act="inside" data-sym="${sym}">${ic('pie', 12)}Look inside</button></div></div></section>`;
+  return h;
+}
+function renderReasons(force) {
+  if (view !== 'reasons' || !S) return;
+  const d = RS;
+  $('rsNote').hidden = !d?.items.length;
+  if (!d) { put($('rsSay'), rsErr ? `<div class="err">${esc(rsErr)}</div>` : '<p>Reading the accounts…</p>'); put($('rsSide'), ''); put($('rsList'), ''); put($('rsTag'), ''); return; }
+  const items = d.items, c = d.claude, off = c.busy || !c.available || !c.left ? ' disabled' : '';
+  const all = items.flatMap(i => i.checks.filter(x => x.ok !== null && x.ok !== undefined).map(x => ({ ...x, sym: i.symbol })));
+  const no = all.filter(x => !x.ok), blank = items.filter(i => !i.why && !i.checks.length), nowhy = items.filter(i => !i.why && i.checks.length);
+  const names = a => a.map(i => `<b>${esc(label(i.symbol))}</b>`).join(', ').replace(/, ([^,]*)$/, ' and $1');
+  let h = '';
+  if (!items.length) h = `<p class="rs-head">Nothing held yet.</p><p>Once you have recorded a buy, this page keeps, for each thing you own, why you own it and what would have to stay true, and reads every set of accounts against it.</p>`;
+  else if (blank.length === items.length) h = `<p class="rs-head">Why do you own each of these?</p>`
+    + `<p>Write it down while it is clear, one or two sentences each, then pick what would have to stay true: sales that keep growing, a profit, more cash than debt, a size you are comfortable with. Folio reads those against each company’s accounts and tells you when one stops holding.</p>`
+    + `<p>A price that falls changes none of it. A new set of accounts can, and the inbox will say so the day it arrives.</p>`;
+  else {
+    h = `<p class="rs-head">${!all.length ? 'Nothing to check yet.' : !no.length ? (all.length === 1 ? 'The one thing you asked for holds today.' : all.length === 2 ? 'Both things you asked of your holdings hold today.' : `All ${all.length} things you asked of your holdings hold today.`) : `${all.length - no.length} of the ${all.length} things you asked of your holdings hold today.`}</p>`
+      + `<p>These are read from the companies’ own accounts and from your portfolio as it stands, not from where the price went. ${no.length ? (no.length === 1 ? 'The one that does not hold is below.' : `The ${no.length} that do not hold are below.`) + ' It is a prompt to look, not a verdict.' : 'A price that falls changes none of them; a new set of accounts can, and the inbox will say so when one arrives.'}</p>`
+      + (no.length ? `<ul class="rs-off">${no.map(x => `<li><button type="button" data-act="jump" data-sym="${esc(x.sym)}">${rsMark(false)}<span><b>${esc(label(x.sym))}</b>: ${esc(x.say[0].toLowerCase() + x.say.slice(1))}<span>${esc(x.now)}.</span></span></button></li>`).join('')}</ul>` : '')
+      + (blank.length ? `<p style="margin-top:12px">Nothing written yet for ${names(blank)}.</p>` : '') + (nowhy.length ? `<p style="margin-top:${blank.length ? 0 : 12}px">${names(nowhy)} ${nowhy.length === 1 ? 'has' : 'have'} checks but no reason in your words yet.</p>` : '');
+  }
+  if (c.busy) h += `<div class="ai-busy" style="margin:16px 0 0"><i class="spin"></i><b>Claude is reading your holdings’ accounts…</b><span class="num">${Math.max(0, Math.round(Date.now() / 1000 - c.since))} s</span></div>`;
+  if (c.error) h += `<div class="err" role="alert" style="margin-top:12px">${esc(c.error)}</div>`;
+  if (items.length && !c.busy) h += `<div class="rs-acts"><button class="btn${blank.length === items.length ? '' : ' ghost'}" type="button" data-act="claude"${off}>${ic('spark', 14)}Ask Claude for a first draft</button><span class="tag">${c.available ? 'It is sent each holding’s figures and your notes on your purchases, and writes a draft for you to rewrite. Nothing is kept until you take it.' : 'A draft from Claude needs Claude Code installed and signed in on the computer that runs Folio.'}</span></div>`;
+  put($('rsSay'), h);
+  put($('rsTag'), all.length ? `${all.length - no.length} of ${all.length} hold` : '');
+  const next = items.filter(i => i.next).sort((a, b) => a.next.t - b.next.t), acc = items.filter(i => i.reported);
+  put($('rsSide'), (next.length ? `<h3>Next reports</h3><ul class="num">${next.map(i => { const days = Math.round((i.next.t - Date.now() / 1000) / 86400); return `<li><b>${esc(label(i.symbol))}</b><span>${day(i.next.t, { month: 'short', day: 'numeric' })}${days >= 0 ? `, ${days === 0 ? 'today' : days === 1 ? 'tomorrow' : `in ${days} days`}` : ''}${i.next.estimate ? ', not confirmed' : ''}</span></li>`; }).join('')}</ul>` : '')
+    + (acc.length ? `<h3>The accounts being read</h3><ul class="num">${acc.map(i => `<li><b>${esc(label(i.symbol))}</b><span>to ${new Date(i.reported + 'T12:00').toLocaleDateString([], { month: 'long', year: 'numeric' })}${i.behind ? '; a newer quarter has been reported and is not in yet' : ''}</span></li>`).join('')}</ul>` : ''));
+  const busyIn = $('rsList').contains(document.activeElement) && /INPUT|TEXTAREA/.test(document.activeElement.tagName);
+  if (force || !busyIn) put($('rsList'), items.map(rsCard).join(''));
+  if (rsGo) {
+    const el = document.getElementById('rs-' + rsGo); rsGo = '';
+    if (el) requestAnimationFrame(() => { el.scrollIntoView({ block: 'start', behavior: 'smooth' }); el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash'); });
+  }
+}
+$('reasons').addEventListener('click', async e => {
+  const b = e.target.closest('[data-act]'); if (!b) return;
+  const act = b.dataset.act, sym = b.dataset.sym, it = RS?.items.find(i => i.symbol === sym);
+  if (act === 'why') { rsEdit = sym; renderReasons(true); const t = $('rsText'); if (t) { t.focus(); t.setSelectionRange(t.value.length, t.value.length); } }
+  else if (act === 'cancel') { rsEdit = ''; renderReasons(true); }
+  else if (act === 'save') { const text = $('rsText').value; rsEdit = ''; rsPut({ symbol: sym, why: text }); }
+  else if (act === 'add') { const m = it?.menu.find(c => c.kind === b.dataset.kind); if (m) rsPut({ symbol: sym, add: { kind: m.kind, at: m.at, lo: m.lo, hi: m.hi } }); }
+  else if (act === 'own') { rsOwn = sym; renderReasons(true); $('rsOwnText')?.focus(); }
+  else if (act === 'ownoff') { rsOwn = ''; renderReasons(true); }
+  else if (act === 'drop') rsPut({ symbol: sym, drop: b.dataset.id });
+  else if (act === 'mark') rsPut({ symbol: sym, mark: b.dataset.id, ok: !!b.dataset.ok });
+  else if (act === 'suggest') rsPut({ symbol: sym, suggest: true });
+  else if (act === 'use') rsPut({ symbol: sym, use: true });
+  else if (act === 'useall') rsPut({ symbol: sym, use: 'all' });
+  else if (act === 'dismiss') rsPut({ symbol: sym, dismiss: true });
+  else if (act === 'inside') inOpen(sym);
+  else if (act === 'next') go('next');
+  else if (act === 'jump') { rsGo = sym; renderReasons(); }
+  else if (act === 'claude') { try { RS = await post('/api/reasons/claude', {}); rsAt = Date.now(); rsWatch(); } catch (err) { toast(err.message, true); } renderReasons(); }
+});
+$('reasons').addEventListener('change', e => {
+  const el = e.target; if (!el.classList.contains('fig')) return;
+  const v = parseFloat(el.value); if (!isFinite(v)) return renderReasons(true);
+  el.blur(); rsPut({ symbol: el.dataset.sym, set: el.dataset.set, [el.dataset.k]: v });
+});
+$('reasons').addEventListener('submit', e => {
+  e.preventDefault(); const f = e.target.closest('[data-own]'); if (!f) return;
+  const text = $('rsOwnText').value.trim(); if (!text) return;
+  rsOwn = ''; rsPut({ symbol: f.dataset.own, add: { kind: 'own', text } });
+});
+$('reasons').addEventListener('keydown', e => {
+  if (e.target.id === 'rsText') {
+    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); const sym = rsEdit; rsEdit = ''; rsPut({ symbol: sym, why: e.target.value }); }
+    else if (e.key === 'Escape') { rsEdit = ''; renderReasons(true); }
+  } else if (e.target.id === 'rsOwnText' && e.key === 'Escape') { rsOwn = ''; renderReasons(true); }
+  else if (e.target.classList.contains('fig') && e.key === 'Enter') e.target.blur();
+});
+
 // ================= learn: what your own holdings can teach you =================
 // LN: what /api/learn sends. facts: figures worked out from your entries. long: the S&P 500 day by day since 1927.
 // seen: lessons you opened. notes: what Claude wrote for you, newest first.
@@ -5825,7 +6078,7 @@ const LN_MET = {
   repeat: ['the first time you bought something again', 'you have not bought the same thing twice yet'], target: ['since you set a target mix', 'you have not set a target mix'],
   sale: ['your first sale', 'you have not sold anything'],
 };
-const LN_PAGE = { overview: 'the Overview', journey: 'Journey', next: 'Next', markets: 'Markets', analysis: 'Analysis', plan: 'Plan', lab: 'the Lab', learn: 'this page', inside: 'Inside' };
+const LN_PAGE = { overview: 'the Overview', journey: 'Journey', next: 'Next', markets: 'Markets', analysis: 'Analysis', plan: 'Plan', lab: 'the Lab', learn: 'this page', inside: 'Inside', reasons: 'Reasons' };
 
 // each lesson: a line for the path (tease), the idea, the same idea in your own figures (you), a caution (mind), where Folio shows it (go), and a question to take further (ask)
 const lin = f => (f.inside?.rows || []).filter(r => r.kind === 'company'), lnInside = '<p>The companies’ own accounts aren’t answering right now. This fills in when they do.</p>';

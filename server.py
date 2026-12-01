@@ -33,7 +33,7 @@ try:
 except Exception:  # no time zone database on this system
     NY = timezone(timedelta(hours=-5))
 
-VERSION = "13.0"
+VERSION = "14.0"
 ROOT = Path(__file__).resolve().parent
 DATA = Path(os.environ.get("FOLIO_DATA", ROOT / "data" / "portfolio.json"))
 PORT = int(os.environ.get("FOLIO_PORT", "8791"))
@@ -2231,6 +2231,7 @@ def _packet(doc, facts, budget):
         "deliberate_bets": [{"name": b["name"], "members": b["members"], "keep_between_pct_of_portfolio": [b["lo"], b["hi"]],
                              "share_now_pct": rnd(sum(pos[m]["qty"] * q[m]["price"] for m in b["members"] if m in pos and q.get(m)) / total * 100, 1) if total else None}
                             for b in nx.get("bets") or []] or None,
+        "why_they_own_each_holding_and_whether_it_still_holds": _reasons_brief(),
         "worked_out_by_folio": facts,
         "headlines": heads,
     }, [c["symbol"] for c in cands]
@@ -2792,7 +2793,7 @@ def start_brief():
 
 INBOX = DATA.with_name("inbox.json")
 _inbox_lock = threading.Lock()
-NOTICE = {"moves": True, "highs": True, "earnings": True, "summary": True, "milestones": True, "rhythm": True, "lessons": True, "desktop": False, "movePct": 5.0}
+NOTICE = {"moves": True, "highs": True, "earnings": True, "summary": True, "milestones": True, "rhythm": True, "lessons": True, "reasons": True, "desktop": False, "movePct": 5.0}
 
 
 def inbox_load():
@@ -2848,7 +2849,7 @@ def set_inbox(body):
             box["events"] = []
         st = body.get("settings")
         if isinstance(st, dict):
-            for k in ("moves", "highs", "earnings", "summary", "milestones", "rhythm", "lessons", "desktop"):
+            for k in ("moves", "highs", "earnings", "summary", "milestones", "rhythm", "lessons", "reasons", "desktop"):
                 if k in st:
                     box["settings"][k] = bool(st[k])
             if "movePct" in st:
@@ -2893,9 +2894,14 @@ def month_note():
 def notice(beat):
     """Look over the holdings for things worth a line in the inbox."""
     st = inbox_load()["settings"]
-    if not any(st[k] for k in ("moves", "highs", "earnings", "summary", "milestones", "rhythm")):
+    if not any(st[k] for k in ("moves", "highs", "earnings", "summary", "milestones", "rhythm", "reasons")):
         return
     now = time.time()
+    if st["reasons"] and beat % 20 == 0:
+        try:
+            reasons_note()
+        except Exception as e:
+            print("reasons:", repr(e), file=sys.stderr)
     if st["summary"] and beat % 20 == 0:
         month_note()
     if st["rhythm"] and beat % 20 == 0:
@@ -2908,7 +2914,7 @@ def notice(beat):
     for p in fresh:
         sym, move = p["symbol"], p["dayPct"]
         if st["moves"] and abs(move) >= st["movePct"]:
-            emit("move", f"move:{sym}:{day}", f"{sym} is {'up' if move > 0 else 'down'} {abs(move):.1f}% today", f"Now ${p['price']:,.2f}.", sym, "up" if move > 0 else "down")
+            emit("move", f"move:{sym}:{day}", f"{sym} is {'up' if move > 0 else 'down'} {abs(move):.1f}% today", f"Now ${p['price']:,.2f}.{_reasons_line(sym) if st['reasons'] else ''}", sym, "up" if move > 0 else "down")
         if st["highs"] and p["dayHigh"] and p["wkHigh"] and p["dayHigh"] >= p["wkHigh"] * 0.99995:
             emit("high", f"high:{sym}:{day}", f"{sym} reached its highest price in a year", f"${p['dayHigh']:,.2f} today.", sym, "up")
         if st["highs"] and p["dayLow"] and p["wkLow"] and p["dayLow"] <= p["wkLow"] * 1.00005:
@@ -3713,6 +3719,7 @@ def _learn_packet(doc, box):
             "slice_of_sales_together": f["inside"]["sales"], "slice_of_profit_together": f["inside"]["profit"], "earns_per_100_held_together": f["inside"]["per100"],
             "sp500_earns_per_100": f["inside"]["market"]["ey"], "us_10_year_yield_pct": f["inside"]["market"]["ten"],
             "companies_owned_directly_and_through_funds": [{"symbol": e["symbol"], "direct": e["direct"], "through_funds": e["via"]} for e in f["inside"]["own"][:8]]},
+        "why_they_own_each_holding_and_whether_it_still_holds": _reasons_brief(),
         "lessons_on_the_page": [{"id": i, "title": t, "opened": i in box["seen"]} for i, t, _ in LESSONS],
     })
 
@@ -4397,6 +4404,7 @@ def _story_packet(symbol):
     pk["headlines"] = heads
     pk["tax_where_they_live"] = tax_note()
     pk["rules_they_keep"] = rule_notes()
+    pk["why_they_own_it_and_whether_it_still_holds"] = _reasons_brief(symbol) if you else None
     return _trim(pk), d["name"]
 
 
@@ -4459,6 +4467,555 @@ def start_story(body):
         _job.update(busy=True, kind="inside", sym=symbol, since=int(time.time()), error=None)
     threading.Thread(target=_story_job, args=(symbol,), daemon=True).start()
     return symbol
+
+
+# ---------- reasons: why you own each thing, and whether it still holds ----------
+REASONS = DATA.with_name("reasons.json")  # what you wrote, the checks you chose, and what Folio last saw of each
+_reasons_lock = threading.Lock()
+# a check you can hang on a holding: what it suits, and the figures it takes
+CHECKS = {"growth": ("company", ("at",)), "profit": ("company", ()), "margin": ("company", ("at",)), "cash": ("company", ()), "debt": ("company", ()),
+          "price": ("company", ("at",)), "beat": ("company", ()), "top": ("fund", ("at",)), "weight": ("any", ("lo", "hi")), "own": ("any", ())}
+CHECK_NAMES = {"growth": "Sales keep growing", "profit": "It makes a profit", "margin": "Profit left from sales", "cash": "More cash in than out", "debt": "More cash than debt",
+               "price": "The price stays in reach", "beat": "Reports as expected", "top": "No company too large in it", "weight": "Its size with you", "own": "In your own words"}
+CHECK_RANGE = {"growth": (0, 500), "margin": (0.1, 100), "price": (1, 5000), "top": (1, 100)}
+
+
+def reasons_load():
+    try:
+        box = json.loads(REASONS.read_text())
+    except (OSError, ValueError):
+        box = {}
+    box = box if isinstance(box, dict) else {}
+    for k in ("items", "draft", "was"):
+        if not isinstance(box.get(k), dict):
+            box[k] = {}
+    return box
+
+
+def reasons_save(box):
+    REASONS.parent.mkdir(parents=True, exist_ok=True)
+    tmp = REASONS.with_suffix(".tmp")
+    tmp.write_text(json.dumps(box, indent=1))
+    tmp.replace(REASONS)
+
+
+def _big(v):
+    a = abs(v)
+    return f"${a / 1e12:.2f} trillion" if a >= 1e12 else f"${a / 1e9:.1f} billion" if a >= 1e9 else f"${a / 1e6:.0f} million" if a >= 1e6 else f"${a:,.0f}"
+
+
+def _say(c):
+    """A check as the sentence it stands for."""
+    k, at = c["kind"], c.get("at")
+    if k == "growth":
+        return f"Sales grow by at least {at:g}% a year" if at > 0 else "Sales don’t shrink"
+    if k == "margin":
+        return f"At least ${at:g} of every $100 of sales is left as profit"
+    if k == "price":
+        return f"The price is no more than {at:g} years of its profit"
+    if k == "top":
+        return f"No single company is more than {at:g}% of it"
+    if k == "weight":
+        return (f"It is no more than {c['hi']:g}% of the portfolio" if c["lo"] <= 0 else f"It is at least {c['lo']:g}% of the portfolio" if c["hi"] >= 100
+                else f"It stays between {c['lo']:g}% and {c['hi']:g}% of the portfolio")
+    return {"profit": "It makes a profit", "cash": "More cash comes in than goes out", "debt": "It has more cash than debt",
+            "beat": "Its reports come in at or above what was expected"}.get(k) or c.get("text") or ""
+
+
+def _reason_facts(symbol):
+    """The figures a holding's reasons are read against. Kept for ten minutes."""
+    def make():
+        d = detail(symbol)
+        kind = "company" if d["type"] == "EQUITY" else "fund" if d["type"] in ("ETF", "MUTUALFUND") else "other"
+        out = {"name": d["name"], "kind": kind}
+        if kind == "company":
+            co = _company(symbol, d, yahoo(symbol, "1d"))
+            try:
+                closes = ride(symbol)["closes"]
+            except Exception:
+                closes = []
+            co["reports"] = _report_days(co.pop("epsHistory"), closes)
+            out["co"] = {k: v for k, v in co.items() if not k.startswith("_")}
+        elif kind == "fund":
+            out["fund"] = fund_inside(symbol)
+        return out
+    return cached(("reasonfacts", symbol), 600, make)
+
+
+def _yoy(rows, key="revenue"):
+    """The latest quarter against the same quarter a year before, in percent."""
+    if len(rows) < 2 or not rows[-1].get(key):
+        return None
+    end = datetime.strptime(rows[-1]["date"], "%Y-%m-%d")
+    for r in rows[:-1]:
+        if abs((end - datetime.strptime(r["date"], "%Y-%m-%d")).days - 365) <= 20 and r.get(key):
+            return (rows[-1][key] / r[key] - 1) * 100
+    return None
+
+
+def _judge(c, f, share=None):
+    """Whether one check holds today, the figure it rests on in words, and how it went in each earlier year and quarter."""
+    k, at, co = c["kind"], c.get("at"), f.get("co") or {}
+    ok, now, value, clear, hist = None, "", None, True, []
+    ys, qs = co.get("years") or [], co.get("quarters") or []
+    month = lambda d, fmt="%B %Y": datetime.strptime(d, "%Y-%m-%d").strftime(fmt)
+    span = lambda r, q: {"l": month(r["date"], "%b") if q else r["date"][:4], "t": ("Three months" if q else "The year") + " to " + month(r["date"]), "q": q}
+    rows = [(r, 0) for r in ys] + [(r, 1) for r in qs]
+    pc = lambda v: f"{abs(v):.{0 if abs(v) >= 10 else 1}f}%"
+    eps = lambda v: f"{'−' if v < 0 else ''}${abs(v):.2f}"
+    four = f"the four quarters to {month(qs[-1]['date'])}" if len(qs) >= 4 else "the last four quarters"
+    if k == "growth":
+        for a, b in zip(ys, ys[1:]):
+            if a.get("revenue") and b.get("revenue"):
+                g = (b["revenue"] / a["revenue"] - 1) * 100
+                hist.append({**span(b, 0), "ok": g >= at, "v": f"sales {'up' if g >= 0 else 'down'} {pc(g)}"})
+        g = _yoy(qs)
+        if g is None and (co.get("growth") or {}).get("revenue") is not None:
+            g = co["growth"]["revenue"] * 100
+        if g is not None:
+            ok, value, now = g >= at, g, f"Sales in {'the three months to ' + month(qs[-1]['date']) if qs else 'the latest quarter'} were {pc(g)} {'above' if g >= 0 else 'below'} the same months a year before"
+    elif k == "profit":
+        hist = [{**span(r, q), "ok": r["net"] > 0, "v": ("a profit of " if r["net"] > 0 else "a loss of ") + _big(r["net"])} for r, q in rows if r.get("net") is not None]
+        v = co.get("profit")
+        if v is not None:
+            ok, value, now = v > 0, v, (f"A profit of {_big(v)}" if v > 0 else f"A loss of {_big(v)}") + f" over {four}"
+    elif k == "margin":
+        for r, q in rows:
+            if r.get("net") is not None and r.get("revenue"):
+                m = r["net"] / r["revenue"] * 100
+                hist.append({**span(r, q), "ok": m >= at, "v": f"${m:,.2f} of every $100" if m >= 0 else f"a loss of ${-m:,.2f} on every $100"})
+        if co.get("profit") is not None and co.get("sales"):
+            m = co["profit"] / co["sales"] * 100
+            ok, value = m >= at, m
+            now = (f"${m:,.2f} of every $100 of sales was left" if m >= 0 else f"A loss of ${-m:,.2f} on every $100 of sales") + f" over {four}"
+    elif k == "cash":
+        hist = [{**span(r, q), "ok": r["fcf"] > 0, "v": _big(r["fcf"]) + (" more in than out" if r["fcf"] > 0 else " more out than in")} for r, q in rows if r.get("fcf") is not None]
+        last = [q.get("fcf") for q in qs[-4:]]
+        v = sum(last) if len(last) == 4 and all(x is not None for x in last) else co.get("fcf")
+        if v is not None:
+            ok, value, now = v > 0, v, f"{_big(v)} more {'came in than went out' if v > 0 else 'went out than came in'} over {four}"
+    elif k == "debt":
+        hist = [{**span(r, q), "ok": r["cash"] >= r["debt"], "v": f"{_big(r['cash'])} of cash, {_big(r['debt'])} of debt"} for r, q in rows if r.get("cash") is not None and r.get("debt") is not None]
+        if co.get("cash") is not None and co.get("debt") is not None:
+            ok, value, now = co["cash"] >= co["debt"], co["cash"] - co["debt"], f"{_big(co['cash'])} of cash against {_big(co['debt'])} of debt"
+    elif k == "price":
+        if co.get("pe"):
+            ok, value, now, clear = co["pe"] <= at, co["pe"], f"Today’s price is {co['pe']:,.1f} years of its profit", abs(co["pe"] - at) >= 0.03 * at
+        elif co.get("profit") is not None:
+            ok, now = False, f"It made no profit over {four}, so there is nothing to measure the price by"
+    elif k == "beat":
+        hist = [{"l": str(r["q"])[:2], "t": "Reported " + month(r["date"], "%B %-d, %Y"), "q": 1, "ok": r["actual"] >= r["estimate"],
+                 "v": f"{eps(r['actual'])} a share against {eps(r['estimate'])} expected"} for r in co.get("reports") or [] if r.get("estimate") is not None and r.get("actual") is not None]
+        if hist:
+            ok, now = hist[-1]["ok"], f"{hist[-1]['t']}: {hist[-1]['v']}"
+    elif k == "top":
+        hs = (f.get("fund") or {}).get("holdings") or []
+        if hs:
+            h = max(hs, key=lambda h: h["pct"])
+            ok, value, now, clear = h["pct"] <= at, h["pct"], f"{h['name']} is the largest, at {h['pct']:.1f}% of it", abs(h["pct"] - at) >= 0.3
+    elif k == "weight":
+        if share is not None:
+            ok, value, now = c["lo"] <= share <= c["hi"], share, f"It is {share:.1f}% of the portfolio today"
+            clear = min(abs(share - c["lo"]), abs(share - c["hi"])) >= 0.5
+    elif k == "own":
+        ok = c.get("ok")
+        seen, rep = c.get("seen"), (qs[-1]["date"] if qs else None)
+        if seen:
+            now = f"You said this {'held' if ok else 'no longer held'} on {month(seen, '%B %-d, %Y')}"
+            if rep and rep > seen:
+                now += ". The accounts have been updated since"
+        else:
+            now = "Only you can say whether this one holds"
+    return {"ok": ok, "now": now, "value": value, "clear": clear, "hist": hist}
+
+
+def _suggest(kind, f, share):
+    """A check of this kind with a starting figure read off where the holding stands today, or nothing where there is no figure to read."""
+    if CHECKS[kind][0] not in ("any", f["kind"]):
+        return None
+    if kind == "own":
+        return {"kind": "own"}
+    step = lambda v, steps: max((s for s in steps if s <= v), default=steps[0])
+    probe = {"kind": kind, "at": 0, "lo": 0, "hi": 100}
+    j = _judge(probe, f, share)
+    v = j["value"]
+    if kind == "growth":
+        return None if v is None else {"kind": kind, "at": step(v / 2, (0, 5, 10, 15, 20, 25))}
+    if kind == "margin":
+        return None if v is None else {"kind": kind, "at": step(v * 0.6, (1, 2, 3, 5, 10, 15, 20, 30, 40))}
+    if kind == "price":
+        if v is None:
+            return {"kind": kind, "at": 40} if j["ok"] is not None else None
+        return {"kind": kind, "at": next((s for s in (15, 20, 25, 30, 40, 50, 60, 80, 100) if s >= v * 1.4), 100)}
+    if kind == "top":
+        return None if v is None else {"kind": kind, "at": 10 if v <= 8 else min(100, math.ceil(v * 1.3 / 5) * 5)}
+    if kind == "weight":
+        return None if v is None else {"kind": kind, "lo": max(0, math.floor((v - 15) / 5) * 5), "hi": min(100, math.ceil((v + 10) / 5) * 5)}
+    return {"kind": kind} if j["ok"] is not None else None
+
+
+def _starter(f, share):
+    """The checks Folio would start a holding with: what a careful owner of this sort of thing usually watches."""
+    co = f.get("co") or {}
+    if f["kind"] == "company":
+        earns = (co.get("profit") or 0) > 0
+        kinds = ["growth", "profit" if earns else "cash" if _judge({"kind": "cash"}, f)["ok"] else "debt"] + (["margin"] if earns else []) + ["weight"]
+    else:
+        kinds = ["top", "weight"]
+    return [c for c in (_suggest(k, f, share) for k in kinds) if c]
+
+
+def _reasons_status():
+    with _job_lock:
+        calls, job = read_load()["calls"], dict(_job)
+    mine = job["kind"] == "reasons"
+    used = calls["n"] if calls["day"] == time.strftime("%Y-%m-%d") else 0
+    return {"available": bool(_claude_bin()), "model": CLAUDE_NAMES.get(CLAUDE_MODEL, CLAUDE_MODEL), "busy": job["busy"] and mine, "since": job["since"],
+            "error": job["error"] if mine else None, "left": max(0, CLAUDE_DAILY - used)}
+
+
+def reasons_view():
+    """Each holding with why you own it, the checks you chose and whether each holds today."""
+    with _lock:
+        doc = load()
+    book = replay(doc["transactions"])[0]
+    with _reasons_lock:
+        box = reasons_load()
+    out = {"items": [], "kinds": CHECK_NAMES, "claude": _reasons_status(), "today": time.strftime("%Y-%m-%d")}
+    if not book:
+        return out
+    st = state()
+    total, pos = st["total"], sorted(st["positions"], key=lambda p: -p["value"])
+    jobs = {p["symbol"]: _pool.submit(_reason_facts, p["symbol"]) for p in pos}
+    first = {}
+    for t in sorted(doc["transactions"], key=lambda t: t["date"]):
+        if t["type"] == "buy":
+            first.setdefault(t["symbol"], t["date"])
+    value = {p["symbol"]: p["value"] for p in pos}
+    for p in pos:
+        sym, share = p["symbol"], p["value"] / total * 100 if total else None
+        it = box["items"].get(sym) or {}
+        row = {"symbol": sym, "name": p["name"], "share": share, "value": p["value"], "plPct": p["plPct"], "first": first.get(sym), "why": it.get("why") or "", "written": it.get("written"),
+               "checks": [], "menu": [], "draft": None, "kind": None, "next": None, "last": None, "reported": None,
+               "bets": [{"name": b["name"], "lo": b["lo"], "hi": b["hi"], "now": sum(value.get(m, 0) for m in b["members"]) / total * 100 if total else None}
+                        for b in doc["next"].get("bets") or [] if sym in b["members"]]}
+        try:
+            f = jobs[sym].result()
+        except Exception as e:
+            if not isinstance(e, Bad):
+                print("reasons:", sym, repr(e), file=sys.stderr)
+            row["error"] = "The figures for this one aren’t answering right now, so its checks can’t be read."
+            row["checks"] = [{**c, "say": _say(c), "ok": c.get("ok") if c["kind"] == "own" else None, "now": "", "hist": [], "clear": True} for c in it.get("checks") or []]
+            out["items"].append(row)
+            continue
+        co = f.get("co") or {}
+        def full(c):
+            try:
+                return {**c, "say": _say(c), "name": CHECK_NAMES[c["kind"]], **{k: v for k, v in _judge(c, f, share).items() if k != "value"}}
+            except Exception as e:  # a check Folio can't read (a file edited by hand) is left out, not allowed to take the page down
+                print("reasons:", sym, c, repr(e), file=sys.stderr)
+        row["kind"] = f["kind"]
+        row["checks"] = [c for c in (full(c) for c in it.get("checks") or [] if c.get("kind") in CHECKS) if c]
+        have = {c["kind"] for c in row["checks"] if c["kind"] != "own"}
+        row["menu"] = [c for c in (full(c) for c in (_suggest(k, f, share) for k in CHECKS if k not in have and k != "own") if c) if c]
+        row["starter"] = [c["kind"] for c in _starter(f, share)]
+        dr = box["draft"].get(sym)
+        if dr:
+            row["draft"] = {**dr, "checks": [c for c in (full(c) for c in dr.get("checks") or [] if c.get("kind") in CHECKS) if c]}
+        nx = co.get("next") or {}
+        if nx.get("t"):
+            row["next"] = {"t": nx["t"], "estimate": bool(nx.get("estimate"))}
+        row["last"] = (co.get("reports") or [None])[-1]
+        row["reported"] = co["quarters"][-1]["date"] if co.get("quarters") else None
+        # a report newer than the accounts Folio has: the full figures of that quarter are still to come
+        row["behind"] = bool(row["last"] and row["reported"] and (datetime.strptime(row["last"]["date"], "%Y-%m-%d") - datetime.strptime(row["reported"], "%Y-%m-%d")).days > 75)
+        out["items"].append(row)
+    return out
+
+
+def _check_from(c, kind_of):
+    """One check as it is kept, from what the page or Claude sent. Raises Bad when it makes no sense."""
+    c = c if isinstance(c, dict) else {}
+    kind = c.get("kind")
+    if kind not in CHECKS:
+        raise Bad("Folio doesn’t know that check.")
+    if CHECKS[kind][0] not in ("any", kind_of):
+        raise Bad("That check is for a company’s accounts." if CHECKS[kind][0] == "company" else "That check is for a fund.")
+    out = {"kind": kind}
+    for k in CHECKS[kind][1]:
+        try:
+            v = float(c.get(k))
+        except (TypeError, ValueError):
+            raise Bad("That check needs a figure.")
+        lo, hi = CHECK_RANGE.get(kind, (0, 100))
+        if not (lo <= v <= hi) or v != v:
+            raise Bad(f"That figure should be between {lo:g} and {hi:g}.")
+        out[k] = round(v, 2)
+    if kind == "weight" and out["lo"] >= out["hi"]:
+        raise Bad("The smaller share has to come first.")
+    if kind == "own":
+        out["text"] = _clean(c.get("text"), 200)
+        if len(out["text"]) < 3:
+            raise Bad("Write what would have to stay true, in a few words.")
+    return out
+
+
+def set_reasons(body):
+    """Write or change a holding's reason and its checks."""
+    sym = " ".join(str(body.get("symbol") or "").split()).upper()[:20]
+    with _lock:
+        doc = load()
+    held = replay(doc["transactions"])[0]
+    with _reasons_lock:
+        known = sym in reasons_load()["items"]
+    if sym not in held and not known:
+        raise Bad("That isn’t something you hold.")
+    f, share = None, None
+    if sym in held and any(k in body for k in ("add", "set", "suggest", "use")):
+        f = _reason_facts(sym)
+        st = state()
+        share = next((p["value"] / st["total"] * 100 for p in st["positions"] if p["symbol"] == sym and st["total"]), None)
+    today = time.strftime("%Y-%m-%d")
+    new_id = lambda: uuid.uuid4().hex[:6]
+    with _reasons_lock:
+        box = reasons_load()
+        it = box["items"].setdefault(sym, {"why": "", "checks": []})
+        it.setdefault("checks", [])
+        find = lambda i: next((c for c in it["checks"] if c.get("id") == i), None)
+        forget = lambda i: box["was"].pop(f"{sym}:{i}", None)
+
+        def add(c):
+            if c["kind"] != "own" and any(x["kind"] == c["kind"] for x in it["checks"]):
+                return False
+            if c["kind"] == "own" and any(x.get("text", "").lower() == c["text"].lower() for x in it["checks"]):
+                return False
+            if len(it["checks"]) >= 8:
+                raise Bad("Eight checks is the most a holding takes. Take one off first.")
+            it["checks"].append({"id": new_id(), **c, "since": today})
+            return True
+        if "why" in body:
+            text = "\n".join(" ".join(l.split()) for l in str(body.get("why") or "").strip().splitlines() if l.strip())[:700]
+            if text != it.get("why"):
+                it["why"], it["written"] = text, today if text else None
+        if "add" in body:
+            if not f:
+                raise Bad("That isn’t something you hold.")
+            if not add(_check_from(body["add"], f["kind"])):
+                raise Bad("That check is already there.")
+        if "set" in body:
+            c = find(body["set"])
+            if not c or not f:
+                raise Bad("That check is gone.")
+            c.update(_check_from({**c, **{k: body[k] for k in ("at", "lo", "hi", "text") if k in body}}, f["kind"]))
+            if "text" in body:
+                c.pop("ok", None), c.pop("seen", None)
+            forget(c["id"])
+        if "drop" in body:
+            it["checks"] = [c for c in it["checks"] if c.get("id") != body["drop"]]
+            forget(body["drop"])
+        if "mark" in body:
+            c = find(body["mark"])
+            if not c or c["kind"] != "own":
+                raise Bad("That check is gone.")
+            c["ok"], c["seen"] = bool(body.get("ok")), today
+        if body.get("suggest"):
+            if not f:
+                raise Bad("That isn’t something you hold.")
+            for c in _starter(f, share):
+                add(c)
+        if body.get("use"):
+            dr = box["draft"].pop(sym, None)
+            if not dr or not f:
+                raise Bad("That draft is gone.")
+            if dr.get("why") and (not it.get("why") or body.get("use") == "all"):
+                it["why"], it["written"] = dr["why"], today
+            for c in dr.get("checks") or []:
+                try:
+                    add({**_check_from(c, f["kind"]), **({"because": c["because"]} if c.get("because") else {})})
+                except Bad:
+                    pass
+        if body.get("dismiss"):
+            box["draft"].pop(sym, None)
+        if body.get("clear"):
+            for c in it["checks"]:
+                forget(c.get("id"))
+            it["why"], it["written"], it["checks"] = "", None, []
+        if not it.get("why") and not it["checks"]:
+            box["items"].pop(sym, None)
+            box["was"].pop(f"{sym}:report", None)
+        reasons_save(box)
+
+
+def _reasons_brief(only=None):
+    """What the investor wrote about why they own each thing and whether it holds, for Claude."""
+    try:
+        items = reasons_view()["items"]
+    except Exception:
+        return None
+    return [{"symbol": i["symbol"], "in_their_own_words": i["why"] or None,
+             "what_they_said_has_to_stay_true": [{"check": c["say"], "holds_today": c["ok"], "stands_at": c["now"] or None} for c in i["checks"]] or None}
+            for i in items if (i["why"] or i["checks"]) and only in (None, i["symbol"])] or None
+
+
+def _reasons_line(sym):
+    """A holding's reasons in a sentence, to go with a line about its price: a move in the price is not a change in the business."""
+    try:
+        it = next((i for i in reasons_view()["items"] if i["symbol"] == sym), None)
+    except Exception:
+        return ""
+    cs = [c for c in (it or {}).get("checks") or [] if c["ok"] is not None]
+    if not cs:
+        return ""
+    n = sum(1 for c in cs if c["ok"])
+    if len(cs) == 1:
+        return " Your check on it " + ("still holds." if n else "does not hold.")
+    return f" {'Both' if n == 2 else f'All {n}'} of your checks on it still hold." if n == len(cs) else f" {n} of your {len(cs)} checks on it hold."
+
+
+def reasons_note():
+    """Leave a line in the inbox when a company's new accounts are in, and when a check stops holding or holds again."""
+    with _reasons_lock:
+        box = reasons_load()
+    if not any(it.get("checks") for it in box["items"].values()):
+        return
+    day, seen = time.strftime("%Y-%m-%d"), {}
+    for it in reasons_view()["items"]:
+        sym = it["symbol"]
+        cs = [c for c in it["checks"] if c["kind"] != "own" and c["ok"] is not None]
+        if not cs or it.get("error"):
+            continue
+        rep, key = it.get("reported"), f"{sym}:report"
+        if rep and box["was"].get(key) != rep:
+            seen[key] = rep
+            if box["was"].get(key) and rep > box["was"][key]:
+                n, off = sum(1 for c in cs if c["ok"]), [c for c in cs if not c["ok"]]
+                period = datetime.strptime(rep, "%Y-%m-%d").strftime("%B %Y")
+                emit("reasons", f"reasons:{sym}:report:{rep}",
+                     f"{sym}’s new accounts are in: " + (("your check still holds" if n == 1 else "both of your checks hold" if n == 2 else f"all {n} of your checks hold") if not off else f"{n} of your {len(cs)} checks hold"),
+                     (f"The three months to {period}. " + (f"Not holding: {off[0]['say'][0].lower() + off[0]['say'][1:]}." if off else "")).strip(), None, "down" if off else "up", go=f"reasons:{sym}")
+                for c in cs:  # the report line has said it; no second line for each check
+                    seen[f"{sym}:{c['id']}"] = c["ok"]
+                continue
+        for c in cs:
+            key, was = f"{sym}:{c['id']}", box["was"].get(f"{sym}:{c['id']}")
+            if was is None:
+                seen[key] = c["ok"]
+            elif was != c["ok"] and c["clear"]:
+                seen[key] = c["ok"]
+                emit("reasons", f"reasons:{key}:{int(c['ok'])}:{day}", f"A check on {sym} {'holds again' if c['ok'] else 'no longer holds'}",
+                     f"{c['say']}. {c['now']}.", None, "up" if c["ok"] else "down", go=f"reasons:{sym}")
+    if seen:
+        with _reasons_lock:
+            box = reasons_load()
+            box["was"].update(seen)
+            live = {f"{s}:{c.get('id')}" for s, it in box["items"].items() for c in it.get("checks") or []} | {f"{s}:report" for s in box["items"]}
+            box["was"] = {k: v for k, v in box["was"].items() if k in live}
+            reasons_save(box)
+
+
+REASONS_SYSTEM = """You help on the Reasons page of Folio, a portfolio dashboard one private investor runs on their own computer for their own account. On that page each holding carries a sentence or two on why they own it, and a few checks: things that would have to stay true for that reason to stand, which Folio then reads against every set of accounts the company publishes. They have asked you for a first draft, which they will rewrite in their own words. The message holds, as JSON, each holding with the business's reported figures, what the holding is in their portfolio, the notes they left on their purchases, the bets they keep large on purpose, the rules they keep, and the checks Folio can measure, each with where it stands today.
+
+For each holding give:
+- why: one or two plain sentences in the first person, as the investor might say it, naming what the business has to keep doing for the holding to make sense. Draw on their own notes, their bets and what they told you about themselves where those exist. Do not invent a conviction they have not shown: where you cannot tell why they hold it, say what the holding does for the portfolio instead.
+- checks: two to four of the measurable checks on offer for that holding, each with its figure set where a careful owner would want to be told, neither so loose that it can never fail nor so tight that an ordinary quarter trips it. Use only the kinds listed for that holding. growth: at is the least yearly growth in sales, in percent (0 means sales don't shrink). margin: at is the least dollars of profit left from every $100 of sales. price: at is the most years of profit the price may stand at. top: at is the most any one company may be of the fund, in percent. weight: lo and hi are the share of the portfolio it should stay between, in percent; for a member of a deliberate bet, leave room for the bet's own range. profit, cash, debt and beat take no figure: give null for at, lo and hi. For every check, because says in one short sentence why this one matters for this holding. A check that does not hold today can still be the right one; say so in its because.
+- watch: one thing no figure here can show (a product, a decision, a rule, a rival) that they would have to look at themselves after each report, written as a statement that is true today and that they could later tick or untick. At most 150 characters.
+
+Write plainly, for someone learning as they go. No jargon without its meaning, no headings, no lists inside a field, no advice to buy or sell, no forecasts of prices."""
+
+
+def _reasons_packet():
+    with _lock:
+        doc = load()
+    view = reasons_view()
+    day = lambda s: datetime.strptime(s, "%Y-%m-%d").strftime("%B %-d, %Y") if s else None
+    notes = {}
+    for t in doc["transactions"]:
+        if t.get("note") and t.get("symbol"):
+            notes.setdefault(t["symbol"], []).append(f"{day(t['date'])}: {str(t['note'])[:200]}")
+    hold = []
+    for i in view["items"]:
+        if i.get("error"):
+            continue
+        f = _reason_facts(i["symbol"])
+        co, fu = f.get("co") or {}, f.get("fund") or {}
+        h = {"symbol": i["symbol"], "name": i["name"], "kind": i["kind"], "share_of_portfolio_pct": i["share"], "result_so_far_pct": i["plPct"], "held_since": day(i["first"]),
+             "their_notes_on_purchases": notes.get(i["symbol"]), "what_they_already_wrote": i["why"] or None, "checks_they_already_chose": [c["say"] for c in i["checks"]] or None,
+             "part_of_a_deliberate_bet": [{"name": b["name"], "bet_kept_between_pct_of_portfolio": [b["lo"], b["hi"]], "bet_now_pct": b["now"]} for b in i["bets"]] or None,
+             "checks_on_offer": [{"kind": c["kind"], "means": c["name"], "stands_at": c["now"] or None} for c in i["checks"] + i["menu"] if c["kind"] != "own"]}
+        if co:
+            h["last_four_quarters_usd"] = {"sales": co["sales"], "profit": co["profit"], "free_cash_flow": co["fcf"], "cash": co["cash"], "debt": co["debt"]}
+            h["by_year_usd"] = [{k: y.get(k) for k in ("date", "revenue", "net", "fcf")} for y in co["years"]]
+            h["by_quarter_usd"] = [{k: q.get(k) for k in ("date", "revenue", "net", "fcf")} for q in co["quarters"]]
+            h["price_is_years_of_profit"], h["price_is_years_of_expected_profit"] = co["pe"], co["fpe"]
+            h["reports"] = [{"reported": day(x["date"]), "profit_per_share": x["actual"], "expected": x["estimate"], "share_moved_next_session_pct": x["move"]} for x in co.get("reports") or []]
+        if fu:
+            h["fund"] = {"follows_the_sp500": bool(tracks(i["symbol"])), "largest_holdings_pct": {x["name"]: x["pct"] for x in (fu.get("holdings") or [])[:6]}}
+        hold.append(h)
+    if not hold:
+        raise Bad("There is nothing held to write reasons for yet.")
+    return _trim({"today": time.strftime("%A, %B %-d, %Y"), "holdings": hold, "note_from_the_investor": (doc["next"].get("brief") or "").strip() or None,
+                  "rules_they_keep": rule_notes(), "tax_where_they_live": tax_note()}), {i["symbol"]: i["kind"] for i in view["items"] if not i.get("error")}
+
+
+def _reasons_job():
+    err = None
+    try:
+        packet, kinds = _reasons_packet()
+        text, figure = {"type": "string"}, {"type": ["number", "null"]}
+        obj = lambda props: {"type": "object", "additionalProperties": False, "required": list(props), "properties": props}
+        out, meta = ask_claude(REASONS_SYSTEM, json.dumps(packet, indent=1), obj({"holdings": {"type": "array", "items": obj({
+            "symbol": text, "why": text, "checks": {"type": "array", "items": obj({"kind": text, "at": figure, "lo": figure, "hi": figure, "because": text})}, "watch": text})}}))
+        drafts = {}
+        for h in out.get("holdings") or []:
+            sym = str(h.get("symbol") or "").upper() if isinstance(h, dict) else ""
+            if sym not in kinds:
+                continue
+            checks = []
+            for c in (h.get("checks") or [])[:4]:
+                try:
+                    if isinstance(c, dict) and c.get("kind") != "own" and c.get("kind") not in {x["kind"] for x in checks}:
+                        checks.append({**_check_from(c, kinds[sym]), "because": _clean(c.get("because"), 220)})
+                except Bad:
+                    pass
+            watch = _clean(h.get("watch"), 170)
+            if len(watch) >= 3:
+                checks.append({"kind": "own", "text": watch})
+            why = _clean(h.get("why"), 480)
+            if why or checks:
+                drafts[sym] = {"why": why, "checks": checks, "at": int(time.time()), "model": CLAUDE_NAMES.get(meta["model"], meta["model"])}
+        if not drafts:
+            raise Bad("Claude gave no draft. Ask again.")
+        with _reasons_lock:
+            box = reasons_load()
+            box["draft"] = drafts
+            reasons_save(box)
+    except Bad as e:
+        err = str(e)
+    except Exception as e:
+        print("reasons:", repr(e), file=sys.stderr)
+        err = "Something went wrong while asking Claude."
+    with _job_lock:
+        _job.update(busy=False, error=err, last=time.time())
+
+
+def start_reasons():
+    """Ask Claude for a first draft of why each holding is owned and what to check. It arrives in the background."""
+    if not _claude_bin():
+        raise Bad("Claude Code isn't installed on this computer, so Folio has no way to reach Claude.")
+    with _job_lock:
+        if _job["busy"] or _imp["busy"]:
+            raise Bad("Claude is still working on the last one.")
+        if time.time() - _job["last"] < 5:
+            raise Bad("Give it a few seconds before asking again.")
+        box, today = read_load(), time.strftime("%Y-%m-%d")
+        if box["calls"]["day"] != today:
+            box["calls"] = {"day": today, "n": 0}
+        if box["calls"]["n"] >= CLAUDE_DAILY:
+            raise Bad(f"That is {CLAUDE_DAILY} questions today, which is the most Folio sends in a day. It starts again tomorrow.")
+        box["calls"]["n"] += 1
+        read_save(box)
+        _job.update(busy=True, kind="reasons", since=int(time.time()), error=None)
+    threading.Thread(target=_reasons_job, daemon=True).start()
 
 
 # ---------- the years before: a broker's statement of older trading, kept beside the ledger ----------
@@ -4824,6 +5381,8 @@ class Handler(BaseHTTPRequestHandler):
                     return self.send(200, past_view())
                 if u.path == "/api/inside":
                     return self.send(200, inside_view(arg("symbol").strip()))
+                if u.path == "/api/reasons":
+                    return self.send(200, reasons_view())
                 if u.path == "/api/detail":
                     return self.send(200, detail(arg("symbol").strip().upper()))
                 if u.path == "/api/search":
@@ -4855,6 +5414,10 @@ class Handler(BaseHTTPRequestHandler):
                     self.body()
                     start_brief()
                     return self.send(200, pulse())
+                elif u.path == "/api/reasons/claude":
+                    self.body()
+                    start_reasons()
+                    return self.send(200, reasons_view())
                 elif u.path == "/api/inside/claude":
                     return self.send(200, inside(start_story(self.body())))
                 elif u.path in ("/api/learn/lesson", "/api/learn/ask"):
@@ -4878,6 +5441,9 @@ class Handler(BaseHTTPRequestHandler):
             elif method == "PUT" and u.path == "/api/learn":
                 set_learn(self.body())
                 return self.send(200, learn_view())
+            elif method == "PUT" and u.path == "/api/reasons":
+                set_reasons(self.body())
+                return self.send(200, reasons_view())
             elif method == "PUT" and u.path == "/api/next":
                 set_next(self.body())
                 return self.send(200, state())
