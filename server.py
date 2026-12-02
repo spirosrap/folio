@@ -11,6 +11,7 @@ import io
 import json
 import math
 import os
+import random
 import re
 import shutil
 import subprocess
@@ -33,7 +34,7 @@ try:
 except Exception:  # no time zone database on this system
     NY = timezone(timedelta(hours=-5))
 
-VERSION = "14.0"
+VERSION = "15.0"
 ROOT = Path(__file__).resolve().parent
 DATA = Path(os.environ.get("FOLIO_DATA", ROOT / "data" / "portfolio.json"))
 PORT = int(os.environ.get("FOLIO_PORT", "8791"))
@@ -2232,6 +2233,7 @@ def _packet(doc, facts, budget):
                              "share_now_pct": rnd(sum(pos[m]["qty"] * q[m]["price"] for m in b["members"] if m in pos and q.get(m)) / total * 100, 1) if total else None}
                             for b in nx.get("bets") or []] or None,
         "why_they_own_each_holding_and_whether_it_still_holds": _reasons_brief(),
+        "what_option_prices_say_lies_ahead": _ahead_brief(),
         "worked_out_by_folio": facts,
         "headlines": heads,
     }, [c["symbol"] for c in cands]
@@ -2793,7 +2795,7 @@ def start_brief():
 
 INBOX = DATA.with_name("inbox.json")
 _inbox_lock = threading.Lock()
-NOTICE = {"moves": True, "highs": True, "earnings": True, "summary": True, "milestones": True, "rhythm": True, "lessons": True, "reasons": True, "desktop": False, "movePct": 5.0}
+NOTICE = {"moves": True, "highs": True, "earnings": True, "summary": True, "milestones": True, "rhythm": True, "lessons": True, "reasons": True, "ahead": True, "desktop": False, "movePct": 5.0}
 
 
 def inbox_load():
@@ -2849,7 +2851,7 @@ def set_inbox(body):
             box["events"] = []
         st = body.get("settings")
         if isinstance(st, dict):
-            for k in ("moves", "highs", "earnings", "summary", "milestones", "rhythm", "lessons", "reasons", "desktop"):
+            for k in ("moves", "highs", "earnings", "summary", "milestones", "rhythm", "lessons", "reasons", "ahead", "desktop"):
                 if k in st:
                     box["settings"][k] = bool(st[k])
             if "movePct" in st:
@@ -2894,7 +2896,7 @@ def month_note():
 def notice(beat):
     """Look over the holdings for things worth a line in the inbox."""
     st = inbox_load()["settings"]
-    if not any(st[k] for k in ("moves", "highs", "earnings", "summary", "milestones", "rhythm", "reasons")):
+    if not any(st[k] for k in ("moves", "highs", "earnings", "summary", "milestones", "rhythm", "reasons", "ahead")):
         return
     now = time.time()
     if st["reasons"] and beat % 20 == 0:
@@ -2902,6 +2904,11 @@ def notice(beat):
             reasons_note()
         except Exception as e:
             print("reasons:", repr(e), file=sys.stderr)
+    if st["ahead"] and beat % 120 == 4:
+        try:
+            ahead_note()
+        except Exception as e:
+            print("ahead:", repr(e), file=sys.stderr)
     if st["summary"] and beat % 20 == 0:
         month_note()
     if st["rhythm"] and beat % 20 == 0:
@@ -3202,6 +3209,7 @@ LESSONS = (
     ("margins", "From sales to profit", "company"), ("earn", "What your shares earn", "share"), ("expects", "What the price expects", "company"),
     ("bank", "Cash and debt", "company"), ("owners", "Who else owns it", "company"), ("ride", "A company’s own history", "company"),
     ("record", "What your own record says", "past"),
+    ("range", "What the bets say lies ahead", "share"), ("cover", "What protection costs", "share"),
 )
 
 
@@ -3720,6 +3728,7 @@ def _learn_packet(doc, box):
             "sp500_earns_per_100": f["inside"]["market"]["ey"], "us_10_year_yield_pct": f["inside"]["market"]["ten"],
             "companies_owned_directly_and_through_funds": [{"symbol": e["symbol"], "direct": e["direct"], "through_funds": e["via"]} for e in f["inside"]["own"][:8]]},
         "why_they_own_each_holding_and_whether_it_still_holds": _reasons_brief(),
+        "what_option_prices_say_lies_ahead": _ahead_brief(),
         "lessons_on_the_page": [{"id": i, "title": t, "opened": i in box["seen"]} for i, t, _ in LESSONS],
     })
 
@@ -4405,6 +4414,7 @@ def _story_packet(symbol):
     pk["tax_where_they_live"] = tax_note()
     pk["rules_they_keep"] = rule_notes()
     pk["why_they_own_it_and_whether_it_still_holds"] = _reasons_brief(symbol) if you else None
+    pk["what_option_prices_say_lies_ahead_for_it"] = _ahead_brief(symbol) if you else None
     return _trim(pk), d["name"]
 
 
@@ -5018,6 +5028,703 @@ def start_reasons():
     threading.Thread(target=_reasons_job, daemon=True).start()
 
 
+# ---------- ahead: what the prices of options say about where things could be ----------
+# An option is a bet on where a price will be on a date. What people pay for those bets, strike by strike, says how wide
+# a range they think likely. Folio reads that range for each holding and puts the holdings together into one for the portfolio.
+
+AHEAD = DATA.with_name("ahead.json")  # each day's priced swings, so a change can be told
+_ahead_lock = threading.Lock()
+AHEAD_SPANS = (("w1", "a week", 7), ("m1", "a month", 30), ("m3", "three months", 91), ("m6", "six months", 182), ("y1", "a year", 365), ("y2", "two years", 730))
+AHEAD_STEPS = (7, 14, 30, 61, 91, 137, 182, 273, 365, 547, 730)  # days ahead a range is worked out for
+AHEAD_ZS = [i / 10 for i in range(-35, 36)]  # a range is kept as the price at each of these standard steps
+OPTIONS_OF = {"^GSPC": "^SPX"}  # the name the index's options trade under
+AHEAD_DRAWS = 6000  # futures drawn for the portfolio, each with its mirror image
+AHEAD_DAYS = {"w1": 5, "m1": 21, "m3": 63, "m6": 126, "y1": 252, "y2": 504}  # the same spans in trading days
+_chains = ThreadPoolExecutor(max_workers=8)  # option chains are fetched on their own threads, so a holding's read can wait on them
+
+
+def _ncdf(x):
+    return 0.5 * math.erfc(-x / math.sqrt(2))
+
+
+def _black(F, K, T, vol, call):
+    """What an option is worth at a yearly swing `vol`, on something expected to stand at F, before any interest."""
+    s = vol * math.sqrt(T)
+    if s <= 0:
+        return max(F - K, 0.0) if call else max(K - F, 0.0)
+    d1 = math.log(F / K) / s + s / 2
+    d2 = d1 - s
+    return F * _ncdf(d1) - K * _ncdf(d2) if call else K * _ncdf(-d2) - F * _ncdf(-d1)
+
+
+def _implied(price, F, K, T, call):
+    """The yearly swing that makes an option worth its price; None when none does."""
+    lo, hi = 0.005, 8.0
+    if not _black(F, K, T, lo, call) < price < _black(F, K, T, hi, call):
+        return None
+    for _ in range(48):
+        mid = (lo + hi) / 2
+        if _black(F, K, T, mid, call) < price:
+            lo = mid
+        else:
+            hi = mid
+    return (lo + hi) / 2
+
+
+def _bond_rate(T):
+    """What lending to the US government for about T years pays, as a fraction."""
+    def make():
+        return yahoo("^IRX", "1d")["price"] / 100, yahoo("^FVX", "1d")["price"] / 100
+    try:
+        short, five = cached("bondrate", 3600, make)
+    except Exception:
+        return 0.04
+    return short + (five - short) * min(max((T - 0.25) / 4.75, 0.0), 1.0)
+
+
+def _chain(symbol, date=None):
+    return _authed(f"https://query2.finance.yahoo.com/v7/finance/options/{urllib.parse.quote(symbol)}?" + (f"date={date}" if date else "all=0"))["optionChain"]["result"][0]
+
+
+def _trail(symbol):
+    """The underlying's price at any recent moment: five-minute bars for the last days, hourly ones for the months before."""
+    def make():
+        out = []
+        for rng, interval in (("6mo", "60m"), ("5d", "5m")):
+            try:
+                res = fetch(f"https://query1.finance.yahoo.com/v8/finance/chart/{urllib.parse.quote(symbol)}?range={rng}&interval={interval}", timeout=20)["chart"]["result"][0]
+            except Exception:
+                continue
+            close = ((res.get("indicators") or {}).get("quote") or [{}])[0].get("close") or []
+            pts = [(t, c) for t, c in zip(res.get("timestamp") or [], close) if c]
+            out = [p for p in out if not pts or p[0] < pts[0][0]] + pts
+        if not out:
+            raise Bad(f"No recent prices for {symbol}.")
+        return [t for t, _ in out], [c for _, c in out]
+    ts, cs = cached(("trail", symbol), 600, make)
+
+    def at(t):
+        i = bisect.bisect_right(ts, t) - 1
+        return cs[i] if i >= 0 else None
+    return at
+
+
+def _quad(pts):
+    """A parabola through (x, y, weight) points by least squares: y = a + b x + c x²."""
+    s = [sum(w * x ** k for x, _, w in pts) for k in range(5)]
+    t = [sum(w * y * x ** k for x, y, w in pts) for k in range(3)]
+    m = [[s[0], s[1], s[2], t[0]], [s[1], s[2], s[3], t[1]], [s[2], s[3], s[4], t[2]]]
+    for i in range(3):
+        p = max(range(i, 3), key=lambda r: abs(m[r][i]))
+        if abs(m[p][i]) < 1e-12:
+            return None
+        m[i], m[p] = m[p], m[i]
+        for r in range(3):
+            if r != i:
+                f = m[r][i] / m[i][i]
+                m[r] = [a - f * b for a, b in zip(m[r], m[i])]
+    return tuple(m[i][3] / m[i][i] for i in range(3))
+
+
+def _smile(opts, spot, T, carry, at, now):
+    """One expiry read into a range. `opts` is Yahoo's calls and puts for the date, `spot` the price now, `carry` what a price is
+    expected to drift by a year (interest less dividends), `at` the underlying's price at a past moment.
+    Answers the forward as a multiple of the price, the swing at today's price, and ln(price then / forward) at each standard step."""
+    fresh = 86400 * (4 if T < 0.12 else 9)  # how old a last trade may be: the far dates trade less often
+    rows = []
+    for call, side in ((True, opts.get("calls") or []), (False, opts.get("puts") or [])):
+        for o in side:
+            k, b, a = o.get("strike") or 0, o.get("bid") or 0, o.get("ask") or 0
+            if k <= 0:
+                continue
+            if b > 0 and a >= b and a - b <= max(0.35 * (a + b), 0.1):
+                rows.append((call, k, (a + b) / 2, None, o.get("volume") or 0))
+            elif (o.get("lastPrice") or 0) > 0 and now - (o.get("lastTradeDate") or 0) <= fresh:
+                rows.append((call, k, o["lastPrice"], o["lastTradeDate"], o.get("volume") or 0))
+    grow = math.exp(carry * T)
+    quoted = [r for r in rows if r[3] is None]
+    fwd = spot * grow
+    if len(quoted) >= 12:  # with both sides quoted, the calls and puts themselves say where the price is expected: a call less a put at one strike is the forward less the strike
+        puts = {k: p for c, k, p, _, _ in quoted if not c}
+        both = sorted((abs(k / spot - 1), k + (p - puts[k]) * math.exp(_bond_rate(T) * T)) for c, k, p, _, _ in quoted if c and k in puts)[:7]
+        if len(both) >= 3:
+            est = _median([f for _, f in both])
+            if abs(est / fwd - 1) < 0.06:
+                fwd = est
+    pts = []
+    for call, k, p, t, vol in rows:
+        f = fwd
+        if t is not None:  # a last trade is read against the price the share had at that moment
+            s = at(t)
+            if not s:
+                continue
+            f = s * grow
+        if call != (k >= f) or p < max(0.05, 0.0004 * spot):
+            continue  # only the side that is a pure bet: calls above, puts below
+        iv = _implied(p, f, k, T, call)
+        if iv:
+            pts.append((math.log(k / f), iv, math.sqrt(1 + min(vol, 3000)) * (1.0 if t is None or now - t < 86400 * 1.5 else 0.4)))
+    if len(pts) < 4:
+        return None
+    near = sorted(pts, key=lambda p: abs(p[0]))[:6]
+    v0 = _median([p[1] for p in near])
+    unit = v0 * math.sqrt(T)
+    pts = [(x / unit, v, w) for x, v, w in pts if abs(x / unit) <= 3 and 0.25 * v0 < v < 4 * v0]
+    fit = _quad(pts) if len(pts) >= 6 else None
+    if fit:  # once more without the points that sit far off the curve
+        res = [abs(v - (fit[0] + fit[1] * x + fit[2] * x * x)) for x, v, _ in pts]
+        cut = max(3 * _median(res), 0.02 * v0)
+        kept = [p for p, r in zip(pts, res) if r <= cut]
+        fit = (_quad(kept) if len(kept) >= 6 else None) or fit
+        pts = kept if len(kept) >= 6 else pts
+    lo, hi = max(min(x for x, _, _ in pts), -3.0), min(max(x for x, _, _ in pts), 3.0)
+    if not fit or fit[0] <= 0:
+        fit, lo, hi = (v0, 0.0, 0.0), 0.0, 0.0
+
+    def vol_at(x):  # past the last strike that traded the curve levels off, gently, so no step is read into the prices
+        e = min(max(x, lo), hi)
+        v = fit[0] + fit[1] * e + fit[2] * e * e
+        if e != x:
+            v += (fit[1] + 2 * fit[2] * e) * math.copysign(0.5 * (1 - math.exp(-2 * abs(x - e))), x - e)
+        return max(v, 0.3 * fit[0])
+    atm = vol_at(0.0)
+    unit = atm * math.sqrt(T)
+    xs = [i / 20 for i in range(-140, 141)]
+    ks = [math.exp(x * unit) for x in xs]  # strikes as multiples of the forward
+    cs = [_black(1.0, k, T, vol_at(math.log(k) / (v0 * math.sqrt(T))), True) for k in ks]
+    cdf, top = [], 0.0
+    for i in range(1, len(ks) - 1):  # the chance of ending under a strike is how fast a call cheapens as its strike rises
+        top = min(max(top, 1 + (cs[i + 1] - cs[i - 1]) / (ks[i + 1] - ks[i - 1])), 1.0)
+        cdf.append(top)
+    lk = [math.log(k) for k in ks[1:-1]]
+    ys = []
+    for z in AHEAD_ZS:
+        p = _ncdf(z)
+        i = bisect.bisect_left(cdf, p)
+        if i <= 0:
+            ys.append(lk[0])
+        elif i >= len(cdf):
+            ys.append(lk[-1])
+        else:
+            a, b = cdf[i - 1], cdf[i]
+            ys.append(lk[i - 1] + (lk[i] - lk[i - 1]) * ((p - a) / (b - a) if b > a else 0.5))
+    for i in range(1, len(ys)):
+        ys[i] = max(ys[i], ys[i - 1] + 1e-6)
+    return {"f": fwd / spot, "atm": atm, "y": ys, "n": len(pts), "quoted": sum(1 for r in rows if r[3] is None) > len(rows) / 2,
+            "fit": fit, "span": (lo, hi), "v0": v0}
+
+
+def _surface(symbol):
+    """Every date worth reading for one symbol: the swing priced for each and the range it stands for. Kept twenty minutes while the
+    market trades and half an hour when it doesn't."""
+    opt = OPTIONS_OF.get(symbol, symbol)
+
+    def make():
+        now = time.time()
+        first = _chain(opt)
+        q, dates = first.get("quote") or {}, sorted(first.get("expirationDates") or [])
+        spot = q.get("regularMarketPrice")
+        if not spot or len(dates) < 3:
+            raise Bad(f"No options trade on {symbol}.")
+        live = q.get("marketState") == "REGULAR"
+        usable = [d for d in dates if d - now > 1.5 * 86400]
+        pick = {min(usable, key=lambda d: abs(d - now - n * 86400)) for n in AHEAD_STEPS}
+        earn = q.get("earningsTimestampStart") or q.get("earningsTimestamp")
+        earn = earn if earn and earn > now - 43200 else None
+        if earn:  # the dates on either side of the next report, and one more after, to tell the report from the ordinary days
+            after = [d for d in usable if d > earn + 43200]
+            pick |= set(after[:2]) | set([d for d in usable if d <= earn + 43200][-1:])
+        div = q.get("trailingAnnualDividendYield") or (0.012 if symbol in OPTIONS_OF else 0.0)
+        at = _trail(symbol)
+        got = {d: f for d, f in [(d, _chains.submit(_chain, opt, d)) for d in sorted(pick)]}
+        exps = []
+        for d, f in got.items():
+            try:
+                o = (f.result().get("options") or [{}])[0]
+            except Exception:
+                continue
+            T = (d + 75600 - now) / 86400 / 365  # options stop trading at four in the New York afternoon of their date
+            sm = _smile(o, spot, T, _bond_rate(T) - div, at, now)
+            if sm:
+                exps.append({"t": d, "T": T, **sm})
+        if len(exps) < 2:
+            raise Bad(f"Too few of {symbol}'s options have traded lately to read.")
+        return {"symbol": symbol, "spot": spot, "at": int(q.get("regularMarketTime") or now), "live": live, "earn": earn,
+                "estimate": bool(q.get("isEarningsDateEstimate")), "exps": exps, "made": int(now)}
+    hit = None
+    with _cache_lock:
+        hit = _cache.get(("surface", symbol))
+    ttl = 1200 if not hit or hit[1].get("live") else 1800
+    try:
+        return cached(("surface", symbol), ttl, make)
+    except Bad:
+        raise
+    except Exception:
+        raise Bad(f"Couldn't read the options on {symbol}.")
+
+
+def _dist(surf, days):
+    """The range priced for a number of days ahead: ln(price then / price now) at each standard step, and the swing a year it stands for.
+    Between two dates the options expire on, the swing is carried across evenly and the shape drawn between the two."""
+    T = days / 365
+    ex = surf["exps"]
+    j = bisect.bisect_left([e["T"] for e in ex], T)
+    a, b = ex[max(j - 1, 0)], ex[min(j, len(ex) - 1)]
+    w = 0.0 if a is b or b["T"] == a["T"] else min(max((T - a["T"]) / (b["T"] - a["T"]), 0.0), 1.0)
+    if a is b:
+        atm = a["atm"]
+    else:
+        atm = math.sqrt(max((a["atm"] ** 2 * a["T"] * (1 - w) + b["atm"] ** 2 * b["T"] * w) / T, 1e-6)) if a["T"] <= T <= b["T"] else (a if T < a["T"] else b)["atm"]
+    drift = (math.log(a["f"]) / a["T"] * (1 - w) + math.log(b["f"]) / b["T"] * w) * T
+    ua, ub = a["atm"] * math.sqrt(a["T"]), b["atm"] * math.sqrt(b["T"])
+    unit = atm * math.sqrt(T)
+    return {"atm": atm, "x": [drift + (ya / ua * (1 - w) + yb / ub * w) * unit for ya, yb in zip(a["y"], b["y"])]}
+
+
+def _flat(vol, days, carry):
+    """The same shape of answer for something no options trade on: a plain range from how it has swung."""
+    T = days / 365
+    s = vol * math.sqrt(T)
+    return {"atm": vol, "x": [carry * T - s * s / 2 + s * z for z in AHEAD_ZS]}
+
+
+def _x_at(d, z):
+    """ln(price then / price now) at a standard step, between the kept ones."""
+    f = (min(max(z, -3.5), 3.5) + 3.5) * 10
+    i = min(int(f), len(AHEAD_ZS) - 2)
+    return d["x"][i] + (d["x"][i + 1] - d["x"][i]) * (f - i)
+
+
+def _chance_under(d, ratio):
+    """The priced chance of ending below `ratio` times today's price."""
+    x, xs = math.log(ratio), d["x"]
+    if x <= xs[0]:
+        return _ncdf(-3.5)
+    if x >= xs[-1]:
+        return _ncdf(3.5)
+    i = bisect.bisect_right(xs, x) - 1
+    return _ncdf(AHEAD_ZS[i] + 0.1 * (x - xs[i]) / (xs[i + 1] - xs[i]))
+
+
+def _vol_in(e, ratio):
+    """The swing one expiry prices at a strike, given as a multiple of today's price."""
+    x = math.log(ratio / e["f"]) / (e["v0"] * math.sqrt(e["T"]))
+    lo, hi = e["span"]
+    c = min(max(x, lo), hi)
+    v = e["fit"][0] + e["fit"][1] * c + e["fit"][2] * c * c
+    if c != x:
+        v += (e["fit"][1] + 2 * e["fit"][2] * c) * math.copysign(0.5 * (1 - math.exp(-2 * abs(x - c))), x - c)
+    return max(v, 0.3 * e["fit"][0])
+
+
+def _cover(surf, floors=(10, 20, 30)):
+    """What being paid for any fall beyond a floor would cost, as a percent of the price, on the date nearest a year out."""
+    far = [e for e in surf["exps"] if e["T"] >= 0.5]
+    if not far:
+        return None
+    e = min(far, key=lambda e: abs(e["T"] - 1))
+    back = math.exp(-_bond_rate(e["T"]) * e["T"])
+    return {"t": e["t"], "days": round(e["T"] * 365),
+            "cost": [{"below": fl, "pct": back * _black(e["f"], 1 - fl / 100, e["T"], _vol_in(e, 1 - fl / 100), False) * 100} for fl in floors]}
+
+
+def _report_move(surf):
+    """How far the next report is priced to move the share: what the dates on either side of it add beyond ordinary days, as a typical move in percent."""
+    earn = surf.get("earn")
+    if not earn:
+        return None
+    ex = surf["exps"]
+    before = [e for e in ex if e["t"] + 75600 <= earn]
+    after = [e for e in ex if e["t"] + 75600 > earn]
+    if not after:
+        return None
+    a = after[0]
+    w0, t0 = (before[-1]["atm"] ** 2 * before[-1]["T"], before[-1]["T"]) if before else (0.0, 0.0)
+    w1 = a["atm"] ** 2 * a["T"]
+    usual = None
+    if len(after) > 1 and after[1]["T"] > a["T"]:  # the ordinary days are read from the stretch after the report
+        usual = (after[1]["atm"] ** 2 * after[1]["T"] - w1) / (after[1]["T"] - a["T"])
+    if (usual is None or usual <= 0) and t0 > 0:
+        usual = w0 / t0
+    if usual is None or usual <= 0:
+        return None
+    extra = w1 - w0 - usual * (a["T"] - t0)
+    return math.sqrt(extra) * 0.8 * 100 if extra > 0 else None
+
+
+def _history(symbol):
+    """Every daily close of a symbol, kept for a day."""
+    return cached(("closes", symbol), 86400, lambda: _closes(symbol)[1])
+
+
+def _ahead_past(symbol):
+    """How the same spans actually ended in a symbol's own history: every stretch of each length there has been. Kept for a day."""
+    def make():
+        rows = _history(symbol)
+        c = [x for _, x in rows]
+        out = {"since": rows[0][0] if rows else None, "spans": {}, "closes": rows[-900:]}
+        for key, k in AHEAD_DAYS.items():
+            if len(c) - k < max(250, 2 * k):
+                continue  # too short a history to say how such a stretch usually ends
+            r = sorted(c[i + k] / c[i] for i in range(len(c) - k))
+            at = lambda p: r[min(len(r) - 1, int(p * len(r)))]
+            share = lambda f: sum(1 for x in r if f(x)) / len(r)
+            out["spans"][key] = {"lo": at(.16), "hi": at(.84), "lo95": at(.025), "hi95": at(.975), "mid": at(.5),
+                                 "half": share(lambda x: x < 0.5), "double": share(lambda x: x > 2), "down30": share(lambda x: x < 0.7),
+                                 "up50": share(lambda x: x > 1.5), "down": share(lambda x: x < 1), "n": len(r)}
+        return out
+    return cached_soft(("aheadpast", symbol), 86400, make)
+
+
+def _priced_record():
+    """How priced ranges have held up: each day since 1990, the month the S&P 500's options priced (the VIX) beside the month that followed."""
+    def make():
+        vix, sp = dict(_history("^VIX")), _history(BENCH[0])
+        days, c = [d for d, _ in sp], [x for _, x in sp]
+        n = inside = below = above = 0
+        pr = fol = 0.0
+        far = None
+        for i in range(len(c) - 21):
+            v = vix.get(days[i])
+            if not v:
+                continue
+            s, r = v / 100 * math.sqrt(21 / 252), math.log(c[i + 21] / c[i])
+            n += 1
+            inside += abs(r) <= s
+            below += r < -s
+            above += r > s
+            pr += v * v
+            fol += r * r
+            if far is None or abs(r) / s > far[0]:
+                far = (abs(r) / s, days[i], days[i + 21], s, r)
+        if n < 2000:
+            raise Bad("Too little history.")
+        return {"since": next(d for d in days if d in vix), "n": n, "inside": inside / n * 100, "below": below / n * 100, "above": above / n * 100,
+                "priced": math.sqrt(pr / n), "followed": math.sqrt(fol / n * 12) * 100,
+                "far": {"from": far[1], "to": far[2], "priced": (math.exp(far[3]) - 1) * 100, "moved": (math.exp(far[4]) - 1) * 100}}
+    return cached_soft("pricedrecord", 86400, make)
+
+
+def _chol(m):
+    """The square root of a table of correlations, eased toward no correlation until it has one."""
+    n = len(m)
+    for _ in range(14):
+        L, ok = [[0.0] * n for _ in range(n)], True
+        for i in range(n):
+            for j in range(i + 1):
+                s = m[i][j] - sum(L[i][k] * L[j][k] for k in range(j))
+                if i == j:
+                    if s <= 1e-9:
+                        ok = False
+                        break
+                    L[i][j] = math.sqrt(s)
+                else:
+                    L[i][j] = s / L[j][j]
+            if not ok:
+                break
+        if ok:
+            return L
+        m = [[1.0 if i == j else 0.85 * m[i][j] for j in range(n)] for i in range(n)]
+    return [[1.0 if i == j else 0.0 for j in range(n)] for i in range(n)]
+
+
+def _ahead_moves(symbols):
+    """A year of daily moves for each symbol, by day; a fund that follows the index is read as the index, whose day ends when New York's does."""
+    src = {s: tracks(s) or s for s in symbols}
+    got = _dailies(set(src.values()))
+    out = {}
+    for s, u in src.items():
+        rows = ((got.get(u) or {}).get("rows") or [])[-253:]
+        out[s] = {b[0]: math.log(b[2] / a[2]) for a, b in zip(rows, rows[1:]) if a[2] > 0 and b[2] > 0}
+    return out
+
+
+def ahead_load():
+    try:
+        box = json.loads(AHEAD.read_text())
+    except (OSError, ValueError):
+        box = {}
+    if not isinstance(box.get("days"), dict):
+        box["days"] = {}
+    return box
+
+
+def ahead_save(box):
+    AHEAD.parent.mkdir(parents=True, exist_ok=True)
+    tmp = AHEAD.with_suffix(".tmp")
+    tmp.write_text(json.dumps(box, indent=1))
+    tmp.replace(AHEAD)
+
+
+def _ahead_quant(vals, ps):
+    n = len(vals)
+    return [vals[min(n - 1, max(0, int(p * n)))] for p in ps]
+
+
+def ahead_view():
+    """Where the prices of options put each holding, and the portfolio, over the coming week to two years."""
+    with _lock:
+        doc = load()
+    pos, cash, _, deposited, _ = replay(doc["transactions"])
+    if not pos:
+        return {"empty": True}
+    key = ("ahead", tuple(sorted((s, round(p["qty"], 6)) for s, p in pos.items())), round(cash, 2), round(deposited, 2),
+           json.dumps(doc["next"].get("bets") or [], sort_keys=True))
+    return cached(key, 300, lambda: _ahead(doc, pos, cash, deposited))
+
+
+def _ahead(doc, pos, cash, deposited):
+    syms = list(pos)
+    q = quotes(syms, "1d")
+    jobs = {s: _pool.submit(_surface, tracks(s) or s) for s in syms}
+    past_jobs = {s: _pool.submit(_ahead_past, tracks(s) or s) for s in syms}
+    record_job = _pool.submit(_priced_record)
+    surf, why = {}, {}
+    for s, f in jobs.items():
+        try:
+            surf[s] = f.result()
+        except Bad as e:
+            why[s] = str(e)
+        except Exception:
+            why[s] = f"Couldn't read the options on {s}."
+    moves = _ahead_moves(syms)
+    per_year = lambda m: len(m) / max((datetime.strptime(max(m), "%Y-%m-%d") - datetime.strptime(min(m), "%Y-%m-%d")).days / 365.25, 0.05)  # a coin trades every day of the week
+    swing = {s: math.sqrt(sum(r * r for r in m.values()) / len(m) * per_year(m)) for s, m in moves.items() if len(m) >= 20}
+    value = {s: p["qty"] * ((q.get(s) or {}).get("price") or p["cost"] / p["qty"]) for s, p in pos.items()}
+    total = sum(value.values()) + cash
+    spans = [(k, name, d) for k, name, d in AHEAD_SPANS]
+    reach = min([max(e["T"] for e in sf["exps"]) * 365 for sf in surf.values()], default=0)  # how far every holding's options go
+    steps = [d for d in AHEAD_STEPS]
+    dist = {s: {d: (_dist(surf[s], d) if s in surf else _flat(swing.get(s, 0.5), d, _bond_rate(d / 365))) for d in steps} for s in syms}
+
+    # the holdings together: futures drawn so that they move with each other as they have over the past year
+    n = len(syms)
+    corr = [[1.0] * n for _ in range(n)]
+    for i in range(n):
+        for j in range(i):
+            both = [(moves[syms[i]][d], moves[syms[j]][d]) for d in moves.get(syms[i], {}) if d in moves.get(syms[j], {})]
+            c = _corr([a for a, _ in both], [b for _, b in both]) if len(both) >= 20 else None
+            corr[i][j] = corr[j][i] = 0.3 if c is None else max(min(c, 0.98), -0.98)
+    L = _chol(corr)
+    rnd = random.Random(15)
+    draws = []
+    for _ in range(AHEAD_DRAWS):
+        e = [rnd.gauss(0, 1) for _ in range(n)]
+        z = [sum(L[i][k] * e[k] for k in range(i + 1)) for i in range(n)]
+        draws.append(z)
+        draws.append([-x for x in z])
+    put = deposited
+    bets = [b for b in doc["next"].get("bets") or [] if any(m in pos for m in b["members"])]
+    fan, at, shares, bet_at = [], {}, {}, {b["name"]: {} for b in bets}
+    span_of = {d: k for k, _, d in spans}
+    for d in steps:
+        tabs = [dist[s][d]["x"] for s in syms]
+        vals = [value[s] for s in syms]
+        parts = [[0.0] * len(draws) for _ in range(n)]
+        tot = [0.0] * len(draws)
+        for k, z in enumerate(draws):
+            t = cash
+            for i in range(n):
+                f = (min(max(z[i], -3.5), 3.5) + 3.5) * 10
+                j = min(int(f), 69)
+                v = vals[i] * math.exp(tabs[i][j] + (tabs[i][j + 1] - tabs[i][j]) * (f - j))
+                parts[i][k] = v
+                t += v
+            tot[k] = t
+        srt = sorted(tot)
+        qs = _ahead_quant(srt, (.025, .16, .5, .84, .975))
+        fan.append({"days": d, "q": [round(x, 2) for x in qs]})
+        if d in span_of:
+            m = len(srt)
+            under = lambda x: bisect.bisect_left(srt, x) / m
+            lo, hi = srt[int(.015 * m)], srt[int(.985 * m)]
+            bins = [0] * 44
+            for x in srt:
+                if lo <= x <= hi:
+                    bins[min(43, int((x - lo) / (hi - lo) * 44))] += 1
+            for _ in range(2):  # smoothed a little, so the outline shows the shape and not the draws
+                bins = [(bins[max(i - 1, 0)] + 2 * bins[i] + bins[min(i + 1, 43)]) / 4 for i in range(44)]
+            mean = sum(tot) / m
+            var = sum((x - mean) ** 2 for x in tot) / m
+            logs = [math.log(x / total) for x in tot if x > 0]
+            ml = sum(logs) / len(logs)
+            at[span_of[d]] = {"lo": qs[1], "hi": qs[3], "lo95": qs[0], "hi95": qs[4], "mid": qs[2],
+                              "swing": math.sqrt(sum((x - ml) ** 2 for x in logs) / len(logs) / (d / 365)) * 100,
+                              "chances": {"put": under(put) if put > 0 else None, "down10": under(total * .9), "down25": under(total * .75), "down50": under(total * .5),
+                                          "up10": 1 - under(total * 1.1), "up25": 1 - under(total * 1.25), "up50": 1 - under(total * 1.5), "up100": 1 - under(total * 2)},
+                              "shape": {"lo": lo, "hi": hi, "bins": [round(b / max(bins), 3) for b in bins]}}
+            shares[span_of[d]] = {}
+            for i, s in enumerate(syms):
+                mi = sum(parts[i]) / m
+                shares[span_of[d]][s] = sum((a - mi) * (b - mean) for a, b in zip(parts[i], tot)) / m / var * 100 if var > 0 else None
+            for b in bets:
+                idx = [i for i, s in enumerate(syms) if s in b["members"]]
+                now = sum(vals[i] for i in idx)
+                grp = sorted(sum(parts[i][k] for i in idx) for k in range(m))
+                g = _ahead_quant(grp, (.16, .84))
+                bet_at[b["name"]][span_of[d]] = {"lo": g[0], "hi": g[1], "half": bisect.bisect_left(grp, now * .5) / m, "double": 1 - bisect.bisect_left(grp, now * 2) / m}
+
+    # each holding on its own
+    rows = []
+    for s in syms:
+        p, qt, sf = pos[s], q.get(s) or {}, surf.get(s)
+        price = qt.get("price") or p["cost"] / p["qty"]
+        avg = p["cost"] / p["qty"]
+        own = (past_jobs[s].result() or {}).get("spans") or {}
+        row = {"symbol": s, "name": qt.get("name") or p["name"], "value": value[s], "share": value[s] / total * 100 if total else 0, "price": price, "avg": avg,
+               "via": (BENCH[1] if tracks(s) else None), "priced": bool(sf), "error": why.get(s), "past": swing.get(s) and swing[s] * 100,
+               "since": (past_jobs[s].result() or {}).get("since"), "days": len(moves.get(s) or ()),
+               "swing": {k: dist[s][d]["atm"] * 100 for k, _, d in spans},
+               "fan": [[d] + [math.exp(_x_at(dist[s][d], z)) for z in (-1.96, -1, 0, 1, 1.96)] for d in steps], "at": {}, "own": {}}
+        target = None
+        if sf and not tracks(s):
+            try:
+                target = (_target_usd(fundamentals(s).get("target"), qt) or {}).get("mean")
+            except Exception:
+                target = None
+        for k, _, d in spans:
+            dd = dist[s][d]
+            row["at"][k] = {"lo": math.exp(_x_at(dd, -1)), "hi": math.exp(_x_at(dd, 1)), "lo95": math.exp(_x_at(dd, -1.96)), "hi95": math.exp(_x_at(dd, 1.96)),
+                            "mid": math.exp(_x_at(dd, 0)), "half": _chance_under(dd, .5), "double": 1 - _chance_under(dd, 2), "down30": _chance_under(dd, .7),
+                            "up50": 1 - _chance_under(dd, 1.5), "down": _chance_under(dd, 1), "under": _chance_under(dd, avg / price) if price else None,
+                            "target": 1 - _chance_under(dd, target / price) if target and price and k == "y1" else None}
+            if k in own:
+                row["own"][k] = own[k]
+        row["target"] = target
+        if sf:
+            row.update(at_time=sf["at"], live=sf["live"], reach=round(max(e["T"] for e in sf["exps"]) * 365), cover=_cover(sf))
+            mv = _report_move(sf)
+            if sf.get("earn"):
+                rep = {"t": sf["earn"], "estimate": sf["estimate"], "move": mv}
+                try:
+                    past = [abs(r["move"]) for r in _report_days(fundamentals(s).get("eps"), (past_jobs[s].result() or {}).get("closes") or []) if r["move"] is not None][-8:]
+                    if past:
+                        rep.update(usual=sum(past) / len(past), largest=max(past), n=len(past))
+                except Exception:
+                    pass
+                row["report"] = rep
+        rows.append(row)
+    rows.sort(key=lambda r: -r["value"])
+
+    out = {"asOf": int(time.time()), "total": total, "cash": cash, "put": put, "spans": [{"key": k, "name": name, "days": d} for k, name, d in spans],
+           "reach": round(reach), "fan": fan, "at": at, "shares": shares, "holdings": rows,
+           "bets": [{"name": b["name"], "members": [m for m in b["members"] if m in pos], "lo": b["lo"], "hi": b["hi"],
+                     "value": sum(value.get(m, 0) for m in b["members"]), "at": bet_at[b["name"]]} for b in bets],
+           "record": record_job.result() or None, "plan": {"vol": doc["plan"].get("vol")}, "unpriced": [s for s in syms if s not in surf]}
+    try:
+        an = analysis().get("portfolio") or {}
+        out["pastSwing"] = an.get("vol")
+    except Exception:
+        out["pastSwing"] = None
+    try:
+        j = journey()
+        out["trailValue"] = [[t, v] for t, v in zip(j["t"], j["v"])][-520:]
+    except Exception:
+        out["trailValue"] = []
+    for r in rows:  # a year of each holding's own price, for the line that leads into its range
+        try:
+            dl = daily(r["symbol"])["rows"][-260:]
+            last = dl[-1][1]
+            r["trail"] = [[d, c / last] for d, c, _ in dl]
+        except Exception:
+            r["trail"] = []
+
+    # keep the day's priced swings (a month ahead, a year ahead), so that a change can be told later. Before the opening bell the prices are still the last session's
+    day = ny_day(max([sf["at"] for sf in surf.values()], default=time.time()))
+    with _ahead_lock:
+        box = ahead_load()
+        box["days"][day] = {"t": int(time.time()), "pf": [round(at[k]["swing"], 2) if k in at else None for k in ("m1", "y1")],
+                            **{r["symbol"]: [round(r["swing"]["m1"], 2), round(r["swing"]["y1"], 2)] for r in rows if r["priced"]}}
+        box["days"] = dict(sorted(box["days"].items())[-400:])
+        ahead_save(box)
+        out["kept"] = [{"day": d, **{k: v for k, v in e.items() if k != "t"}} for d, e in box["days"].items()]
+    return out
+
+
+def ahead_keep():
+    """Once the New York session has closed, read the bets again so the day's figures are the closing ones."""
+    ny = datetime.now(NY)
+    if ny.weekday() >= 5 or (ny.hour, ny.minute) < (16, 20):
+        return False
+    shut = ny.replace(hour=16, minute=0, second=0, microsecond=0).timestamp()
+    e = ahead_load()["days"].get(ny.strftime("%Y-%m-%d"))
+    if e and e.get("t", 0) >= shut + 1200:
+        return False
+    with _cache_lock:
+        for k in [k for k in _cache if isinstance(k, tuple) and k and k[0] in ("ahead", "surface")]:
+            del _cache[k]
+    return not ahead_view().get("empty")
+
+
+def ahead_note():
+    """One line when the month priced for a holding has become clearly wider or narrower than it was about a week before."""
+    days = ahead_load()["days"]
+    order = sorted(days)
+    if len(order) < 2:
+        return
+    stamp = lambda d: datetime.strptime(d, "%Y-%m-%d")
+    today = order[-1]
+    ref = next((d for d in reversed(order[:-1]) if (stamp(today) - stamp(d)).days >= 5), None)
+    if not ref or (stamp(today) - stamp(ref)).days > 11 or (datetime.now() - stamp(today)).days > 3:
+        return
+    week = stamp(today).strftime("%G-%V")
+    for sym, now in days[today].items():
+        was = days[ref].get(sym)
+        if sym in ("pf", "t") or not was or not now[0] or not was[0]:
+            continue
+        a, b = was[0], now[0]
+        if abs(b / a - 1) < 0.25 or abs(b - a) < 4:
+            continue
+        month = lambda v: v / math.sqrt(12)  # a yearly swing as the usual reach of one month
+        name = f"the S&P 500 ({sym})" if tracks(sym) else sym
+        emit("ahead", f"ahead:{sym}:{week}", f"Bets on {name} now price a {'wider' if b > a else 'narrower'} month",
+             f"About {month(b):.0f}% either way over the month ahead, against {month(a):.0f}% a week ago. "
+             + ("People are paying more for bets on it, as often happens ahead of a report or a decision." if b > a else "Bets on it have become cheaper.")
+             + " It says how far, not which way.", sym, None, quiet=True, go=f"ahead:{sym}")
+
+
+def _ahead_brief(only=None):
+    """What option prices say about the holdings, in a few figures each, for Claude."""
+    try:
+        v = ahead_view()
+    except Exception:
+        return None
+    if v.get("empty"):
+        return None
+    pc = lambda x, d=1: None if x is None else round(x * 100, d)
+    rows = []
+    for r in v["holdings"]:
+        if only and r["symbol"] != only:
+            continue
+        a, own, rep, cov = r["at"]["y1"], r["own"].get("y1"), r.get("report"), r.get("cover")
+        rows.append({
+            "holding": r["symbol"],
+            "read_from": "the S&P 500's options, which the fund follows" if r["priced"] and r["via"] else "its own options" if r["priced"] else "its swings over the past year, because no options trade on it",
+            "priced_swing_a_year_pct": round(r["swing"]["y1"], 1), "priced_swing_for_the_coming_month_as_a_yearly_rate_pct": round(r["swing"]["m1"], 1),
+            "swing_over_the_past_year_pct": r["past"] and round(r["past"], 1),
+            "a_year_from_now_two_times_in_three_between_pct_of_todays_price": [pc(a["lo"] - 1), pc(a["hi"] - 1)],
+            "priced_chance_within_a_year_pct": {"ends_lower_than_today": pc(a["down"]), "halves": pc(a["half"]), "doubles": pc(a["double"]),
+                                                "below_what_they_paid": pc(a["under"]), "above_analysts_average_target": pc(a["target"])},
+            "how_a_year_in_it_actually_ended_two_times_in_three_pct": own and {"between": [pc(own["lo"] - 1), pc(own["hi"] - 1)], "halved": pc(own["half"]), "doubled": pc(own["double"]), "history_since": r["since"]},
+            "next_report": rep and {"date": ny_day(rep["t"]), "date_not_confirmed": rep["estimate"], "priced_move_on_the_day_pct": rep["move"] and round(rep["move"], 1),
+                                    "average_move_after_its_last_reports_pct": rep.get("usual") and round(rep["usual"], 1)},
+            "cost_of_being_paid_for_any_fall_beyond_20pct_for_about_a_year_pct_of_holding": cov and round(next(c["pct"] for c in cov["cost"] if c["below"] == 20), 1)})
+    out = {"holdings": rows, "how_to_read": "Worked out by Folio from what options cost today. Not a forecast: option prices carry no view on direction (the middle is today's price carried forward at the bond rate) "
+           "and they include what people pay for protection, so a fall is priced as likelier than it has been in the past."}
+    if not only:
+        y, rec = v["at"].get("y1"), v.get("record")
+        if y:
+            out["portfolio_a_year_from_now"] = {"worth_now": round(v["total"], 2), "two_times_in_three_between": [round(y["lo"], 2), round(y["hi"], 2)],
+                                                "nineteen_times_in_twenty_between": [round(y["lo95"], 2), round(y["hi95"], 2)], "priced_swing_a_year_pct": round(y["swing"], 1),
+                                                "swing_of_the_same_holdings_over_the_past_year_pct": v.get("pastSwing"),
+                                                "priced_chance_pct": {k: pc(x) for k, x in y["chances"].items()}, "share_of_the_range_each_holding_carries_pct": {s: x and round(x, 1) for s, x in v["shares"]["y1"].items()},
+                                                "counts": "today's holdings only, with no new money added, moving together as they have over the past year"}
+        if rec:
+            out["how_priced_ranges_have_held"] = (f"Each trading day since {rec['since'][:4]}, the S&P 500 ended the following month inside the range its options priced {rec['inside']:.0f}% of the time, "
+                                                  f"against the 68% the prices imply; it fell out of the bottom {rec['below']:.0f}% of the time and out of the top {rec['above']:.0f}%.")
+    return out
+
+
 # ---------- the years before: a broker's statement of older trading, kept beside the ledger ----------
 PAST = DATA.with_name("past.json")
 HELD_SPANS = (("the same day", 0), ("up to a week", 7), ("up to a month", 31), ("up to six months", 183), ("longer", 10 ** 6))
@@ -5262,6 +5969,13 @@ def past_view():
     return cached(("past", box["at"], time.strftime("%Y-%m-%d")), 3600, lambda: _past(box))
 
 
+def _quietly(fn):
+    try:
+        fn()
+    except Exception as e:
+        print("warm:", repr(e), file=sys.stderr)
+
+
 def snapshot(was_active):
     """Append the portfolio's value to the history file. Returns whether a market session is active."""
     s = state()
@@ -5277,6 +5991,7 @@ def snapshot(was_active):
 
 def worker():
     active, beat = None, 0
+    threading.Thread(target=lambda: _quietly(ahead_view), daemon=True).start()  # the long histories behind the Ahead page take a while the first time
     while True:
         try:
             check_alerts()
@@ -5291,6 +6006,11 @@ def worker():
                 learn_tick()
         except Exception as e:
             print("learn:", repr(e), file=sys.stderr)
+        try:
+            if beat % 120 == 3:  # once the session has closed, the day's bets are read for the record
+                ahead_keep()
+        except Exception as e:
+            print("ahead:", repr(e), file=sys.stderr)
         beat += 1
         time.sleep(30)
 
@@ -5383,6 +6103,8 @@ class Handler(BaseHTTPRequestHandler):
                     return self.send(200, inside_view(arg("symbol").strip()))
                 if u.path == "/api/reasons":
                     return self.send(200, reasons_view())
+                if u.path == "/api/ahead":
+                    return self.send(200, ahead_view())
                 if u.path == "/api/detail":
                     return self.send(200, detail(arg("symbol").strip().upper()))
                 if u.path == "/api/search":

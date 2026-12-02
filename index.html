@@ -13,7 +13,7 @@
   document.documentElement.dataset.theme = t === 'light' || t === 'dark' ? t : matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
   let v = null; try { v = localStorage.getItem('folio-view'); } catch {}
   const h = /^#\/([a-z]+)/.exec(location.hash); if (h) v = h[1];  // a page named in the address wins: /#/inside, /#/inside/TSLA
-  document.documentElement.dataset.view = ['journey', 'next', 'markets', 'analysis', 'plan', 'lab', 'learn', 'inside', 'reasons'].includes(v) ? v : 'overview';
+  document.documentElement.dataset.view = ['journey', 'next', 'markets', 'analysis', 'plan', 'lab', 'learn', 'inside', 'reasons', 'ahead'].includes(v) ? v : 'overview';
   let a = null; try { a = localStorage.getItem('folio-accent'); } catch {}
   if (['violet', 'rose', 'teal', 'orange'].includes(a)) document.documentElement.dataset.accent = a; })();
 </script>
@@ -1196,6 +1196,76 @@ body[data-mood="down"] #wall::before { --mood: color-mix(in srgb, var(--down) 14
 .secl .t i { position: absolute; top: 0; bottom: 0; border-radius: 4px; min-width: 2px; }
 .secl .v { text-align: right; }
 
+/* ---- ahead: where the prices of bets put each holding, and the portfolio ---- */
+:root[data-view="ahead"] #ahead { display: grid; }
+.ah-top { display: grid; gap: 18px 44px; grid-template-columns: minmax(0, 1fr); }
+#ahSay p.ah-head { font-size: clamp(22px, 2.2vw, 31px); line-height: 1.2; font-weight: 620; letter-spacing: -.015em; margin: 0 0 12px; color: var(--text); max-width: 30em; text-wrap: balance; }
+#ahSay p { font-size: 14.5px; line-height: 1.6; color: var(--text-2); margin: 0 0 9px; max-width: 76ch; } #ahSay p b { color: var(--text); font-weight: 600; }
+#ahSay p.ah-wait { display: flex; align-items: center; gap: 10px; }
+#ahSay .mini { vertical-align: 1px; margin-left: 4px; }
+.ah-side { font-size: 13.5px; line-height: 1.6; color: var(--text-2); }
+.ah-side h3 { font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--text-3); margin: 0 0 8px; }
+.ah-side p { margin: 0 0 8px; } .ah-side b { color: var(--text); font-weight: 600; }
+.ah-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px 16px; flex-wrap: wrap; margin: 16px 0 6px; }
+.ah-keys { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 12px; color: var(--text-3); } .ah-keys span { display: inline-flex; align-items: center; gap: 6px; }
+#ahFan { height: clamp(300px, 42vh, 500px); min-height: 0; flex: none; }
+.ah-mini { height: 220px; min-height: 0; flex: none; margin-top: 14px; }
+#ahead .plot .band95 { fill: var(--accent); opacity: .13; } #ahead .plot .band68 { fill: var(--accent); opacity: .2; }
+#ahead .plot .mid { fill: none; stroke: var(--accent); stroke-width: 1.5; stroke-dasharray: 1 5; stroke-linecap: round; }
+#ahead .plot .past { stroke: var(--text); }
+#ahead .plot .today { stroke: var(--line-2); stroke-width: 1; }
+#ahead .plot .sil { fill: color-mix(in srgb, var(--accent) 26%, transparent); stroke: var(--accent); stroke-width: 1.2; stroke-linejoin: round; }
+#ahead .plot svg { touch-action: pan-y; }
+#ahead .tip .pl { margin-top: 2px; }
+.ah-odds { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; margin-top: 16px; }
+.ah-odd { background: var(--surface-2); border-radius: 12px; padding: 10px 12px 11px; min-width: 0; }
+.ah-odd .k { font-size: 12px; color: var(--text-3); line-height: 1.35; min-height: 2.7em; }
+.ah-odd .v { font-size: 21px; font-weight: 640; letter-spacing: -.01em; margin-top: 2px; }
+.ah-odd .s { font-size: 12px; color: var(--text-2); }
+.ah-odd .m { height: 4px; border-radius: 2px; background: var(--line); margin-top: 8px; overflow: hidden; }
+.ah-odd .m i { display: block; height: 100%; border-radius: 2px; background: var(--tone, var(--accent)); }
+.ah-odd.fell { --tone: var(--down); } .ah-odd.rose { --tone: var(--up); }
+#ahList { display: contents; }
+.ah-card { scroll-margin-top: 18px; grid-column: 1 / -1; }
+.ah-card.flash { animation: rsflash 1.8s ease-out; }
+.ah-pill { margin-left: auto; align-self: center; font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: 999px; white-space: nowrap; color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.ah-pill.off { color: var(--text-3); background: var(--surface-2); }
+.ah-line { font-size: 14.5px; line-height: 1.55; color: var(--text-2); margin: 12px 0 0; } .ah-line b { color: var(--text); font-weight: 620; }
+.ah-rng { display: grid; grid-template-columns: minmax(0, auto) minmax(60px, 1fr) auto; gap: 8px 12px; align-items: center; margin-top: 14px; font-size: 12.5px; color: var(--text-2); }
+.ah-rng .t { position: relative; height: 14px; }
+.ah-rng .t::before { content: ""; position: absolute; left: var(--z); top: -5px; bottom: -5px; width: 1px; background: var(--line-2); }
+.ah-rng .t i { position: absolute; top: 50%; height: 2px; margin-top: -1px; background: var(--c); opacity: .45; border-radius: 1px; }
+.ah-rng .t b { position: absolute; top: 2px; bottom: 2px; background: var(--c); border-radius: 4px; min-width: 3px; }
+.ah-rng .v { text-align: right; white-space: nowrap; color: var(--text); font-weight: 560; }
+.ah-tab { width: 100%; border-collapse: collapse; margin-top: 16px; font-size: 13.5px; }
+.ah-tab th { font-size: 11px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: var(--text-3); text-align: right; padding: 0 0 6px 14px; vertical-align: bottom; }
+.ah-tab th:first-child { text-align: left; padding-left: 0; }
+.ah-tab td { padding: 7px 0 7px 14px; border-top: 1px solid var(--line); text-align: right; white-space: nowrap; vertical-align: baseline; font-weight: 600; }
+.ah-tab td:first-child { text-align: left; padding-left: 0; white-space: normal; color: var(--text-2); font-weight: 400; }
+.ah-tab td.none { color: var(--text-3); font-weight: 400; }
+.ah-facts { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 9px; font-size: 13.5px; line-height: 1.55; color: var(--text-2); } .ah-facts b { color: var(--text); font-weight: 600; }
+.ah-foot { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
+.ah-rows { display: grid; gap: 13px; margin-top: 14px; }
+.ah-row { display: grid; grid-template-columns: minmax(64px, auto) minmax(0, 1fr) minmax(118px, auto); gap: 4px 12px; align-items: center; font-size: 13px; }
+.ah-row .n { font-weight: 620; grid-row: span 2; }
+.ah-row .t { height: 8px; border-radius: 4px; background: var(--surface-2); overflow: hidden; } .ah-row .t i { display: block; height: 100%; border-radius: 4px; }
+.ah-row .v { color: var(--text-2); white-space: nowrap; font-size: 12.5px; }
+.ah-big { font-size: clamp(20px, 1.9vw, 26px); font-weight: 620; letter-spacing: -.012em; line-height: 1.2; margin: 0 0 14px; }
+.ah-big span { color: var(--text-3); font-weight: 500; }
+.ah-rec { display: grid; gap: 8px; margin: 0 0 8px; }
+.ah-rec .r { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 12px; align-items: center; font-size: 12.5px; color: var(--text-2); }
+.ah-rec .t { display: flex; height: 26px; gap: 2px; }
+.ah-rec .t span { display: grid; place-items: center; font-size: 12px; font-weight: 620; min-width: 0; overflow: hidden; white-space: nowrap; border-radius: 4px; color: var(--text); }
+.ah-rec .t span:first-child { border-radius: 7px 4px 4px 7px; } .ah-rec .t span:last-child { border-radius: 4px 7px 7px 4px; }
+.ah-rec .lo { background: color-mix(in srgb, var(--down) 42%, var(--surface)); } .ah-rec .in { background: color-mix(in srgb, var(--accent) 42%, var(--surface)); } .ah-rec .hi { background: color-mix(in srgb, var(--up) 42%, var(--surface)); }
+#ahRec .ah-keys { margin: 0 0 4px 116px; }
+#ahRec .sw.lo { background: color-mix(in srgb, var(--down) 42%, var(--surface)); } #ahRec .sw.in { background: color-mix(in srgb, var(--accent) 42%, var(--surface)); } #ahRec .sw.hi { background: color-mix(in srgb, var(--up) 42%, var(--surface)); }
+@media (max-width: 1100px) { .ah-odds { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+#ahSpans { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+@media (max-width: 560px) { .ah-odds { grid-template-columns: repeat(2, minmax(0, 1fr)); } #ahFan { height: 300px; } #ahSpans button { padding: 5px 8px; font-size: 12.5px; }
+  .ah-rng { grid-template-columns: minmax(0, 1fr) auto; } .ah-rng > span:not(.v) { grid-column: 1 / -1; margin-bottom: -4px; } .ah-rec .r { grid-template-columns: 1fr; gap: 4px; } #ahRec .ah-keys { margin-left: 0; } .ah-row { grid-template-columns: minmax(52px, auto) minmax(0, 1fr) auto; } }
+@media (min-width: 1100px) { .ah-top { grid-template-columns: minmax(0, 1fr) minmax(280px, 400px); } #ahShareCard { grid-column: span 5; } #ahRecCard { grid-column: span 7; } .ah-card { grid-column: span 6; } }
+
 /* ---- reasons: why you own each thing, and whether it still holds ---- */
 :root[data-view="reasons"] #reasons { display: grid; }
 .rs-top { display: grid; gap: 22px 44px; grid-template-columns: minmax(0, 1fr); }
@@ -1576,7 +1646,16 @@ body[data-mood="down"] #wall::before { --mood: color-mix(in srgb, var(--down) 14
 @media (min-width: 861px) and (max-width: 1400px) { .views button { padding: 5px 7px; } .search kbd { display: none; } .search { margin: 0 0 0 6px; } }
 @media (min-width: 861px) and (max-width: 1300px) { #market > span { display: none; } #market { padding: 8px 9px; } header { gap: 7px; } }
 @media (min-width: 861px) and (max-width: 1100px) { .views button { padding: 5px 6px; font-size: 12.5px; } .vno { display: none; } }
-@media (min-width: 861px) and (max-width: 1010px) { header { flex-wrap: nowrap; } .views { flex: 0 1 auto; min-width: 0; overflow-x: auto; scrollbar-width: none; } .views button { padding: 5px 5px; } }
+@media (min-width: 861px) and (max-width: 1010px) { .views button { padding: 5px 5px; } }
+/* the pages that don't fit in the header go under "More" */
+@media (min-width: 861px) { header { flex-wrap: nowrap; } .views { flex: 0 1 auto; min-width: 0; } .views button { flex: none; } }
+@media (min-width: 1501px) { .search { flex-shrink: 1000; min-width: 150px; } }
+@media (max-width: 860px) { .views { max-width: 100%; min-width: 0; } .views button { flex: 0 0 auto; } }
+.vmore { display: inline-flex; align-items: center; gap: 4px; } .vmore[hidden] { display: none; }
+.vmore[aria-expanded="true"] { color: var(--text); }
+.vmenu { position: fixed; z-index: 40; min-width: 150px; background: var(--surface); border: 1px solid var(--line-2); border-radius: 12px; box-shadow: var(--pop); padding: 5px; display: grid; } .vmenu[hidden] { display: none; }
+.vmenu button { border: 0; background: transparent; color: var(--text-2); text-align: left; padding: 8px 12px; border-radius: 8px; font-size: 13.5px; font-weight: 500; }
+.vmenu button:hover, .vmenu button:focus-visible { background: var(--surface-2); color: var(--text); }
 .vno { margin-left: -3px; font-size: 11px; font-weight: 500; letter-spacing: .02em; color: var(--text-3); opacity: .75; align-self: flex-end; padding-bottom: 2px; }
 .wh { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
 .wh[hidden] { display: none; }
@@ -1653,7 +1732,7 @@ body[data-mood="down"] #wall::before { --mood: color-mix(in srgb, var(--down) 14
 <main>
   <header>
     <h1><img src="/icon.svg" alt="">Folio<small class="vno num" id="vno" title="The version of Folio that is running"></small></h1>
-    <nav class="tabs views" id="views" aria-label="Pages"><button data-view="overview" title="Your portfolio (O)">Overview</button><button data-view="journey" title="Your investment from the first day (J)">Journey</button><button data-view="next" title="What to buy next, and how much (X)">Next</button><button data-view="inside" title="The business behind each thing you own (I)">Inside</button><button data-view="reasons" title="Why you own each thing, and whether it still holds (R)">Reasons</button><button data-view="markets" title="Markets around the world (W)">Markets</button><button data-view="analysis" title="Risk, spread and sectors (A)">Analysis</button><button data-view="plan" title="A goal and a target mix (P)">Plan</button><button data-view="lab" title="What if you had bought something else (L)">Lab</button><button data-view="learn" title="Learn as you go, from your own holdings (E)">Learn</button></nav>
+    <nav class="tabs views" id="views" aria-label="Pages"><button data-view="overview" title="Your portfolio (O)">Overview</button><button data-view="journey" title="Your investment from the first day (J)">Journey</button><button data-view="next" title="What to buy next, and how much (X)">Next</button><button data-view="inside" title="The business behind each thing you own (I)">Inside</button><button data-view="reasons" title="Why you own each thing, and whether it still holds (R)">Reasons</button><button data-view="ahead" title="Where the prices of bets put your holdings, from a week to two years ahead (Y)">Ahead</button><button data-view="markets" title="Markets around the world (W)">Markets</button><button data-view="analysis" title="Risk, spread and sectors (A)">Analysis</button><button data-view="plan" title="A goal and a target mix (P)">Plan</button><button data-view="lab" title="What if you had bought something else (L)">Lab</button><button data-view="learn" title="Learn as you go, from your own holdings (E)">Learn</button></nav>
     <button class="search" id="searchBox" title="Search for any stock, or jump to anything"><span>Search or jump to…</span><kbd id="palKey">Ctrl K</kbd></button>
     <span class="grow"></span>
     <span class="pill" id="market"><i class="dot"></i><span>Loading</span></span>
@@ -1965,6 +2044,28 @@ body[data-mood="down"] #wall::before { --mood: color-mix(in srgb, var(--down) 14
       <div class="ch"><h2 id="inFitH">Among what you hold</h2><span class="tag num" id="inFitTag"></span></div>
       <div id="inFit"></div>
     </section>
+  </div>
+
+  <div class="page" id="ahead">
+    <section class="card" id="ahTop">
+      <div class="ch"><h2>What the bets say lies ahead</h2><span class="tag num" id="ahTag"></span></div>
+      <div class="ah-top"><div id="ahSay"></div><div class="ah-side" id="ahSide"></div></div>
+      <div id="ahBody" hidden>
+        <div class="ah-bar"><div class="tabs" id="ahSpans" role="group" aria-label="How far ahead"></div><div class="ah-keys" id="ahKeys"></div></div>
+        <div class="plot" id="ahFan"></div>
+        <div class="ah-odds num" id="ahOdds"></div>
+      </div>
+    </section>
+    <section class="card" id="ahShareCard" hidden>
+      <div class="ch"><h2>Who carries the range</h2><span class="tag num" id="ahShareTag"></span></div>
+      <div id="ahShare"></div>
+    </section>
+    <section class="card" id="ahRecCard" hidden>
+      <div class="ch"><h2>How well such ranges have held</h2><span class="tag num" id="ahRecTag"></span></div>
+      <div id="ahRec"></div>
+    </section>
+    <div id="ahList"></div>
+    <p class="note" id="ahNote" hidden>A range is read from what options on each holding cost: the middle of what is bid and asked while the market trades, the last trades once it has closed. A fund that follows the S&amp;P 500 is read from the options on the index itself. Each range is the one those prices imply, strike by strike, for dates up to about two years out, and between two dates it is drawn across evenly. The portfolio’s range comes from twelve thousand futures in which your holdings move with each other as they have over the past year; today’s holdings and cash are left as they are, and no new money is added. “Its past” counts every stretch of the same length in a share’s whole price history, prices only. Bets are priced as if a share earned only what a bond pays, and they include what people pay for protection, so none of this is a forecast, it says nothing about direction, and it is not advice.</p>
   </div>
 
   <div class="page" id="reasons">
@@ -2323,7 +2424,7 @@ body[data-mood="down"] #wall::before { --mood: color-mix(in srgb, var(--down) 14
     <h3>Keyboard shortcuts</h3>
     <dl class="keys">
       <dt><kbd>/</kbd> or <kbd>Ctrl K</kbd></dt><dd>Search for any stock, jump to anything, or type an entry such as “buy 1 tsla at 403.46 on jun 16”, or “next 200” to see where $200 could go. Paste a screenshot of your broker’s orders anywhere on the page to record them</dd>
-      <dt><kbd>O</kbd> <kbd>J</kbd> <kbd>X</kbd> <kbd>W</kbd> <kbd>A</kbd> <kbd>P</kbd> <kbd>L</kbd> <kbd>E</kbd> <kbd>I</kbd> <kbd>R</kbd></dt><dd>Overview, Journey, Next, Markets, Analysis, Plan, Lab, Learn, Inside, Reasons</dd>
+      <dt><kbd>O</kbd> <kbd>J</kbd> <kbd>X</kbd> <kbd>W</kbd> <kbd>A</kbd> <kbd>P</kbd> <kbd>L</kbd> <kbd>E</kbd> <kbd>I</kbd> <kbd>R</kbd> <kbd>Y</kbd></dt><dd>Overview, Journey, Next, Markets, Analysis, Plan, Lab, Learn, Inside, Reasons, Ahead</dd>
       <dt><kbd>F</kbd></dt><dd>Wall display: the portfolio full screen, for a screen across the room</dd>
       <dt><kbd>N</kbd></dt><dd>What Folio noticed for you</dd>
       <dt><kbd>T</kbd></dt><dd>Record a trade</dd>
@@ -2355,6 +2456,7 @@ body[data-mood="down"] #wall::before { --mood: color-mix(in srgb, var(--down) 14
     <label><input type="checkbox" data-n="rhythm">Your usual wait between buys has passed</label>
     <label><input type="checkbox" data-n="lessons">Your entries bring a new lesson within reach</label>
     <label><input type="checkbox" data-n="reasons">A company’s new accounts are in, or one of your checks on a holding changes</label>
+    <label><input type="checkbox" data-n="ahead">The bets on a holding price a clearly wider or narrower month than a week before</label>
     <label><input type="checkbox" data-n="desktop">Also show these as desktop notifications</label>
   </form>
 </div>
@@ -2419,6 +2521,8 @@ const IC = {
   drop: '<path d="M12 3s6 6.200 6 10.500a6 6 0 0 1-12 0C6 9.200 12 3 12 3Z"/>',
   spark: '<path d="M12 3l1.9 5.8a2 2 0 0 0 1.3 1.3L21 12l-5.8 1.9a2 2 0 0 0-1.3 1.3L12 21l-1.9-5.8a2 2 0 0 0-1.3-1.3L3 12l5.8-1.9a2 2 0 0 0 1.3-1.3L12 3Z"/>',
   tick: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+  cone: '<path d="M3 12h6"/><path d="M9 12l12-6.500"/><path d="M9 12l12 6.500"/><path d="M13 12h1M17 12h1M21 12h.01"/>',
+  down: '<path d="m6 9 6 6 6-6"/>',
   target: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.500"/><path d="M12 12h.01"/>',
 };
 const ic = (n, s = 16) => `<svg class="ic" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[n]}</svg>`;
@@ -2454,6 +2558,7 @@ const arrow = n => n > 0.004 ? '▲' : n < -0.004 ? '▼' : '•';
 const qty = n => +n.toFixed(6) + '';
 const dec = n => Math.abs(n) >= 1 ? 2 : Math.abs(n) >= 0.01 ? 4 : 8;  // decimals a price of this size needs
 let RS = null;  // what /api/reasons sends: why you own each thing, and whether it still holds
+let AH = null;  // what /api/ahead sends: where the prices of bets put each holding, and the portfolio
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const label = sym => M.find(m => m.symbol === sym && m.group === 'index')?.name.replace(' (volatility)', '') || sym.replace(/\d*-USD$/, '');
 const day = (t, o = { month: 'short', day: 'numeric' }) => new Date(t * 1000).toLocaleDateString([], o);
@@ -2762,7 +2867,7 @@ function renderSubject() {
     a = (tradable ? `<button class="mini" data-trade="${esc(sel)}">${ic('plus', 13)}Trade</button>` : '')
       + (held(sel) ? '' : `<button class="mini" data-star="${esc(sel)}" aria-pressed="${watching}">${ic('star', 13)}${watching ? 'Watching' : 'Watch'}</button>`)
       + `<button class="mini" data-bell="${esc(sel)}">${ic('bell', 13)}Alert</button>`
-      + (tradable && !M.some(m => m.symbol === sel && m.group === 'index') ? `<button class="mini" data-inside="${esc(sel)}" title="The business behind it: what it sells, keeps, owes, and how rough its past has been">${ic('pie', 13)}Look inside</button>` : '') + (held(sel) ? rsBtn(sel) : '');
+      + (tradable && !M.some(m => m.symbol === sel && m.group === 'index') ? `<button class="mini" data-inside="${esc(sel)}" title="The business behind it: what it sells, keeps, owes, and how rough its past has been">${ic('pie', 13)}Look inside</button>` : '') + (held(sel) ? rsBtn(sel) + ahBtn(sel) : '');
   }
   if (who._h !== h) { who.innerHTML = h; who._h = h; }
   if (px._h !== x) { px.innerHTML = x; px._h = x; }
@@ -3181,7 +3286,7 @@ function reloadChart() { hovering = false; if (H) $('chart').classList.add('busy
 let beat = 0;
 async function refresh() {
   try { const n = beat++;
-    if (n % 12 === 0) { loadMarket(); loadInsights(); loadDetail(); if (view === 'analysis' || view === 'plan' || view === 'lab') loadAnalysis(); if (view === 'lab') labLoad(); if (view === 'journey') { loadJourney(); loadPast(); loadMonths(); } loadWhere(); if (view === 'next' || view === 'overview') loadNext(); if (view === 'learn') loadLearn(); if (view === 'inside') loadInside(); if (view === 'reasons' || view === 'overview') loadReasons(); }
+    if (n % 12 === 0) { loadMarket(); loadInsights(); loadDetail(); if (view === 'analysis' || view === 'plan' || view === 'lab') loadAnalysis(); if (view === 'lab') labLoad(); if (view === 'journey') { loadJourney(); loadPast(); loadMonths(); } loadWhere(); if (view === 'next' || view === 'overview') loadNext(); if (view === 'learn') loadLearn(); if (view === 'inside') loadInside(); if (view === 'reasons' || view === 'overview') loadReasons(); if (view === 'ahead') loadAhead(); }
     if (n % 60 === 0 && view === 'overview') loadLearn();
     if (n % 6 === 0 && view === 'markets') loadWorld();
     if (n % 120 === 0) loadCalendar();
@@ -3223,7 +3328,8 @@ $('holdCard').querySelector('thead').onclick = e => {
 };
 $('plTabs').onclick = e => { const p = e.target.dataset.pl; if (p) { plMode = p; store.set('pl', p); render(); } };
 $('selActs').onclick = async e => {
-  const t = e.target.closest('[data-trade]'), s = e.target.closest('[data-star]'), b = e.target.closest('[data-bell]'), ins = e.target.closest('[data-inside]'), why = e.target.closest('[data-why]');
+  const t = e.target.closest('[data-trade]'), s = e.target.closest('[data-star]'), b = e.target.closest('[data-bell]'), ins = e.target.closest('[data-inside]'), why = e.target.closest('[data-why]'), ahd = e.target.closest('[data-ahead]');
+  if (ahd) return ahOpen(ahd.dataset.ahead);
   if (ins) return inOpen(ins.dataset.inside);
   if (why) return rsOpen(why.dataset.why);
   if (t) openTrade(t.dataset.trade);
@@ -3321,7 +3427,7 @@ $('cancel').onclick = () => $('dlg').close();
 $('seg').onclick = e => e.target.dataset.t && !e.target.disabled && setType(e.target.dataset.t);
 $('fSym').onchange = symChanged;
 ['fQty', 'fPrice', 'fFee', 'fAmt'].forEach(id => $(id).oninput = updateSum);
-const afterLedger = () => { WHD = null; MO = null; moAt = 0; reloadChart(); loadInsights(); loadCalendar(); anAt = 0; wAt = 0; labKey = null; jLoadAt = 0; loadNext(true); if (view === 'journey') loadJourney(true); if (view === 'markets') loadWorld(); else if (view === 'learn') loadLearn(true); else if (view === 'inside') { IN.all = null; IN.one = {}; loadInside(true); } else if (view === 'reasons') loadReasons(true); else if (view !== 'overview') loadAnalysis(); if (view === 'lab') labLoad(); lnAt = 0; rsAt = 0; };
+const afterLedger = () => { WHD = null; MO = null; moAt = 0; reloadChart(); loadInsights(); loadCalendar(); anAt = 0; wAt = 0; labKey = null; jLoadAt = 0; loadNext(true); if (view === 'journey') loadJourney(true); if (view === 'markets') loadWorld(); else if (view === 'learn') loadLearn(true); else if (view === 'inside') { IN.all = null; IN.one = {}; loadInside(true); } else if (view === 'reasons') loadReasons(true); else if (view === 'ahead') loadAhead(true); else if (view !== 'overview') loadAnalysis(); if (view === 'lab') labLoad(); lnAt = 0; rsAt = 0; ahAt = 0; };
 
 $('form').onsubmit = async e => {
   e.preventDefault();
@@ -3396,6 +3502,7 @@ document.addEventListener('keydown', e => {
   if (k === 'escape' && !$('inbox').hidden) return toggleInbox(false);
   if (k === 'escape' && !$('look').hidden) return toggleLook(false);
   if (k === 'escape' && !$('lnPop').hidden) return lnPopClose();
+  if (k === 'escape' && !$('vmenu').hidden) return vMenu(false);
   if (k === '/') { e.preventDefault(); openPal(); }
   else if (k === '?') $('help').showModal();
   else if (k === 'o') go('overview');
@@ -3408,10 +3515,12 @@ document.addEventListener('keydown', e => {
   else if (k === 'e') go('learn');
   else if (k === 'i') go('inside');
   else if (k === 'r') go('reasons');
+  else if (k === 'y') go('ahead');
   else if (k === 'n') toggleInbox();
   else if (k === 'f') wall(true);
   else if (view === 'journey' && (k === 'arrowleft' || k === 'arrowright') && JN?.days.length) { e.preventDefault(); jSet(jIdx() + (k === 'arrowright' ? 1 : -1)); }
   else if (view === 'journey' && k === ' ' && e.target === document.body) { e.preventDefault(); jPlay(!jTimer); }
+  else if (view === 'ahead' && (k === 'arrowleft' || k === 'arrowright') && AH?.spans) { e.preventDefault(); const ks = AH.spans.map(x => x.key).filter(x => AH.at[x]); ahSet(ks[clamp(ks.indexOf(ahSp()) + (k === 'arrowright' ? 1 : -1), 0, ks.length - 1)]); }
   else if (k === 'escape' && view !== 'overview') go('overview');
   else if (view !== 'overview' && !'tchd'.includes(k)) return;  // the rest belong to the chart
   else if (k === 't') { e.preventDefault(); openTrade(sel && held(sel) ? sel : undefined); }
@@ -3447,15 +3556,35 @@ function setView(v) {
   else if (v === 'learn') loadLearn();
   else if (v === 'inside') loadInside();
   else if (v === 'reasons') loadReasons();
+  else if (v === 'ahead') { ahIntro = true; ahKey = ''; loadAhead(); }
   else { loadAnalysis(); if (v === 'lab') labLoad(); }
   if (v !== 'journey' && jTimer) jPlay(false);
   connect();
 }
 // a page change asked for by hand cross-fades, where the browser can
 const go = v => { if (v === view) return; document.startViewTransition && !matchMedia('(prefers-reduced-motion: reduce)').matches ? document.startViewTransition(() => setView(v)) : setView(v); };
-$('dock').innerHTML = $('views').innerHTML + `<i class="sep"></i><button type="button" data-do="search" title="Search or jump to… (/)" aria-label="Search">${ic('search', 14)}</button><button type="button" data-do="trade" title="Record a trade (T)" aria-label="Record a trade">${ic('plus', 14)}</button>`;
-const syncViews = () => document.querySelectorAll('#views button, #dock [data-view]').forEach(b => b.setAttribute('aria-pressed', b.dataset.view === view));
-$('views').onclick = e => { const v = e.target.dataset.view; if (v) go(v); };
+$('dock').innerHTML = [...$('views').querySelectorAll('[data-view]')].map(b => b.outerHTML).join('') + `<i class="sep"></i><button type="button" data-do="search" title="Search or jump to… (/)" aria-label="Search">${ic('search', 14)}</button><button type="button" data-do="trade" title="Record a trade (T)" aria-label="Record a trade">${ic('plus', 14)}</button>`;
+const syncViews = () => { document.querySelectorAll('#views [data-view], #dock [data-view]').forEach(b => b.setAttribute('aria-pressed', b.dataset.view === view)); fitTabs(); };
+// when the header is too narrow for every page, the last ones move under "More"
+$('views').insertAdjacentHTML('beforeend', `<button type="button" class="vmore" id="vmore" aria-haspopup="menu" aria-expanded="false" title="More pages" hidden>More${ic('down', 12)}</button>`);
+document.body.insertAdjacentHTML('beforeend', '<div class="vmenu" id="vmenu" role="menu" hidden></div>');
+function vMenu(on = $('vmenu').hidden) {
+  const el = $('vmenu'), b = $('vmore');
+  el.hidden = !on; b.setAttribute('aria-expanded', on);
+  if (on) { const r = b.getBoundingClientRect(); el.style.top = r.bottom + 8 + 'px'; el.style.left = clamp(r.right - el.offsetWidth, 8, innerWidth - el.offsetWidth - 8) + 'px'; }
+}
+function fitTabs() {
+  const nav = $('views'), more = $('vmore'), tabs = [...nav.querySelectorAll('[data-view]')], over = () => nav.scrollWidth > nav.clientWidth + 1;
+  tabs.forEach(b => b.hidden = false); more.hidden = true;
+  if (over()) { more.hidden = false; for (let i = tabs.length - 1; i > 0 && over(); i--) if (tabs[i].dataset.view !== view) tabs[i].hidden = true; }
+  const gone = tabs.filter(b => b.hidden);
+  put($('vmenu'), gone.map(b => `<button type="button" role="menuitem" data-view="${b.dataset.view}" title="${esc(b.title)}">${esc(b.textContent)}</button>`).join(''));
+  if (!gone.length && !$('vmenu').hidden) vMenu(false);
+}
+new ResizeObserver(() => { if (!$('vmenu').hidden) vMenu(false); fitTabs(); }).observe(document.querySelector('header'));
+$('views').onclick = e => { if (e.target.closest('#vmore')) return vMenu(); const v = e.target.dataset.view; if (v) go(v); };
+$('vmenu').onclick = e => { const v = e.target.dataset.view; if (v) { vMenu(false); go(v); } };
+document.addEventListener('pointerdown', e => { if (!$('vmenu').hidden && !e.target.closest('#vmenu, #vmore')) vMenu(false); });
 $('dock').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.view) go(b.dataset.view); else if (b.dataset.do === 'search') openPal(); else openTrade(sel && held(sel) ? sel : undefined); };
 new IntersectionObserver(([e]) => $('dock').classList.toggle('show', !e.isIntersecting)).observe(document.querySelector('header'));
 syncViews();
@@ -3498,6 +3627,7 @@ function renderPages(light) {
   else if (view === 'learn') renderLearn(light);
   else if (view === 'inside') renderInside(light);
   else if (view === 'reasons') renderReasons();
+  else if (view === 'ahead') renderAhead();
 }
 
 // ---- analysis ----
@@ -3917,6 +4047,8 @@ function palLocal(q) {
     ...(S?.positions || []).map(p => [`Look inside ${label(p.symbol)}`, '', () => inOpen(p.symbol), 'pie', 'company business fundamentals ' + p.name]),
     ['Reasons', 'R', () => setView('reasons'), 'tick', 'why you own it thesis checks conditions still true holds sell rule accounts report conviction page'],
     ...(S?.positions || []).map(p => [`Why you own ${label(p.symbol)}`, '', () => rsOpen(p.symbol), 'tick', 'reasons thesis checks ' + p.name]),
+    ['Ahead', 'Y', () => setView('ahead'), 'cone', 'future range options bets implied volatility odds chance where could it be next year forecast priced swing protection insurance put report move page'],
+    ...(S?.positions || []).map(p => [`What lies ahead for ${label(p.symbol)}`, '', () => ahOpen(p.symbol), 'cone', 'ahead range options bets odds ' + p.name]),
     ['Thinking of buying', '', () => { setView('next'); setTimeout(() => { $('nxThinkCard').scrollIntoView({ block: 'center' }); $('nxThinkQ').focus(); }, 300); }, 'star', 'ideas wish list watch consider ipo new listing rule when can i buy'],
     ['Learn', 'E', () => setView('learn'), 'book', 'lessons teach explain glossary what is meaning rules patience history waiting notebook page'],
     ['Ask Claude a question', '', () => { setView('learn'); setTimeout(() => { $('lnAskCard').scrollIntoView({ block: 'center' }); $('lnQ').focus(); }, 80); }, 'chat', 'claude ai why how explain question answer learn'],
@@ -4427,7 +4559,7 @@ $('mixTest').onclick = () => { if (!S) return; labInit(); const t = targetMix();
 
 // ================= inbox: what Folio noticed =================
 let evTop = null, inSeen = 0;
-const EVI = { move: 'pulse', high: 'trend', low: 'fall', earnings: 'cal', summary: 'flag', alert: 'bell', milestone: 'star', rhythm: 'target', learn: 'book', reasons: 'tick' };
+const EVI = { move: 'pulse', high: 'trend', low: 'fall', earnings: 'cal', summary: 'flag', alert: 'bell', milestone: 'star', rhythm: 'target', learn: 'book', reasons: 'tick', ahead: 'cone' };
 function renderInbox() {
   const box = S.inbox || { events: [], seen: 0, settings: {} }, n = box.events.filter(e => e.t > box.seen).length;
   $('bellBtn').classList.toggle('has', n > 0); $('bellN').textContent = n > 9 ? '9+' : n || '';
@@ -4447,7 +4579,7 @@ async function toggleInbox(on = $('inbox').hidden) {
 $('bellBtn').onclick = e => { e.stopPropagation(); toggleInbox(); };
 document.addEventListener('pointerdown', e => { if (!$('inbox').hidden && !e.target.closest('#inbox, #bellBtn')) toggleInbox(false); });
 addEventListener('resize', () => { if (!$('inbox').hidden) placeInbox(); });
-$('inList').onclick = e => { const li = e.target.closest('[data-sym], [data-go]'); if (li) { toggleInbox(false); if (li.dataset.go) { const [v, l] = li.dataset.go.split(':'); if (v === 'reasons') return rsOpen(l); if (v === 'journey' && l) { jTab = l; store.set('jtab', l); moKey = ''; } else if (l) lnOpen(l); go(v); } else show(li.dataset.sym); } };
+$('inList').onclick = e => { const li = e.target.closest('[data-sym], [data-go]'); if (li) { toggleInbox(false); if (li.dataset.go) { const [v, l] = li.dataset.go.split(':'); if (v === 'reasons') return rsOpen(l); if (v === 'ahead') return ahOpen(l); if (v === 'journey' && l) { jTab = l; store.set('jtab', l); moKey = ''; } else if (l) lnOpen(l); go(v); } else show(li.dataset.sym); } };
 $('inSet').onclick = () => { $('inForm').hidden = !$('inForm').hidden; $('inSet').setAttribute('aria-pressed', !$('inForm').hidden); };
 $('inClear').onclick = async () => { try { const s = await post('/api/inbox', { clear: true, seen: true }); S.inbox = s.inbox; renderInbox(); } catch (err) { toast(err.message, true); } };
 $('inForm').onsubmit = e => e.preventDefault();
@@ -5868,6 +6000,239 @@ async function quickEntry(e) {
   (isStock(e.type) ? (!$('fQty').value ? $('fQty') : !$('fPrice').value ? $('fPrice') : $('save')) : !$('fAmt').value ? $('fAmt') : $('save')).focus();
 }
 
+// ================= ahead: where the prices of bets put each holding, and the portfolio =================
+// AH: what /api/ahead sends. ahSpan: the span on show. ahH: how many days ahead the charts are drawn to; it glides from one span to the next.
+let ahAt = 0, ahBusy = false, ahErr = '', ahSpan = store.get('ahead', 'y1'), ahH = 0, ahRaf = 0, ahGlide = false, ahKey = '', ahIntro = true,
+  ahGo = /^#\/ahead\/./.test(location.hash) ? decodeURIComponent(location.hash.slice(8)).toUpperCase().slice(0, 20) : '';
+const AH_NAME = { w1: 'A week', m1: 'A month', m3: 'Three months', m6: 'Six months', y1: 'A year', y2: 'Two years' }, AH_TAB = { w1: '1 week', m1: '1 month', m3: '3 months', m6: '6 months', y1: '1 year', y2: '2 years' };
+const ahSp = () => AH?.at?.[ahSpan] ? ahSpan : 'y1';
+const ahDays = k => AH?.spans.find(s => s.key === k)?.days || 365;
+const ahPct = p => p == null ? '—' : p < .005 ? 'under 1%' : p > .995 ? 'over 99%' : (p < .0995 ? (p * 100).toFixed(1) : Math.round(p * 100)) + '%';
+const ahIn = p => p == null ? '' : p < .005 ? 'fewer than 1 time in 200' : p <= .3 ? `about 1 time in ${Math.round(1 / p)}` : p < .95 ? `about ${Math.round(p * 10)} times in 10` : 'nearly always';
+const ahDate = (d, o = { day: 'numeric', month: 'short', year: 'numeric' }) => new Date(Date.now() + d * 864e5).toLocaleDateString([], o);
+const ahSpanOf = d => d < 13.5 ? many(Math.round(d), 'day') : d < 70 ? many(Math.round(d / 7), 'week') : d < 600 ? many(Math.round(d / 30.44), 'month') : `${(d / 365).toFixed(1).replace('.0', '')} years`;
+const ahR = (v, d = 0) => pct((v - 1) * 100, d);  // a multiple of today's price, as a change
+async function loadAhead(force) {
+  if (ahBusy || (!force && AH && Date.now() - ahAt < 240000)) return renderAhead();
+  ahBusy = true; renderAhead();
+  try { AH = await api('/api/ahead'); ahAt = Date.now(); ahErr = ''; } catch (e) { ahErr = e.message; }
+  ahBusy = false; renderAhead();
+  if (view === 'overview') render(); else if (view === 'learn') renderLearn();
+}
+function ahOpen(sym) {
+  ahGo = sym || '';
+  if (view === 'ahead') renderAhead(); else go('ahead');
+}
+// on the Overview, beside the charted holding: where the bets put it a year from now
+function ahBtn(sym) {
+  const a = AH?.holdings?.find(x => x.symbol === sym)?.at.y1;
+  return `<button class="mini" data-ahead="${esc(sym)}" title="${a ? 'Where the bets on it put it a year from now, two times in three. Open for a week to two years ahead' : 'Where the prices of bets on it put it, from a week to two years ahead'}">${ic('cone', 13)}${a ? `A year: ${ahR(a.lo)} to ${ahR(a.hi)}` : 'Ahead'}</button>`;
+}
+// the five lines of a range (19 in 20 low, 2 in 3 low, middle, 2 in 3 high, 19 in 20 high) at any number of days ahead, between the days worked out
+function ahQ(rows, d, now) {
+  if (d <= 0 || !rows.length) return [now, now, now, now, now];
+  const i = rows.findIndex(r => r[0] >= d);
+  if (i < 0) return rows.at(-1).slice(1);
+  const b = rows[i], a = i ? rows[i - 1] : [0, now, now, now, now, now], w = (Math.sqrt(d) - Math.sqrt(a[0])) / (Math.sqrt(b[0]) - Math.sqrt(a[0]));
+  return [1, 2, 3, 4, 5].map(k => a[k] + (b[k] - a[k]) * w);
+}
+// one chart: what happened so far on the left, the range opening out to the right. o: rows, now, past [[days ago as a negative number, value]], H days ahead, fmt, pv, line, shape
+function ahChart(box, o) {
+  const W = box.clientWidth, Hh = box.clientHeight; if (W < 150 || Hh < 100) return;
+  const small = !!o.small, sil = !small && o.shape && W >= 640 ? 58 : 0, pv = o.pv ? ' pv' : '';
+  const pl = 2, pt = small ? 12 : 18, pb = 22, pr = (small ? 66 : 86) + (sil ? sil + 6 : 0), f = W < 520 ? .2 : small ? .28 : .32;
+  const H = o.H, x0 = pl + (W - pl - pr) * f, x1 = W - pr, back = H * f / (1 - f), X = d => x0 + d / H * (x1 - x0), n1 = v => v.toFixed(1);
+  const past = [...o.past.filter(p => p[0] >= -back - 3 && p[0] < 0), [0, o.now]];
+  const N = 40, fut = Array.from({ length: N + 1 }, (_, k) => { const d = H * k / N; return [d, ...ahQ(o.rows, d, o.now)]; });
+  const seen = past.filter(p => p[0] >= -back);
+  let lo = Math.min(...seen.map(p => p[1]), ...fut.map(r => r[1])), hi = Math.max(...seen.map(p => p[1]), ...fut.map(r => r[5]));
+  const pad = (hi - lo) * .06 || 1; lo = Math.max(0, lo - pad); hi += pad;
+  const Y = v => pt + (1 - (v - lo) / (hi - lo)) * (Hh - pt - pb);
+  const fwd = k => fut.map((r, i) => `${i ? 'L' : 'M'}${n1(X(r[0]))} ${n1(Y(r[k]))}`).join(''), rev = k => fut.map(r => `L${n1(X(r[0]))} ${n1(Y(r[k]))}`).reverse().join('');
+  const u = cur === 'EUR' && fx() ? 1 / fx() : 1, tk = niceTicks(lo * u, hi * u, Hh < 240 ? 3 : 4);
+  let g = '';
+  const ly = o.line && o.line.v > lo && o.line.v < hi ? Y(o.line.v) : -99;
+  for (const t of tk.ticks) { const yy = Y(t / u); if (yy < pt + 8 || yy > Hh - pb + 1) continue; g += `<line class="grid" x1="${pl}" x2="${n1(x1)}" y1="${n1(yy)}" y2="${n1(yy)}"/>` + (ly > yy - 15 && ly < yy + 3 ? '' : `<text class="axis num${pv}" x="${pl + 2}" y="${n1(yy - 4)}">${o.fmt(t / u)}</text>`); }
+  const dl = H <= 200 ? { day: 'numeric', month: 'short' } : { month: 'short', year: 'numeric' };
+  g += `<line class="today" x1="${n1(x0)}" x2="${n1(x0)}" y1="${pt - 6}" y2="${Hh - pb}"/><text class="axis" x="${n1(x0)}" y="${Hh - 6}" text-anchor="middle">Today</text>`
+    + `<text class="axis" x="${n1(x1)}" y="${Hh - 6}" text-anchor="end">${ahDate(H)}</text>`;
+  if (x1 - x0 > 300) g += `<text class="axis" x="${n1(X(H / 2))}" y="${Hh - 6}" text-anchor="middle">${ahDate(H / 2, dl)}</text>`;
+  const first = Math.max(pl, X(past[0][0]));
+  if (past.length > 2 && x0 - first > 110) g += `<text class="axis" x="${n1(first)}" y="${Hh - 6}">${ahDate(Math.max(past[0][0], -back), dl)}</text>`;
+  if (ly > 0) g += `<line class="dash" x1="${pl}" x2="${n1(x1)}" y1="${n1(ly)}" y2="${n1(ly)}" stroke="var(--text-3)"/><text class="axis" x="${pl + 2}" y="${n1(ly - 5)}">${o.line.t}</text>`;
+  const e = fut.at(-1), lx = x1 + 8 + (sil ? sil + 4 : 0), ys = [Y(e[5]), Y(e[4]), Y(e[2]), Y(e[1])];
+  ys[1] = Math.min(ys[1], ys[2] - 14); ys[0] = Math.max(8, Math.min(ys[0], ys[1] - 13)); ys[3] = Math.min(Hh - pb - 2, Math.max(ys[3], ys[2] + 13));
+  const lab = (v, yy, c) => `<text class="${c} num${pv}" x="${n1(lx)}" y="${n1(yy + 4)}">${o.fmt(v)}</text>`;
+  g += lab(e[4], ys[1], 'lbl me') + lab(e[2], ys[2], 'lbl me') + (Hh >= 150 && ys[1] - ys[0] >= 12 && ys[3] - ys[2] >= 12 ? lab(e[5], ys[0], 'axis') + lab(e[1], ys[3], 'axis') : '');
+  let s = '';
+  if (sil && Math.abs(H - o.shapeDays) < .5) { const b = o.shape.bins, n = b.length, sx = x1 + 5, at = i => o.shape.lo + (i + .5) / n * (o.shape.hi - o.shape.lo);
+    s = `<path class="sil" d="M${n1(sx)} ${n1(Y(o.shape.lo))}${b.map((v, i) => `L${n1(sx + v * sil)} ${n1(Y(at(i)))}`).join('')}L${n1(sx)} ${n1(Y(o.shape.hi))}Z"/>`; }
+  const cid = 'c' + box.id.replace(/[^\w-]/g, '_');
+  box.innerHTML = `<svg viewBox="0 0 ${W} ${Hh}" role="img" aria-label="${esc(o.name)}"><defs><clipPath id="${cid}"><rect x="${pl}" y="2" width="${W - pl}" height="${Hh - pb - 2}"/></clipPath></defs>${g}
+    <g clip-path="url(#${cid})"><path class="band95" d="${fwd(5)}${rev(1)}Z"/><path class="band68" d="${fwd(4)}${rev(2)}Z"/><path class="mid" d="${fwd(3)}"/>${s}
+    <path class="line past" d="${past.map((p, i) => `${i ? 'L' : 'M'}${n1(X(p[0]))} ${n1(Y(p[1]))}`).join('')}"/></g>
+    <circle class="mark" cx="${n1(x0)}" cy="${n1(Y(o.now))}" r="${small ? 4 : 5}" fill="var(--text)"/>
+    <g class="hov" style="display:none"><line class="cross" y1="${pt - 6}" y2="${Hh - pb}"/><circle class="mark" r="4" fill="var(--accent)"/><circle class="mark" r="4" fill="var(--accent)"/></g></svg><div class="tip num"></div>`;
+  const svg = box.firstElementChild, hov = svg.querySelector('.hov'), tip = box.querySelector('.tip'), [c1, c2] = hov.querySelectorAll('circle'), ln = hov.querySelector('line');
+  const move = ev => {
+    const r = box.getBoundingClientRect();
+    let px = clamp(ev.clientX - r.left, first, x1), h, a, b;
+    if (px >= x0) { const d = (px - x0) / (x1 - x0) * H, q = ahQ(o.rows, d, o.now); a = q[3]; b = q[1];
+      h = `<span>${d < .5 ? 'Today' : `${ahDate(d)} · in ${ahSpanOf(d)}`}</span><div class="pl"><i>2 times in 3</i><em class="${pv}">${o.fmt(q[1])} to ${o.fmt(q[3])}</em><i>against today</i><em>${ahR(q[1] / o.now)} to ${ahR(q[3] / o.now)}</em><i>19 times in 20</i><em class="${pv}">${o.fmt(q[0])} to ${o.fmt(q[4])}</em></div>`; }
+    else { const d = (px - x0) / (x1 - x0) * H; let k = past.findIndex(p => p[0] >= d); if (k < 0) k = past.length - 1;
+      const p = past[k]; a = b = p[1]; px = Math.max(first, X(p[0])); h = `<span>${p[0] > -.5 ? 'Today' : ahDate(p[0])}</span><b class="${pv}">${o.fmt(p[1])}</b>`; }
+    hov.style.display = ''; ln.setAttribute('x1', px); ln.setAttribute('x2', px);
+    c1.setAttribute('cx', px); c1.setAttribute('cy', Y(a)); c2.setAttribute('cx', px); c2.setAttribute('cy', Y(b));
+    tip.innerHTML = h; tip.style.display = 'block';
+    const half = tip.offsetWidth / 2 + 4; tip.style.left = clamp(px, half, Math.max(half, W - half)) + 'px';
+  };
+  svg.onpointermove = move; svg.onpointerdown = move;
+  svg.onpointerleave = () => { hov.style.display = 'none'; tip.style.display = 'none'; };
+}
+function ahDrawAll() {
+  const d = AH; if (!d || d.empty || view !== 'ahead') return;
+  const sp = ahSp(), H = ahH || ahDays(sp), dp = d.total < 300 ? 2 : 0, now = Date.now() / 1000;
+  ahChart($('ahFan'), { rows: d.fan.map(f => [f.days, ...f.q]), now: d.total, past: d.trailValue.map(([t, v]) => [Math.min(0, (t - now) / 86400), v]), H, fmt: v => usd(v, dp), pv: true,
+    line: d.put > 0 ? { v: d.put, t: 'What you put in' } : null, shape: d.at[sp].shape, shapeDays: ahDays(sp), name: 'The range the bets put the portfolio in' });
+  for (const r of d.holdings) {
+    const el = document.getElementById('ahm-' + r.symbol); if (!el) continue;
+    const p2 = r.price >= 100 ? 0 : 2;
+    ahChart(el, { rows: r.fan.map(([dd, ...q]) => [dd, ...q.map(x => x * r.price)]), now: r.price, past: r.trail.map(([dy, x]) => [Math.min(0, (Date.parse(dy + 'T21:00:00Z') / 1000 - now) / 86400), x * r.price]),
+      H, fmt: v => usd(v, p2), small: true, name: `The range the bets put ${r.symbol} in` });
+  }
+}
+// move the charts from the span they are drawn to, to another one
+function ahGlideTo(to, from = ahH || to, ms = 520) {
+  cancelAnimationFrame(ahRaf);
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches || from === to) { ahGlide = false; ahH = to; return ahDrawAll(); }
+  const t0 = performance.now(), a = Math.log(from), b = Math.log(to);
+  ahGlide = true;
+  const step = t => { const p = Math.min(1, (t - t0) / ms), e = 1 - (1 - p) ** 3;
+    ahH = p >= 1 ? to : Math.exp(a + (b - a) * e); ahDrawAll();
+    if (p < 1) ahRaf = requestAnimationFrame(step); else ahGlide = false; };
+  ahRaf = requestAnimationFrame(step);
+}
+function ahSet(k) {
+  if (!AH?.at?.[k] || k === ahSp()) return;
+  ahSpan = k; store.set('ahead', k);
+  const from = ahH || ahDays(k);
+  ahGlide = true; renderAhead(); ahGlideTo(ahDays(k), from);
+}
+function ahCard(r, sp) {
+  const a = r.at[sp], own = r.own[sp], sym = esc(r.symbol), p2 = r.price >= 100 ? 0 : 2, $p = v => usd(v * r.price, p2), since = r.since ? r.since.slice(0, 4) : '';
+  const rep = r.report, cov = r.cover, days = ahDays(sp), fund = !!r.via;
+  let h = `<section class="card ah-card" id="ah-${sym}"><div class="rs-hd"><b>${esc(label(r.symbol))}</b><span class="nm">${esc(r.name)}</span>`
+    + `<span class="ah-pill num${r.priced ? '' : ' off'}" title="${r.priced ? 'The yearly swing that the bets for this span are priced for' : 'No options trade on it where Folio can see them'}">${r.priced ? `priced for a swing of ${r.swing[sp].toFixed(0)}% a year` : 'no bets to read'}</span></div>`
+    + `<p class="rs-sub num">${r.share.toFixed(1)}% of the portfolio · <span class="pv">${usd(r.value)}</span> · ${usd(r.price)} a share${fund ? ` · read from the bets on the ${esc(r.via)}, which it follows` : ''}</p>`
+    + `<div class="plot ah-mini" id="ahm-${sym}"></div>`
+    + `<p class="ah-line num">${AH_NAME[sp]} from now: between <b>${$p(a.lo)}</b> and <b>${$p(a.hi)}</b> two times in three, which is ${ahR(a.lo)} to ${ahR(a.hi)} from today’s price.</p>`;
+  // the priced range beside how the same span has ended in its own past, on one scale
+  const top = Math.min(Math.max(a.hi95, own ? own.hi : 0) * 1.04, a.hi95 * 2.4), bot = Math.max(0, Math.min(a.lo95, own ? own.lo95 : 1) * .97), at = v => clamp((v - bot) / (top - bot) * 100, 0, 100);
+  const bar = (name, q, c) => `<span>${name}</span><div class="t" style="--z:${at(1).toFixed(1)}%;--c:${c}"><i style="left:${at(q.lo95).toFixed(1)}%;width:${(at(q.hi95) - at(q.lo95)).toFixed(1)}%"></i><b style="left:${at(q.lo).toFixed(1)}%;width:${(at(q.hi) - at(q.lo)).toFixed(1)}%"></b></div><span class="v num">${ahR(q.lo)} to ${ahR(q.hi)}</span>`;
+  h += `<div class="ah-rng">${bar(r.priced ? 'Priced by the bets' : 'From its past year', a, 'var(--accent)')}${own ? bar(`How it went, since ${since}`, own, 'var(--neutral)') : ''}</div>`;
+  if (own && own.hi > a.hi * 1.15) h += `<p class="note">Its past sits higher because it holds the rise that brought ${fund ? 'the index' : 'the share'} here. ${r.priced ? 'The bets assume' : 'This range assumes'} no rise and no fall.</p>`;
+  if (!own) h += `<p class="note">${fund ? '' : `${esc(label(r.symbol))} has traded since ${r.since ? rsDay(r.since) : 'too recently'}: too short a past to say how ${AH_NAME[sp].toLowerCase()} in it usually ends.`}</p>`;
+  const rows = [['Ends lower than today', a.down, own?.down], [`Ends below what you paid (<span class="pv">${usd(r.avg, p2)}</span> a share)`, a.under, null],
+    ['Loses half or more', a.half, own?.half], ['Gains half or more', a.up50, own?.up50], ['Doubles or more', a.double, own?.double]];
+  if (a.target != null) rows.push([`Ends above the analysts’ average target (${usd(r.target, 0)})`, a.target, null]);
+  h += `<table class="ah-tab num"><thead><tr><th>${AH_NAME[sp]} from now</th><th>${r.priced ? 'Priced' : 'Drawn'}</th>${own ? `<th>Its past, since ${since}</th>` : ''}</tr></thead><tbody>`
+    + rows.map(([k, p, o]) => `<tr><td>${k}</td><td title="${ahIn(p)}">${ahPct(p)}</td>${!own ? '' : `<td class="${o == null ? 'none' : ''}"${o == null ? '' : ` title="${ahIn(o)}"`}>${o == null ? '—' : ahPct(o)}</td>`}</tr>`).join('') + '</tbody></table>';
+  const facts = [];
+  if (rep) facts.push(`<b>Report ${rep.estimate ? 'around' : 'on'} ${day(rep.t, { day: 'numeric', month: 'short' })}.</b> ${rep.move ? `The bets price a move of about <b>${rep.move.toFixed(1)}%</b> either way on the day.` : 'The bets on either side of it are too thin to read a move from.'}`
+    + (rep.n ? ` Its last ${rep.n === 1 ? 'report' : rep.n + ' reports'} moved it ${rep.usual.toFixed(1)}% on average${rep.n > 1 ? ` and ${rep.largest.toFixed(1)}% at most` : ''}.` : ''));
+  if (r.priced) { const near = r.swing.m1, far = r.swing.y1, wk = AH.kept?.filter(k => k[r.symbol]) || [], was = wk.length > 1 ? wk.findLast(k => (Date.parse(wk.at(-1).day) - Date.parse(k.day)) / 864e5 >= 5) : null;
+    facts.push(`<b>Swing.</b> The month ahead is priced at ${near.toFixed(0)}% a year and the year ahead at ${far.toFixed(0)}%.${r.past ? ` ${r.days < 240 ? 'Since it began trading' : 'Over the past year'} it swung ${r.past.toFixed(0)}%.` : ''}`
+      + (near > far * 1.15 ? ' The near weeks are priced rougher than the long run.' : near < far * .87 ? ' The near weeks are priced calmer than the long run.' : '')
+      + (was ? ` A week ago the month ahead was priced at ${was[r.symbol][0].toFixed(0)}%.` : '')); }
+  if (cov) { const c = f => cov.cost.find(x => x.below === f)?.pct;
+    facts.push(`<b>What the risk costs.</b> Being paid for any fall beyond 20% until ${day(cov.t, { day: 'numeric', month: 'short', year: 'numeric' })} would cost about <b>${c(20).toFixed(1)}%</b> of the holding today, <span class="pv">${usd(r.value * c(20) / 100)}</span> on yours. Beyond 10% it is ${c(10).toFixed(1)}%, beyond 30% ${c(30).toFixed(1)}%. That is what others charge to carry the risk you are carrying.`); }
+  if (!r.priced) facts.push('No options trade on it where Folio can see them, so this range is drawn from how it swung over the past year. It carries nobody’s bet.');
+  else if (r.reach < days - 20) facts.push(`Its options reach ${ahSpanOf(r.reach)} out. Past that, the last swing they price is carried on.`);
+  h += `<ul class="ah-facts num">${facts.map(x => `<li>${x}</li>`).join('')}</ul>`
+    + `<div class="ah-foot"><button class="mini" type="button" data-act="chart" data-sym="${sym}">${ic('trend', 13)}Chart</button>${fund ? '' : `<button class="mini" type="button" data-act="inside" data-sym="${sym}">${ic('pie', 13)}Look inside</button>`}<button class="mini" type="button" data-act="why" data-sym="${sym}">${ic('tick', 13)}Reasons</button></div></section>`;
+  return h;
+}
+function renderAhead() {
+  if (view !== 'ahead' || !S) return;
+  const d = AH, hide = on => { $('ahBody').hidden = on; $('ahShareCard').hidden = on; $('ahRecCard').hidden = on || !d?.record; $('ahNote').hidden = on; };
+  if (!d || d.empty) {
+    hide(true); put($('ahList'), ''); put($('ahSide'), ''); put($('ahTag'), '');
+    return put($('ahSay'), d?.empty ? '<p class="ah-head">Nothing to look ahead from yet.</p><p>Record a buy, and this page shows where the prices of bets put it over the coming week to two years.</p>'
+      : ahErr ? `<div class="err">${esc(ahErr)}</div>` : `<p class="ah-wait"><i class="spin"></i>Reading what the bets on your holdings cost today…</p>`);
+  }
+  hide(false);
+  const sp = ahSp(), a = d.at[sp], y = d.at.y1, dp = d.total < 300 ? 2 : 0, m = v => `<span class="pv">${usd(v, dp)}</span>`;
+  const at = Math.max(0, ...d.holdings.map(r => r.at_time || 0)), live = d.holdings.some(r => r.live);
+  put($('ahTag'), !at ? '' : live ? `Bets as they stand, ${new Date(at * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : `Bets as they stood at the close on ${day(at)}`);
+  const plan = d.plan?.vol, sw = y ? Math.round(y.swing) : null;
+  put($('ahSay'), `<p class="ah-head">${AH_NAME[sp]} from now, the bets on what you hold put your portfolio between ${m(a.lo)} and ${m(a.hi)}, two times in three.</p>`
+    + `<p class="num">Nineteen times in twenty it is between ${m(a.lo95)} and ${m(a.hi95)}. Today it is worth ${m(d.total)}. This counts what you hold today and no new money.</p>`
+    + `<p class="num">That is a swing of <b>${a.swing.toFixed(0)}% a year</b>${d.pastSwing ? `; over the past year the same holdings swung ${d.pastSwing.toFixed(0)}%` : ''}.`
+    + (plan != null && sw && Math.abs(plan - sw) >= 3 ? ` Your plan assumes ${(+plan).toFixed(0)}% a year, and the bets price ${sw}% for the year ahead. <button class="mini" type="button" data-act="plan" data-vol="${sw}">Use ${sw}% in the plan</button>` : '') + '</p>'
+    + (d.unpriced.length ? `<p class="num">No options trade on ${esc(words(d.unpriced.map(label)))}, so ${d.unpriced.length > 1 ? 'their part is' : 'its part is'} drawn from the past year’s swings.</p>` : ''));
+  put($('ahSide'), `<h3>What is being read</h3><p>An option is a bet that a price will be above or below some level on a set date. What people pay for those bets today says how wide a range they think likely by then.</p>`
+    + `<p>Folio reads that range for each thing you hold and puts them together, letting them move with each other as they have over the past year.</p>`
+    + `<p>The bets say <b>how far</b>, not <b>which way</b>. The middle of every range is today’s price carried forward at what a bond pays.</p>`);
+  put($('ahSpans'), d.spans.filter(s => d.at[s.key]).map(s => `<button type="button" data-span="${s.key}" aria-pressed="${s.key === sp}">${AH_TAB[s.key]}</button>`).join(''));
+  put($('ahKeys'), `<span><i class="key" style="border-color:var(--text)"></i>So far</span><span><i class="key band" style="background:color-mix(in srgb, var(--accent) 42%, transparent)"></i>2 times in 3</span><span><i class="key band" style="background:color-mix(in srgb, var(--accent) 16%, transparent)"></i>19 times in 20</span><span><i class="key dashed" style="border-color:var(--accent)"></i>Middle</span>`);
+  const ch = a.chances, long = ahDays(sp) > 60;
+  const tiles = [d.put > 0 && ch.put != null ? ['fell', `Below the ${m(d.put)} you put in`, ch.put] : null,
+    long ? ['fell', 'Down a quarter or more', ch.down25] : ['fell', 'Down a tenth or more', ch.down10], long ? ['fell', 'Down by half or more', ch.down50] : ['fell', 'Down a quarter or more', ch.down25],
+    long ? ['rose', 'Up a quarter or more', ch.up25] : ['rose', 'Up a tenth or more', ch.up10], long ? ['rose', 'Up by half or more', ch.up50] : ['rose', 'Up a quarter or more', ch.up25],
+    long ? ['rose', 'Doubled or more', ch.up100] : ['rose', 'Up by half or more', ch.up50]].filter(Boolean);
+  put($('ahOdds'), tiles.map(([t, k, p]) => `<div class="ah-odd ${t}"><div class="k">${k}</div><div class="v">${ahPct(p)}</div><div class="s">${ahIn(p)}</div><div class="m"><i style="width:${(p * 100).toFixed(1)}%"></i></div></div>`).join(''));
+
+  // who carries the range
+  const sh = d.shares[sp] || {}, rs = d.holdings.map(r => ({ r, money: r.share, rng: sh[r.symbol] })).filter(x => x.rng != null), mx = Math.max(1, ...rs.flatMap(x => [x.money, x.rng]));
+  const top = [...rs].sort((p, q) => q.rng - p.rng)[0], calm = [...rs].sort((p, q) => p.rng / p.money - q.rng / q.money)[0];
+  put($('ahShareTag'), `${AH_TAB[sp]} out`);
+  put($('ahShare'), (top ? `<p class="mk-say num" style="margin-top:0"><b>${esc(label(top.r.symbol))}</b> is ${top.money.toFixed(0)}% of your money and carries <b>${top.rng.toFixed(0)}%</b> of the range.`
+      + (calm && calm !== top && calm.rng < calm.money * .8 ? ` ${esc(label(calm.r.symbol))} is ${calm.money.toFixed(0)}% of the money and ${Math.max(0, calm.rng).toFixed(0)}% of the range.` : '')
+      + (d.cash / d.total > .01 ? ` Cash is ${(d.cash / d.total * 100).toFixed(0)}% and carries none.` : '') + '</p>' : '')
+    + `<div class="ah-rows num">${rs.map(x => `<div class="ah-row"><span class="n">${esc(label(x.r.symbol))}</span><div class="t"><i style="width:${(x.money / mx * 100).toFixed(1)}%;background:var(--neutral)"></i></div><span class="v">${x.money.toFixed(0)}% of the money</span>`
+      + `<div class="t"><i style="width:${(Math.max(0, x.rng) / mx * 100).toFixed(1)}%;background:var(--accent)"></i></div><span class="v">${Math.max(0, x.rng).toFixed(0)}% of the range</span></div>`).join('')}</div>`
+    + d.bets.map(b => { const g = b.at[sp], many2 = b.members.length > 1; return !g ? '' : `<p class="mk-say num"><b>${esc(b.name)}</b> (${esc(b.members.map(label).join(', '))}), a bet you hold on purpose, ${many2 ? 'are' : 'is'} ${(b.value / d.total * 100).toFixed(0)}% of the portfolio. `
+      + `${AH_NAME[sp]} from now the bets put ${many2 ? 'them' : 'it'} between ${m(g.lo)} and ${m(g.hi)} two times in three, ${ahR(g.lo / b.value)} to ${ahR(g.hi / b.value)}${g.half >= .005 || g.double >= .005 ? `, with a chance of ${ahPct(g.half)} of losing half and ${ahPct(g.double)} of doubling` : ''}.</p>`; }).join(''));
+
+  // how such ranges have held
+  const rc = d.record;
+  if (rc) {
+    const seg = (c, v, t) => `<span class="${c}" style="flex:${v.toFixed(1)}" title="${t}: ${v.toFixed(0)} times in 100">${v >= 5 ? v.toFixed(0) : ''}</span>`, dd = s => rsDay(s);
+    put($('ahRecTag'), `S&P 500, each trading day since ${rc.since.slice(0, 4)}`);
+    put($('ahRec'), `<p class="ah-big num">Inside the range ${rc.inside.toFixed(0)} times in 100 <span>where the prices say 68</span></p>`
+      + `<div class="ah-keys"><span><i class="sw lo"></i>Ended below the range</span><span><i class="sw in"></i>Inside it</span><span><i class="sw hi"></i>Above it</span></div>`
+      + `<div class="ah-rec num"><div class="r"><span>What was priced</span><div class="t">${seg('lo', 16, 'Below')}${seg('in', 68, 'Inside')}${seg('hi', 16, 'Above')}</div></div>`
+      + `<div class="r"><span>What followed</span><div class="t">${seg('lo', rc.below, 'Below')}${seg('in', rc.inside, 'Inside')}${seg('hi', rc.above, 'Above')}</div></div></div>`
+      + `<p class="mk-say num">On every trading day since ${rc.since.slice(0, 4)}, the options on the S&amp;P 500 priced a range for the month ahead, the same two-in-three range this page draws. The index ended the month inside it <b>${rc.inside.toFixed(0)} times in 100</b>. It fell out of the bottom ${rc.below.toFixed(0)} times and out of the top ${rc.above.toFixed(0)}, where the prices allow for 16 each.</p>`
+      + `<p class="mk-say num">Bets cost more than what tends to happen, because people pay to be protected: over those years the priced swing averaged ${rc.priced.toFixed(0)}% a year and what followed averaged ${rc.followed.toFixed(0)}%. So read the ranges here as a little wide, most of all on the way down.</p>`
+      + `<p class="mk-say num">And a range is no wall. Between ${dd(rc.far.from)} and ${dd(rc.far.to)} the bets priced about ${Math.abs(rc.far.priced).toFixed(0)}% either way, and the index ${rc.far.moved < 0 ? 'fell' : 'rose'} ${Math.abs(rc.far.moved).toFixed(0)}%.</p>`);
+  }
+  const k = [d.asOf, sp, cur, (fx() || 0).toFixed(3)].join('|');
+  const fresh = put($('ahList'), d.holdings.map(r => ahCard(r, sp)).join(''));
+  if (fresh || k !== ahKey) {
+    ahKey = k;
+    if (ahIntro) { ahIntro = false; ahH = Math.min(7, ahDays(sp)); ahDrawAll(); ahGlideTo(ahDays(sp), ahH, 900); }
+    else { if (!ahGlide) ahH = ahDays(sp); ahDrawAll(); }
+  }
+  if (ahGo) {
+    const el = document.getElementById('ah-' + ahGo); ahGo = '';
+    if (el) { el.scrollIntoView({ block: 'start', behavior: 'smooth' }); el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash'); }
+  }
+}
+new ResizeObserver(() => { if (view === 'ahead' && AH && !AH.empty && !ahGlide) ahDrawAll(); }).observe($('ahFan'));
+$('ahead').addEventListener('click', async e => {
+  const s = e.target.closest('[data-span]'); if (s) return ahSet(s.dataset.span);
+  const b = e.target.closest('[data-act]'); if (!b) return;
+  const act = b.dataset.act, sym = b.dataset.sym;
+  if (act === 'inside') inOpen(sym);
+  else if (act === 'why') rsOpen(sym);
+  else if (act === 'chart') { go('overview'); show(sym); }
+  else if (act === 'plan') {
+    try { const r = await post('/api/plan', { vol: +b.dataset.vol }, 'PUT'); S.plan = r.plan; if (P) P.vol = r.plan.vol; AH.plan.vol = r.plan.vol; toast(`The plan now assumes a swing of ${b.dataset.vol}% a year`); renderAhead(); }
+    catch (err) { toast(err.message, true); }
+  }
+});
+
 // ================= reasons: why you own each thing, and whether it still holds =================
 // RS: what /api/reasons sends. rsEdit: the holding whose reason is being written. rsOwn: the holding getting a check in your own words.
 let rsAt = 0, rsBusy = false, rsErr = '', rsEdit = '', rsOwn = '', rsPoll = null,
@@ -6067,7 +6432,7 @@ const lnHold = (f, key, text, extra = []) => lnBars([...f.pos.filter(p => p[key]
 const LN_CH = [['What you own', ['share', 'fraction', 'cap', 'fund', 'overlap']], ['What it is worth', ['paper', 'price', 'pe', 'dividend', 'earnings', 'analysts']],
   ['Inside a company', ['margins', 'earn', 'expects', 'bank', 'owners', 'ride']],
   ['How it moves', ['swing', 'beta', 'together', 'concentration', 'fall', 'currency']], ['How you buy', ['averaging', 'costs', 'benchmark', 'rebalance', 'selling', 'record']],
-  ['Time', ['patience', 'corrections', 'bestdays', 'compound', 'single']], ['Reading the market', ['vix', 'rates', 'sectors']]];
+  ['Time', ['patience', 'corrections', 'bestdays', 'compound', 'single']], ['Reading the market', ['vix', 'rates', 'sectors', 'range', 'cover']]];
 // when your entries first showed each thing, and what is said while they have not
 const LN_MET = {
   share: ['the day of your first buy', 'record a buy and this one fills in'], past: ['since Folio read your older trading', 'Folio has not been given your older trading'], company: ['the day you first bought a single company', 'you hold no single company yet'], fraction: ['your first buy of part of a share', 'so far you have only bought whole shares'],
@@ -6078,7 +6443,7 @@ const LN_MET = {
   repeat: ['the first time you bought something again', 'you have not bought the same thing twice yet'], target: ['since you set a target mix', 'you have not set a target mix'],
   sale: ['your first sale', 'you have not sold anything'],
 };
-const LN_PAGE = { overview: 'the Overview', journey: 'Journey', next: 'Next', markets: 'Markets', analysis: 'Analysis', plan: 'Plan', lab: 'the Lab', learn: 'this page', inside: 'Inside', reasons: 'Reasons' };
+const LN_PAGE = { overview: 'the Overview', journey: 'Journey', next: 'Next', markets: 'Markets', analysis: 'Analysis', plan: 'Plan', lab: 'the Lab', learn: 'this page', inside: 'Inside', reasons: 'Reasons', ahead: 'Ahead' };
 
 // each lesson: a line for the path (tease), the idea, the same idea in your own figures (you), a caution (mind), where Folio shows it (go), and a question to take further (ask)
 const lin = f => (f.inside?.rows || []).filter(r => r.kind === 'company'), lnInside = '<p>The companies’ own accounts aren’t answering right now. This fills in when they do.</p>';
@@ -6391,6 +6756,29 @@ const LN_L = {
       return `<p>Your companies sit in <b>${Object.keys(by).length} of the 11</b> sectors: ${words(Object.entries(by).map(([s, a]) => `${esc(low1(nm(s)))} (${esc(a.join(', '))})`))}.${lfn(f).some(p => p.tracks) ? ' The S&amp;P 500 fund holds all eleven.' : ''}</p>`
         + (best && worst && best !== worst && best.pct !== worst.pct ? `<p>In the last session ${esc(low1(best.name))} did best (${pct(best.pct)}) and ${esc(low1(worst.name))} ${worst.pct > 0 ? 'least well' : 'worst'} (${pct(worst.pct)}).</p>` : ''); },
     go: ['markets', 'See which parts moved', 'mkSecCard'], ask: 'Which sectors am I exposed to, and which am I missing entirely?' },
+  range: {
+    tease: () => { const a = AH?.at?.y1; return a ? `A year out: ${ahR(a.lo / AH.total)} to ${ahR(a.hi / AH.total)}, two times in three` : 'How wide a range the bets put on a price'; },
+    idea: ['An option is a bet that a price will be above or below some level on a set date. People pay for those bets every day, at many levels and for many dates, so together the prices say how wide a range they think likely by each date.',
+      'The bets say how far, not which way. Whoever sells one can cover themselves by holding the share, so its price carries no view on direction: the middle of the range is today’s price carried forward at what a bond pays. What the prices do carry is how much movement people will pay to be covered against.'],
+    you: () => { const d = AH, a = d?.at?.y1; if (!a) { if (!d && !ahBusy) loadAhead(); return d?.empty ? '' : '<p>Folio is reading the bets on your holdings. This fills in when it has them.</p>'; }
+      const hs = d.holdings.filter(r => r.priced);
+      return `<p>A year from now, the bets on what you hold put your portfolio between ${lm(a.lo, 0)} and ${lm(a.hi, 0)} two times in three, from ${lm(d.total, 0)} today. One time in three it ends outside that.</p>`
+        + (hs.length ? `<p>The swing each holding is priced for over the coming year, beside how it swung over the past one:</p>` + lnBars(hs.map(r => ({ k: esc(label(r.symbol)), v: r.swing.y1, t: p1(r.swing.y1, 0), sub: r.past ? `${p1(r.past, 0)} past year` : '', mark: r.past, sw: colors[r.symbol], col: colors[r.symbol] })), Math.max(...hs.flatMap(r => [r.swing.y1, r.past || 0])) * 1.05) : ''); },
+    mind: 'A range is not a forecast and not a wall. Bets are priced a little wider than what has tended to happen, because people pay to be protected, and now and then a price goes far outside its range.',
+    go: ['ahead', 'See the range for each holding'], ask: 'What do option prices say about my holdings, and how much weight should I give them?' },
+  cover: {
+    tease: () => { const r = AH?.holdings?.find(x => x.cover && !x.via), c = r?.cover.cost.find(x => x.below === 20); return c ? `Cover on ${label(r.symbol)}: about ${p1(c.pct)} a year` : 'What others charge to carry a risk'; },
+    idea: ['A put option pays out when a price ends below some level, so it works as insurance on a share: for a fee, someone else takes any fall beyond that level until a date. The fee is set by people with their own money at stake, which makes it a fair reading of what the risk is worth to others.',
+      'Insurance costs more than the losses it covers on average, or nobody would sell it. Holding a share without cover means carrying that risk yourself, which is part of what an owner is paid for over time.'],
+    you: () => { const d = AH; if (!d?.holdings) { if (!d && !ahBusy) loadAhead(); return d?.empty ? '' : '<p>Folio is reading the bets on your holdings. This fills in when it has them.</p>'; }
+      const hs = d.holdings.filter(r => r.cover).map(r => ({ r, c: r.cover.cost.find(x => x.below === 20).pct })), sum = hs.reduce((t, x) => t + x.r.value * x.c / 100, 0), rc = d.record;
+      if (!hs.length) return '';
+      return `<p>What it would cost today to be paid for any fall beyond 20% in each holding, for about a year:</p>`
+        + lnBars(hs.map(({ r, c }) => ({ k: esc(label(r.symbol)), v: c, t: p1(c), sub: `<span class="pv">${usd(r.value * c / 100)}</span> on yours`, sw: colors[r.symbol], col: colors[r.symbol] })))
+        + `<p>Covering all of them that way would cost about ${lm(sum)} for the year, ${p1(sum / d.total * 100)} of the portfolio.</p>`
+        + (rc ? `<p>How dear is that? Since ${rc.since.slice(0, 4)} the S&amp;P 500 has ended a month inside the range its options priced <b>${rc.inside.toFixed(0)} times in 100</b>, where the prices imply 68. The priced swing averaged ${rc.priced.toFixed(0)}% a year; what followed averaged ${rc.followed.toFixed(0)}%.</p>` : ''); },
+    mind: 'This is a way to see what a risk is priced at, not a suggestion to buy options. One contract covers a hundred shares, the fee is gone when nothing happens, and the cover has to be bought again when it runs out.',
+    go: ['ahead', 'See what cover costs on each holding'], ask: 'What does the price of insurance on my holdings tell me about the risk I am carrying?' },
 };
 
 const lnList = () => LN ? LN_CH.flatMap(([ch, ids]) => ids.map(id => ({ ...LN.lessons.find(l => l.id === id), ch }))).filter(l => l.id && LN_L[l.id]) : [];
@@ -6596,7 +6984,7 @@ $('lnRuleForm').onsubmit = e => { e.preventDefault(); const r = $('lnRule').valu
 // a small "?" on cards elsewhere: the lesson behind the figure, with your numbers, where you are looking
 const LN_AT = { holdCard: 'paper', calCard: 'earnings', rrCard: 'swing', riskCard: 'concentration', corrCard: 'together', ddCard: 'fall', stressCard: 'corrections', secCard: 'sectors', mktCard: 'sectors', goalCard: 'compound', mixCard: 'rebalance',
   mkOddCard: 'swing', mkFearCard: 'vix', mkSecCard: 'sectors', mkCurveCard: 'rates', clockCard: 'price', labCard: 'benchmark', jLotCard: 'averaging', nxBetCard: 'concentration', nxHabitCard: 'averaging', nxRoadCard: 'rebalance',
-  inAllCard: 'earn', inOwnAllCard: 'overlap', inSecAllCard: 'sectors', inMoneyCard: 'margins', inPriceCard: 'expects', inBankCard: 'bank', inOwnCard: 'owners', inRideCard: 'ride', inRepCard: 'earnings', inFitCard: 'together', inTopCard: 'fund' };
+  inAllCard: 'earn', inOwnAllCard: 'overlap', inSecAllCard: 'sectors', inMoneyCard: 'margins', inPriceCard: 'expects', inBankCard: 'bank', inOwnCard: 'owners', inRideCard: 'ride', inRepCard: 'earnings', inFitCard: 'together', inTopCard: 'fund', ahTop: 'range', ahRecCard: 'cover' };
 for (const [card, id] of Object.entries(LN_AT)) $(card)?.querySelector('h2')?.insertAdjacentHTML('beforeend', `<button class="lrn" type="button" data-lrn="${id}" title="What is this? The idea behind it, in your own figures" aria-label="What is this?" aria-expanded="false">${ic('help', 15)}</button>`);
 let lnPopBtn = null;
 function lnPopClose() { $('lnPop').hidden = true; lnPopBtn?.setAttribute('aria-expanded', 'false'); lnPopBtn = null; }
