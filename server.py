@@ -34,7 +34,7 @@ try:
 except Exception:  # no time zone database on this system
     NY = timezone(timedelta(hours=-5))
 
-VERSION = "15.0"
+VERSION = "15.1"
 ROOT = Path(__file__).resolve().parent
 DATA = Path(os.environ.get("FOLIO_DATA", ROOT / "data" / "portfolio.json"))
 PORT = int(os.environ.get("FOLIO_PORT", "8791"))
@@ -5216,7 +5216,7 @@ def _smile(opts, spot, T, carry, at, now):
 
 def _surface(symbol):
     """Every date worth reading for one symbol: the swing priced for each and the range it stands for. Kept twenty minutes while the
-    market trades and half an hour when it doesn't."""
+    market trades and half an hour when it doesn't, except that a reading from before the bell is not kept once the session has opened."""
     opt = OPTIONS_OF.get(symbol, symbol)
 
     def make():
@@ -5255,6 +5255,10 @@ def _surface(symbol):
     with _cache_lock:
         hit = _cache.get(("surface", symbol))
     ttl = 1200 if not hit or hit[1].get("live") else 1800
+    ny = datetime.now(NY)
+    if hit and not hit[1].get("live") and ny.weekday() < 5 and (9, 40) <= (ny.hour, ny.minute) < (16, 0) \
+            and hit[0] < ny.replace(hour=9, minute=40, second=0, microsecond=0).timestamp():
+        ttl = 0  # read before the bell: the session has opened since, so read again rather than wait the half hour out
     try:
         return cached(("surface", symbol), ttl, make)
     except Bad:

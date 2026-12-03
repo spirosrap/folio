@@ -193,6 +193,7 @@ td.fl-up { animation: flup .8s ease-out; } td.fl-down { animation: fldn .8s ease
 .st .k { font-size: 11px; color: var(--text-3); letter-spacing: .02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .st .v { font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .st .s { font-size: 11px; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.st .v:has(.rg) { white-space: normal; } .st .rg span { white-space: nowrap; }
 .about { font-size: 13px; color: var(--text-2); margin: 12px 0 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .about b { color: var(--text); font-weight: 600; }
 .about a { color: var(--accent); text-decoration: none; }
@@ -3239,8 +3240,10 @@ function renderStats() {
         + (p.dividends > 0.004 ? st('Dividends received', `<span class="pv">${usd(p.dividends)}</span>`, '') : '');
     }
     if (D.open) out += st('Open', f(D.open), `prev close ${f(D.prevClose)}`);
-    if (D.dayLow && D.dayHigh) out += st('Day range', `${f(D.dayLow)} – ${f(D.dayHigh)}`, '');
-    if (D.wkLow && D.wkHigh) out += st('52-week range', `${f(D.wkLow)} – ${f(D.wkHigh)}`, `${pct((price / D.wkHigh - 1) * 100, 1)} from the high`);
+    // a range of prices in the thousands is told without the cents, so both ends fit the tile; if they still don't, the second goes below
+    const span = (lo, hi) => { const d = n => lo * u.k >= 1000 ? 0 : dec(n); return `<span class="rg"><span>${u.fmt(lo * u.k, d(lo))} –</span> <span>${u.fmt(hi * u.k, d(hi))}</span></span>`; };
+    if (D.dayLow && D.dayHigh) out += st('Day range', span(D.dayLow, D.dayHigh), '');
+    if (D.wkLow && D.wkHigh) out += st('52-week range', span(D.wkLow, D.wkHigh), `${pct((price / D.wkHigh - 1) * 100, 1)} from the high`);
     if (D.volume) out += st('Volume', compact(D.volume), D.avgVolume ? `${(D.volume / D.avgVolume).toFixed(1)}× the usual` : '', 'Shares traded today, against the three-month daily average.');
     if (D.marketCap) out += st('Market value', (D.currency === 'USD' ? '$' : '') + compact(D.marketCap), D.type === 'EQUITY' ? 'all shares together' : '');
     if (D.pe) out += st('P/E ratio', D.pe.toFixed(1), D.forwardPe ? `${D.forwardPe.toFixed(1)} on forecast profit` : '', 'Share price divided by the past year’s profit per share.');
@@ -3252,7 +3255,7 @@ function renderStats() {
     if (D.sector || D.about) about = (D.sector ? `<b>${esc(D.sector)}${D.industry ? ' · ' + esc(D.industry) : ''}.</b> ` : '') + esc(D.about || '')
       + (D.website ? ` <a href="${esc(D.website)}" target="_blank" rel="noopener noreferrer">${esc(D.website.replace(/^https:\/\/(www\.)?/, '').replace(/\/$/, ''))}</a>` : '');
   }
-  if ($('stats')._h !== out) { $('stats').innerHTML = out; $('stats')._h = out; $('stats').parentNode.classList.toggle('few', $('stats').children.length <= 6); }  // a short list needs only two columns
+  if ($('stats')._h !== out) { $('stats').innerHTML = out; $('stats')._h = out; $('stats').closest('.chart-body').classList.toggle('few', $('stats').children.length <= 6); }  // a short list needs only two columns
   if ($('about')._h !== about) { $('about').innerHTML = about; $('about')._h = about; }
   renderSide();
 }
