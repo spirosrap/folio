@@ -2159,7 +2159,7 @@ body[data-mood="down"] #wall::before { --mood: color-mix(in srgb, var(--down) 14
       <div class="ch"><h2>The rulebook</h2><span class="tag" id="rlBookTag"></span></div>
       <div id="rlBook"></div>
     </section>
-    <p class="note" id="rlNote" hidden>Sizes are shares of the whole portfolio at the latest prices, cash included. The room your rules leave together counts a portfolio fully invested in what you hold and what your target mix names. The trades are worked out at the latest prices and at your average cost; Folio never places an order, it only records the ones you make. None of this is advice.</p>
+    <p class="note" id="rlNote" hidden>Sizes are shares of the whole portfolio at the latest prices, cash included. The room your rules leave together counts a portfolio fully invested in what you hold and what your target mix names. The trades are worked out at the latest prices, a sale set against the oldest shares you bought; Folio never places an order, it only records the ones you make. None of this is advice.</p>
   </div>
 
   <div class="page" id="reasons">
@@ -2650,6 +2650,8 @@ const sign = n => n > 0.004 ? '+' : n < -0.004 ? '−' : '';
 const sgn = n => sign(n) + usd(Math.abs(n));
 const pct = (n, d = 2) => sign(n) + Math.abs(n).toFixed(d) + '%';
 const cls = n => n > 0.004 ? 'up' : n < -0.004 ? 'down' : 'flat';
+// a holding's gain on paper as a broker shows it: measured in the currency it is priced in, then put in dollars at today's rate. "rate" is what the exchange rate has added or taken since you bought
+const paper = p => { const base = p.ownCost && p.fx ? p.ownCost * p.fx : p.cost, pl = p.value - base; return { pl, base, pct: base ? pl / base * 100 : 0, rate: p.pl - pl }; };
 const arrow = n => n > 0.004 ? '▲' : n < -0.004 ? '▼' : '•';
 const qty = n => +n.toFixed(6) + '';
 const dec = n => Math.abs(n) >= 1 ? 2 : Math.abs(n) >= 0.01 ? 4 : 8;  // decimals a price of this size needs
@@ -2839,9 +2841,10 @@ function render() {
 
   const ret = S.total - S.deposited, booked = S.realized + S.dividends, pk = I?.peak;
   const dd = pk?.now ? Math.min(0, (S.total / pk.now - 1) * 100) : null;
+  const pp = S.positions.map(paper), gPl = pp.reduce((a, g) => a + g.pl, 0), gBase = pp.reduce((a, g) => a + g.base, 0), gRate = S.pl - gPl;
   $('tiles').innerHTML = [
-    ['Total return', `<span class="pv ${cls(ret)}">${sgn(ret)}</span>`, S.deposited > 0.005 ? `<span class="${cls(ret)}">${arrow(ret)} ${pct(ret / S.deposited * 100)}</span> <span class="flat">of deposits</span>` : '<span class="flat">gains, sells and dividends</span>', 'Everything you have made or lost: the portfolio’s value minus what you put in (deposits less withdrawals), and that as a share of what you put in.'],
-    ['Invested', `<span class="pv">${usd(S.invested)}</span>`, `<span class="flat pv">cost ${usd(S.cost)}</span>`, 'What your holdings are worth now, and what you paid for them.'],
+    ['Total return', `<span class="pv ${cls(ret)}">${sgn(ret)}</span>`, S.deposited > 0.005 ? `<span class="${cls(ret)}">${arrow(ret)} ${pct(ret / S.deposited * 100)}</span> <span class="flat">of deposits</span>` : '<span class="flat">gains, sells and dividends</span>', 'Everything you have made or lost: the portfolio’s value minus what you put in (deposits less withdrawals), and that as a share of what you put in. It adds up the gain on what you hold (the Return column below), what sales and dividends have settled, and what the exchange rate has done to holdings priced in another currency.'],
+    ['Invested', `<span class="pv">${usd(S.invested)}</span>`, S.positions.length ? `<span class="${cls(gPl)}">${arrow(gPl)} ${pct(gBase ? gPl / gBase * 100 : 0)} · <span class="pv">${sgn(gPl)}</span></span>` : `<span class="flat pv">cost ${usd(S.cost)}</span>`, `What your holdings are worth now, and the gain or loss on them against the ${dollars(S.cost)} they cost. This is the figure a broker’s app shows for the account: a sale is set against the oldest shares you bought, and a holding priced in another currency is measured in that currency.${Math.abs(gRate) >= 0.005 ? ` The exchange rate since you bought has ${gRate < 0 ? 'taken' : 'added'} a further ${dollars(Math.abs(gRate))}.` : ''}`],
     ['Cash', `<span class="pv">${usd(S.cash)}</span>`, `<span class="flat">${S.total ? (S.cash / S.total * 100).toFixed(1) : '0.0'}% of portfolio</span>`, ''],
     ['Realised', `<span class="pv ${cls(booked)}">${sgn(booked)}</span>`, `<span class="flat">${S.dividends > 0.004 ? `incl. <span class="pv">${usd(S.dividends)}</span> dividends` : 'sells and dividends'}</span>`, 'Profit already banked: gains on shares you sold, plus dividends received.'],
     ['From the peak', dd == null ? '—' : dd > -0.005 ? 'At the high' : `<span class="down">${pct(dd)}</span>`, pk ? `<span class="flat">high <span class="pv">${usd(pk.now ?? pk.v, 0)}</span> on ${day(pk.t)}</span>` : '<span class="flat">recording…</span>', 'How far the portfolio is below its high, deposits and withdrawals left out. The high is shown as it would stand with the money you have put in since.'],
@@ -2849,7 +2852,7 @@ function render() {
 
   const byValue = [...S.positions].sort((a, b) => b.value - a.value);
   const today = p => p.dayChange + p.extChange;
-  const SORTS = { symbol: p => p.symbol, dayPct: p => p.dayPct, today, value: p => p.value, plPct: p => p.plPct };
+  const SORTS = { symbol: p => p.symbol, dayPct: p => p.dayPct, today, value: p => p.value, plPct: p => paper(p).pct };
   const f = SORTS[sortKey] || SORTS.value;
   const ps = [...byValue].sort((a, b) => { const x = f(a), y = f(b); return (x < y ? -1 : x > y ? 1 : 0) * sortDir; });
   document.querySelectorAll('#holdCard th[data-sort]').forEach(th => th.dataset.sort === sortKey ? th.setAttribute('aria-sort', sortDir < 0 ? 'descending' : 'ascending') : th.removeAttribute('aria-sort'));
@@ -2870,7 +2873,7 @@ function render() {
      `<span class="pr">${usd(p.price)}</span>${p.ext === 'pre' ? '' : `<span class="sub mv ${cls(p.dayPct)}">${arrow(p.dayPct)} ${pct(p.dayPct)}</span>`}${p.ext ? `<span class="sub mv"><span class="tag">${p.ext === 'pre' ? 'Pre' : 'After'}</span> <span class="${cls(p.extPct)}">${arrow(p.extPct)} ${pct(p.extPct)}</span></span>` : ''}`,
      `<span class="pv ${cls(t)}">${sgn(t)}</span>`,
      `<span class="pv">${usd(p.value)}</span><span class="sub pv">${qty(p.qty)}<span class="hide-s"> × avg ${usd(p.avgCost)}</span><span class="only-s"> shares</span></span>`,
-     `<span class="pv ${cls(p.pl)}">${sgn(p.pl)}</span><span class="sub ${cls(p.pl)}">${arrow(p.pl)} ${pct(p.plPct)}</span>`,
+     (g => `<span class="pv ${cls(g.pl)}"${Math.abs(g.rate) >= 0.005 ? ` title="Measured in ${esc(p.cur)}, the currency it is priced in, as a broker shows it. Counted in the dollars you paid it is ${sgn(p.pl)} (${pct(p.plPct)}): the exchange rate has ${g.rate < 0 ? 'taken' : 'added'} ${usd(Math.abs(g.rate))} since you bought."` : ''}>${sgn(g.pl)}</span><span class="sub ${cls(g.pl)}">${arrow(g.pl)} ${pct(g.pct)}</span>`)(paper(p)),
      rng(p.dayLow, p.dayHigh, p.reg), rng(p.wkLow, p.wkHigh, p.price),
      `${S.total ? (p.value / S.total * 100).toFixed(1) : '0.0'}%`,
      `<button class="mini" data-trade="${esc(p.symbol)}">Trade</button>`,
@@ -2884,7 +2887,7 @@ function render() {
   const ft = $('foot').rows[0].cells, tAll = S.dayChange + S.extChange;
   put(ft[3], `<span class="pv ${cls(tAll)}">${sgn(tAll)}</span>`);
   put(ft[4], `<span class="pv">${usd(S.invested)}</span>`);
-  put(ft[5], `<span class="pv ${cls(S.pl)}">${sgn(S.pl)}</span><span class="sub ${cls(S.pl)}">${arrow(S.pl)} ${pct(S.plPct)}</span>`);
+  put(ft[5], `<span class="pv ${cls(gPl)}" title="The gain or loss on what you hold now, against what it cost. A sale is set against the oldest shares you bought, and a holding priced in another currency is measured in that currency, as a broker shows it.${Math.abs(gRate) >= 0.005 ? ` The exchange rate since you bought has ${gRate < 0 ? 'taken' : 'added'} a further ${usd(Math.abs(gRate))}, which the total return above includes.` : ''}">${sgn(gPl)}</span><span class="sub ${cls(gPl)}">${arrow(gPl)} ${pct(gBase ? gPl / gBase * 100 : 0)}</span>`);
   put(ft[8], `${S.total ? (S.invested / S.total * 100).toFixed(1) : '0.0'}%`);
 
   const extra = S.watch.filter(w => !held(w.symbol)).map(w => w.symbol);
@@ -6592,7 +6595,7 @@ function rlWayH(key, mo) {
     const fxPct = w.exchange != null && other.length ? w.exchange / other.reduce((a, t) => a + t.usd, 0) * 100 : null, sw = swingOf(w.after);
     left = `<p class="rl-lead">${key === 'enough' ? 'The least trading that puts every rule right today. Each one is left about a point inside its limit, so the next small move in prices does not undo it.' : 'Every holding brought to the share your target mix gives it, today.'}</p>
       <ul class="rl-trades">${w.trades.map(t => `<li><span class="rl-side ${t.side}">${t.side === 'sell' ? 'Sell' : 'Buy'}</span><div><b>${t.all ? 'all ' : ''}<span class="pv">${+t.qty.toFixed(4)}</span> ${esc(rlName(t.symbol))}</b><span class="rl-sub num">about <span class="pv">${t.native != null ? `${money(t.native, 2, t.cur)} (${usd(t.usd)})` : usd(t.usd)}</span> at ${t.native != null ? money(t.native / t.qty, 2, t.cur) : usd(t.price)}${t.gain != null ? ` · settles a ${t.gain >= 0 ? 'gain' : 'loss'} of <span class="pv">${usd(Math.abs(t.gain))}</span>` : ''}</span></div><button class="mini" type="button" data-rec="${esc(t.symbol)}" data-side="${t.side}" data-qty="${t.qty.toFixed(4)}" title="Once you have placed it with your broker, open it here to record the real fill">Record</button></li>`).join('')}</ul>
-      <ul class="rl-costs">${sells.length ? `<li>${sells.length > 1 ? 'The sales' : 'The sale'} would settle a ${w.gain >= 0 ? 'gain' : 'loss'} of <b class="pv">${usd(Math.abs(w.gain))}</b>, measured against your average prices. ${sale.gains ? esc(sale.gains) : 'Whether a gain is taxed depends on where you live; say where on the Learn page and Folio will tell you.'}</li>` : ''}
+      <ul class="rl-costs">${sells.length ? `<li>${sells.length > 1 ? 'The sales' : 'The sale'} would settle a ${w.gain >= 0 ? 'gain' : 'loss'} of <b class="pv">${usd(Math.abs(w.gain))}</b>, set against the oldest shares you bought, as a broker counts it. ${sale.gains ? esc(sale.gains) : 'Whether a gain is taxed depends on where you live; say where on the Learn page and Folio will tell you.'}</li>` : ''}
         ${w.levy > 0 ? `<li>A levy of ${+sale.levy}% on what is sold: about <span class="pv">${usd(w.levy)}</span>.</li>` : ''}
         ${fxPct != null ? `<li>Buying what is priced in another currency with dollars has cost you about ${fxPct.toFixed(2)}% lately: about <span class="pv">${usd(w.exchange)}</span> here. Paying from money already in that currency avoids it.</li>` : ''}
         ${w.exchangeUnknown.length ? `<li>Part of this is priced in ${esc(words([...new Set(w.exchangeUnknown)]))}, so your broker’s charge for changing money applies.</li>` : ''}

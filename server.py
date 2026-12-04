@@ -34,7 +34,7 @@ try:
 except Exception:  # no time zone database on this system
     NY = timezone(timedelta(hours=-5))
 
-VERSION = "16.0"
+VERSION = "16.1"
 ROOT = Path(__file__).resolve().parent
 DATA = Path(os.environ.get("FOLIO_DATA", ROOT / "data" / "portfolio.json"))
 PORT = int(os.environ.get("FOLIO_PORT", "8791"))
@@ -130,7 +130,9 @@ def save(doc, backup=False):
 
 
 def replay(txs):
-    """Average-cost replay. Returns (positions, cash, realized, deposited, dividends)."""
+    """Replay of the ledger. A sale uses up the oldest purchases first, as brokers count it. Returns (positions, cash, realized, deposited, dividends).
+
+    Each position keeps what is left of its purchases under "lots": shares, what one cost in dollars, and what one cost in the currency it was bought in."""
     pos, cash, realized, deposited, income, divs = {}, 0.0, 0.0, 0.0, 0.0, {}
     for t in sorted(txs, key=lambda t: t["date"]):  # stable: same-day keeps entry order
         kind, fee = t["type"], float(t.get("fee") or 0)
@@ -145,19 +147,29 @@ def replay(txs):
             income += t["amount"]
             divs[t["symbol"]] = divs.get(t["symbol"], 0.0) + t["amount"]
         elif kind == "buy":
-            p = pos.setdefault(t["symbol"], {"symbol": t["symbol"], "name": t.get("name") or t["symbol"], "qty": 0.0, "cost": 0.0})
+            p = pos.setdefault(t["symbol"], {"symbol": t["symbol"], "name": t.get("name") or t["symbol"], "qty": 0.0, "cost": 0.0, "lots": []})
+            nat = t.get("native") or {}
             p["qty"] += t["qty"]
             p["cost"] += t["qty"] * t["price"] + fee
+            p["lots"].append([t["qty"], t["price"] + fee / t["qty"], nat["price"] + (nat.get("fee") or 0) / t["qty"] if nat.get("price") else None, nat.get("currency")])
             cash -= t["qty"] * t["price"] + fee
         elif kind == "sell":
             p = pos.get(t["symbol"])
             if not p or t["qty"] > p["qty"] + 1e-9:
                 held = p["qty"] if p else 0
                 raise Bad(f"Can't sell {t['qty']:g} {t['symbol']} on {t['date']}: only {held:g} held then.")
-            avg = p["cost"] / p["qty"]
-            realized += t["qty"] * (t["price"] - avg) - fee
+            need, paid = t["qty"], 0.0
+            while need > 1e-12 and p["lots"]:
+                lot = p["lots"][0]
+                take = min(lot[0], need)
+                paid += take * lot[1]
+                lot[0] -= take
+                need -= take
+                if lot[0] < 1e-12:
+                    p["lots"].pop(0)
+            realized += t["qty"] * t["price"] - paid - fee
             p["qty"] -= t["qty"]
-            p["cost"] -= t["qty"] * avg
+            p["cost"] -= paid
             cash += t["qty"] * t["price"] - fee
             if p["qty"] < 1e-9:
                 del pos[t["symbol"]]
@@ -508,6 +520,8 @@ def state():
             "state": qt["state"] if qt else "closed", "time": qt and qt["time"],
             "fx": ((qt or {}).get("native") or {}).get("per"),  # live ticks arrive in the listing's own currency
             "fxPrev": ((qt or {}).get("native") or {}).get("prev"), "cur": ((qt or {}).get("native") or {}).get("currency"),
+            # what the shares still held cost in the currency they are priced in, where every one of them was bought in it: a broker measures the gain against this
+            "ownCost": sum(l[0] * l[2] for l in p["lots"]) if p["lots"] and all(l[2] and l[3] == ((qt or {}).get("native") or {}).get("currency") for l in p["lots"]) else None,
         })
         value += v
         cost += p["cost"]
@@ -5318,6 +5332,17 @@ def _rule_ways(r, st, doc):
     levy, fxc = home.get("levy") or 0.0, _exchange_cost(doc)
     q = quotes([k for k in keys if k not in pos], "1d")
     small = max(1.0, total * 0.001)
+    book = replay(doc["transactions"])[0]
+
+    def oldest(sym, shares):  # what the oldest shares still held cost, which is what a sale of that many would be set against
+        need, paid = shares, 0.0
+        for lot in book[sym]["lots"]:
+            take = min(lot[0], need)
+            paid += take * lot[1]
+            need -= take
+            if need <= 1e-12:
+                break
+        return paid
 
     def way(x, xc):
         trades = []
@@ -5333,7 +5358,7 @@ def _rule_ways(r, st, doc):
             row = {"symbol": k, "side": "buy" if usd > 0 else "sell", "usd": round(abs(usd), 2), "qty": round(abs(usd) / price, 6), "price": price,
                    "cur": cur, "native": round(abs(usd) / per, 2) if per and cur else None}
             if usd < 0 and p:
-                row["gain"] = round(-usd * (1 - p["avgCost"] / price), 2)
+                row["gain"] = round(-usd - oldest(k, -usd / price), 2)
                 row["all"] = -usd >= p["value"] - 0.005
             trades.append(row)
         trades.sort(key=lambda z: (z["side"] != "sell", -z["usd"]))
