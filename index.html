@@ -13,7 +13,7 @@
   document.documentElement.dataset.theme = t === 'light' || t === 'dark' ? t : matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
   let v = null; try { v = localStorage.getItem('folio-view'); } catch {}
   const h = /^#\/([a-z]+)/.exec(location.hash); if (h) v = h[1];  // a page named in the address wins: /#/inside, /#/inside/TSLA
-  document.documentElement.dataset.view = ['journey', 'next', 'markets', 'analysis', 'plan', 'lab', 'learn', 'inside', 'reasons', 'ahead'].includes(v) ? v : 'overview';
+  document.documentElement.dataset.view = ['journey', 'next', 'rules', 'markets', 'analysis', 'plan', 'lab', 'learn', 'inside', 'reasons', 'ahead'].includes(v) ? v : 'overview';
   let a = null; try { a = localStorage.getItem('folio-accent'); } catch {}
   if (['violet', 'rose', 'teal', 'orange'].includes(a)) document.documentElement.dataset.accent = a; })();
 </script>
@@ -1268,6 +1268,68 @@ body[data-mood="down"] #wall::before { --mood: color-mix(in srgb, var(--down) 14
 @media (min-width: 1100px) { .ah-top { grid-template-columns: minmax(0, 1fr) minmax(280px, 400px); } #ahShareCard { grid-column: span 5; } #ahRecCard { grid-column: span 7; } .ah-card { grid-column: span 6; } }
 
 /* ---- reasons: why you own each thing, and whether it still holds ---- */
+/* ================= 16.0: your rules, read together ================= */
+:root[data-view="rules"] #rules { display: grid; }
+.rl-top { display: grid; gap: 22px 44px; grid-template-columns: minmax(0, 1fr); }
+#rlSay p.rl-head { font-size: clamp(22px, 2.2vw, 30px); line-height: 1.2; font-weight: 620; letter-spacing: -.015em; margin: 0 0 12px; color: var(--text); }
+#rlSay p { font-size: 14.5px; line-height: 1.6; color: var(--text-2); margin: 0 0 9px; max-width: 76ch; } #rlSay p b { color: var(--text); font-weight: 600; }
+.rl-off { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 9px; max-width: 76ch; }
+.rl-off li { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 10px; font-size: 14px; line-height: 1.45; } .rl-off b { font-weight: 600; }
+.rl-off li > span > span { display: block; color: var(--text-2); font-size: 13px; }
+#rlSide li { grid-template-columns: minmax(0, 1fr) auto; } #rlSide li span { text-align: right; white-space: nowrap; }
+.rl-map { display: grid; gap: 1px; }
+.rl-row { display: grid; grid-template-columns: minmax(110px, 190px) minmax(0, 1fr) minmax(150px, 230px); gap: 0 20px; align-items: center; padding: 10px 8px; margin: 0 -8px; border-radius: 10px; }
+.rl-row:not(.ax):hover { background: var(--surface-2); }
+.rl-row.grp { margin-top: 6px; } .rl-row:not(.grp) + .rl-row.grp { position: relative; } .rl-row:not(.grp) + .rl-row.grp::before { content: ""; position: absolute; left: 8px; right: 8px; top: -4px; border-top: 1px solid var(--line); }
+.rl-row.ax { padding-top: 0; padding-bottom: 0; }
+.rl-nm { display: flex; align-items: center; gap: 9px; min-width: 0; font-size: 14px; } .rl-nm b { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rl-nm .sw.grp { background: none; border: 2px dotted var(--text-2); border-radius: 50%; box-sizing: border-box; }
+.rl-track { position: relative; height: 12px; border-radius: 6px; background: var(--surface-2); margin: 6px 8px; }
+.rl-row:not(.ax):hover .rl-track { background: color-mix(in srgb, var(--text-3) 22%, transparent); }
+.rl-track .band { position: absolute; top: 0; bottom: 0; border-radius: 6px; background: color-mix(in srgb, var(--accent) 40%, transparent); }
+.rl-track .band.fresh { background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--warn) 55%, transparent) 0 4px, transparent 4px 8px); }
+.rl-track .room { position: absolute; top: -6px; bottom: -6px; box-sizing: border-box; border: 1.5px solid var(--text-3); border-top: 0; border-radius: 0 0 4px 4px; pointer-events: none; }
+.rl-track .aim { position: absolute; top: -5px; bottom: -5px; width: 3px; margin-left: -1.5px; background: var(--text); border-radius: 2px; box-shadow: 0 0 0 1.5px var(--surface); }
+.rl-track .mk { position: absolute; top: 50%; width: 15px; height: 15px; margin: -7.5px 0 0 -7.5px; border-radius: 50%; background: var(--text-2); border: 2px solid var(--surface); box-sizing: border-box; }
+.rl-track .mk.after { background: var(--surface); border-color: var(--text); }
+.rl-row.bad .mk.now { box-shadow: 0 0 0 2px var(--down); }
+.rl-val { font-size: 13px; color: var(--text-2); display: flex; align-items: baseline; gap: 0 8px; flex-wrap: wrap; } .rl-val b { color: var(--text); font-weight: 620; font-size: 14px; } .rl-val .to { margin: 0 -3px; }
+.rl-row.bad .rl-val span { color: var(--down); font-weight: 600; }
+.rl-ax { position: relative; height: 18px; margin: 0 8px; font-size: 11px; color: var(--text-3); } .rl-ax span { position: absolute; top: 2px; transform: translateX(-50%); }
+.rl-k { display: inline-block; flex: none; }
+.rl-k.now { width: 11px; height: 11px; border-radius: 50%; background: var(--text-2); } .rl-k.after { width: 11px; height: 11px; border-radius: 50%; border: 2px solid var(--text); box-sizing: border-box; }
+.rl-k.aim { width: 3px; height: 14px; border-radius: 2px; background: var(--text); } .rl-k.band { width: 18px; height: 9px; border-radius: 5px; background: color-mix(in srgb, var(--accent) 40%, transparent); }
+.rl-k.room { width: 18px; height: 8px; box-sizing: border-box; border: 1.5px solid var(--text-3); border-top: 0; border-radius: 0 0 4px 4px; }
+.rl-clash { display: grid; gap: 12px; }
+.rl-clash > div { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 12px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px; }
+.rl-clash > div.hard { border-color: color-mix(in srgb, var(--down) 45%, var(--line)); background: color-mix(in srgb, var(--down) 5%, transparent); }
+.rl-clash b { font-size: 15px; font-weight: 620; line-height: 1.45; display: block; max-width: 86ch; } .rl-clash p { margin: 4px 0 11px; font-size: 13.5px; color: var(--text-2); line-height: 1.5; max-width: 86ch; } .rl-clash .rl-acts { display: flex; flex-wrap: wrap; gap: 8px; }
+.rl-clash + .rl-agree { margin-top: 16px; }
+.rl-agree p { font-size: 14.5px; line-height: 1.6; color: var(--text-2); margin: 0 0 8px; max-width: 86ch; } .rl-agree p b { color: var(--text); font-weight: 600; }
+.rl-agree ul { margin: 8px 0 0; padding: 0; list-style: none; display: grid; gap: 6px; font-size: 14px; max-width: 86ch; } .rl-agree li b { font-weight: 600; } .rl-agree li span { color: var(--text-3); font-size: 13px; margin-left: 10px; }
+.rl-way { display: grid; gap: 24px 48px; grid-template-columns: minmax(0, 1fr); }
+.rl-lead { font-size: 15px; line-height: 1.55; color: var(--text); margin: 0 0 14px; max-width: 72ch; } .rl-lead b { font-weight: 640; }
+.rl-trades { list-style: none; margin: 0 0 16px; padding: 0; display: grid; gap: 8px; max-width: 760px; }
+.rl-trades li { display: grid; grid-template-columns: 58px minmax(0, 1fr) auto; gap: 14px; align-items: center; padding: 11px 14px; border: 1px solid var(--line); border-radius: 12px; }
+.rl-trades b { font-weight: 620; font-size: 15px; } .rl-trades .rl-sub { display: block; font-size: 12.5px; color: var(--text-2); margin-top: 2px; line-height: 1.45; }
+.rl-side { font-size: 11px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; padding: 4px 0; text-align: center; border-radius: 7px; color: var(--text-2); background: var(--surface-2); white-space: nowrap; }
+.rl-side.buy { color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.rl-costs { list-style: none; margin: 0; padding: 0; display: grid; gap: 7px; font-size: 13px; line-height: 1.5; color: var(--text-2); max-width: 72ch; }
+.rl-costs li { padding-left: 15px; position: relative; } .rl-costs li::before { content: ""; position: absolute; left: 1px; top: .6em; width: 5px; height: 5px; border-radius: 50%; background: var(--text-3); } .rl-costs b { color: var(--text); font-weight: 600; }
+.rl-way .pstats { margin-bottom: 18px; } .rl-way .rl-row { grid-template-columns: minmax(90px, 150px) minmax(0, 1fr) minmax(130px, 190px); gap: 0 14px; } .rl-key { margin: 0 0 4px; font-size: 12px; }
+#rlDrift { min-height: 300px; } #rlDrift .col .cross, #rlDrift .col circle { opacity: 0; } #rlDrift .col:hover .cross, #rlDrift .col:hover circle { opacity: 1; } #rlDrift .hit { fill: transparent; }
+.rl-lately { font-size: 14.5px; line-height: 1.6; color: var(--text-2); margin: 16px 0 10px; max-width: 86ch; } .rl-lately b { color: var(--text); font-weight: 600; }
+.rl-t { max-width: 760px; } .rl-t th { font-weight: 500; color: var(--text-3); font-size: 12px; }
+.rl-book { display: grid; gap: 22px 44px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); }
+.rl-grp h3 { font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--text-3); margin: 0 0 4px; display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.rl-grp h3 span { text-transform: none; letter-spacing: 0; font-weight: 400; font-size: 12px; }
+.rl-grp ul { list-style: none; margin: 0; padding: 0; }
+.rl-grp li { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; gap: 10px; align-items: start; padding: 10px 0; border-top: 1px solid var(--line); font-size: 14px; line-height: 1.45; }
+.rl-grp li b { font-weight: 600; } .rl-grp li div > span { display: block; color: var(--text-2); font-size: 13px; margin-top: 1px; }
+.rl-dot { width: 20px; height: 20px; display: grid; place-items: center; flex: none; } .rl-dot::after { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--text-3); }
+@media (min-width: 1100px) { .rl-top { grid-template-columns: minmax(0, 1.55fr) minmax(280px, 1fr); } .rl-way { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); } #rlMapCard { grid-column: span 8; } #rlClashCard { grid-column: span 4; } #rlMapCard:has(+ #rlClashCard[hidden]) { grid-column: 1 / -1; } }
+@media (max-width: 700px) { .rl-row, .rl-way .rl-row { grid-template-columns: minmax(0, 1fr) auto; gap: 0 12px; } #rlWaysCard .ch, #rlMapCard .ch { flex-wrap: wrap; } #rlWayTabs { max-width: 100%; overflow-x: auto; } #rlMapCard .cmpl { justify-content: flex-start; } .rl-row .rl-track, .rl-row .rl-ax { grid-column: 1 / -1; grid-row: 2; } .rl-row.ax > div:empty { display: none; } .rl-val { justify-content: flex-end; }
+  .rl-trades li { grid-template-columns: 52px minmax(0, 1fr); } .rl-trades li .mini { grid-column: 2; justify-self: start; } }
 :root[data-view="reasons"] #reasons { display: grid; }
 .rs-top { display: grid; gap: 22px 44px; grid-template-columns: minmax(0, 1fr); }
 #rsSay p.rs-head { font-size: clamp(22px, 2.2vw, 30px); line-height: 1.2; font-weight: 620; letter-spacing: -.015em; margin: 0 0 12px; color: var(--text); }
@@ -1733,7 +1795,7 @@ body[data-mood="down"] #wall::before { --mood: color-mix(in srgb, var(--down) 14
 <main>
   <header>
     <h1><img src="/icon.svg" alt="">Folio<small class="vno num" id="vno" title="The version of Folio that is running"></small></h1>
-    <nav class="tabs views" id="views" aria-label="Pages"><button data-view="overview" title="Your portfolio (O)">Overview</button><button data-view="journey" title="Your investment from the first day (J)">Journey</button><button data-view="next" title="What to buy next, and how much (X)">Next</button><button data-view="inside" title="The business behind each thing you own (I)">Inside</button><button data-view="reasons" title="Why you own each thing, and whether it still holds (R)">Reasons</button><button data-view="ahead" title="Where the prices of bets put your holdings, from a week to two years ahead (Y)">Ahead</button><button data-view="markets" title="Markets around the world (W)">Markets</button><button data-view="analysis" title="Risk, spread and sectors (A)">Analysis</button><button data-view="plan" title="A goal and a target mix (P)">Plan</button><button data-view="lab" title="What if you had bought something else (L)">Lab</button><button data-view="learn" title="Learn as you go, from your own holdings (E)">Learn</button></nav>
+    <nav class="tabs views" id="views" aria-label="Pages"><button data-view="overview" title="Your portfolio (O)">Overview</button><button data-view="journey" title="Your investment from the first day (J)">Journey</button><button data-view="next" title="What to buy next, and how much (X)">Next</button><button data-view="rules" title="Every rule you set, read together: where you stand, where two disagree, and the ways back (U)">Rules</button><button data-view="inside" title="The business behind each thing you own (I)">Inside</button><button data-view="reasons" title="Why you own each thing, and whether it still holds (R)">Reasons</button><button data-view="ahead" title="Where the prices of bets put your holdings, from a week to two years ahead (Y)">Ahead</button><button data-view="markets" title="Markets around the world (W)">Markets</button><button data-view="analysis" title="Risk, spread and sectors (A)">Analysis</button><button data-view="plan" title="A goal and a target mix (P)">Plan</button><button data-view="lab" title="What if you had bought something else (L)">Lab</button><button data-view="learn" title="Learn as you go, from your own holdings (E)">Learn</button></nav>
     <button class="search" id="searchBox" title="Search for any stock, or jump to anything"><span>Search or jump to…</span><kbd id="palKey">Ctrl K</kbd></button>
     <span class="grow"></span>
     <span class="pill" id="market"><i class="dot"></i><span>Loading</span></span>
@@ -2067,6 +2129,37 @@ body[data-mood="down"] #wall::before { --mood: color-mix(in srgb, var(--down) 14
     </section>
     <div id="ahList"></div>
     <p class="note" id="ahNote" hidden>A range is read from what options on each holding cost: the middle of what is bid and asked while the market trades, the last trades once it has closed. A fund that follows the S&amp;P 500 is read from the options on the index itself. Each range is the one those prices imply, strike by strike, for dates up to about two years out, and between two dates it is drawn across evenly. The portfolio’s range comes from twelve thousand futures in which your holdings move with each other as they have over the past year; today’s holdings and cash are left as they are, and no new money is added. “Its past” counts every stretch of the same length in a share’s whole price history, prices only. Bets are priced as if a share earned only what a bond pays, and they include what people pay for protection, so none of this is a forecast, it says nothing about direction, and it is not advice.</p>
+  </div>
+
+  <div class="page" id="rules">
+    <section class="card" id="rlTop">
+      <div class="ch"><h2>Your rules, read together</h2><span class="tag num" id="rlTag"></span></div>
+      <div class="rl-top"><div id="rlSay"></div><div class="rs-side" id="rlSide"></div></div>
+    </section>
+    <section class="card" id="rlMapCard" hidden>
+      <div class="ch"><h2>Every rule on one line</h2><div class="cmpl num" id="rlMapKey"></div></div>
+      <div class="rl-map tipbox" id="rlMap"></div>
+      <p class="note" id="rlMapNote"></p>
+    </section>
+    <section class="card" id="rlClashCard" hidden>
+      <div class="ch"><h2 id="rlClashH">Do your rules agree?</h2></div>
+      <div id="rlClash"></div>
+    </section>
+    <section class="card" id="rlWaysCard" hidden>
+      <div class="ch"><h2 id="rlWaysH">The ways back</h2><div class="tabs sm" id="rlWayTabs" role="group" aria-label="Ways back"></div></div>
+      <div id="rlWay"></div>
+    </section>
+    <section class="card" id="rlDriftCard" hidden>
+      <div class="ch"><h2>How your mix got here</h2><div class="cmpl num" id="rlDriftKey"></div></div>
+      <div class="plot tipbox" id="rlDrift"></div>
+      <div id="rlLately"></div>
+      <p class="note">Each line is a holding’s share of the whole portfolio at every day’s close since your first entry. A small tick under the chart marks a day you bought or sold. The table splits the last month or so: what prices did to each share had you traded nothing, and what your own buying, selling and new money did.</p>
+    </section>
+    <section class="card" id="rlBookCard" hidden>
+      <div class="ch"><h2>The rulebook</h2><span class="tag" id="rlBookTag"></span></div>
+      <div id="rlBook"></div>
+    </section>
+    <p class="note" id="rlNote" hidden>Sizes are shares of the whole portfolio at the latest prices, cash included. The room your rules leave together counts a portfolio fully invested in what you hold and what your target mix names. The trades are worked out at the latest prices and at your average cost; Folio never places an order, it only records the ones you make. None of this is advice.</p>
   </div>
 
   <div class="page" id="reasons">
@@ -2425,7 +2518,7 @@ body[data-mood="down"] #wall::before { --mood: color-mix(in srgb, var(--down) 14
     <h3>Keyboard shortcuts</h3>
     <dl class="keys">
       <dt><kbd>/</kbd> or <kbd>Ctrl K</kbd></dt><dd>Search for any stock, jump to anything, or type an entry such as “buy 1 tsla at 403.46 on jun 16”, or “next 200” to see where $200 could go. Paste a screenshot of your broker’s orders anywhere on the page to record them</dd>
-      <dt><kbd>O</kbd> <kbd>J</kbd> <kbd>X</kbd> <kbd>W</kbd> <kbd>A</kbd> <kbd>P</kbd> <kbd>L</kbd> <kbd>E</kbd> <kbd>I</kbd> <kbd>R</kbd> <kbd>Y</kbd></dt><dd>Overview, Journey, Next, Markets, Analysis, Plan, Lab, Learn, Inside, Reasons, Ahead</dd>
+      <dt><kbd>O</kbd> <kbd>J</kbd> <kbd>X</kbd> <kbd>W</kbd> <kbd>A</kbd> <kbd>P</kbd> <kbd>L</kbd> <kbd>E</kbd> <kbd>I</kbd> <kbd>R</kbd> <kbd>Y</kbd> <kbd>U</kbd></dt><dd>Overview, Journey, Next, Markets, Analysis, Plan, Lab, Learn, Inside, Reasons, Ahead, Rules</dd>
       <dt><kbd>F</kbd></dt><dd>Wall display: the portfolio full screen, for a screen across the room</dd>
       <dt><kbd>N</kbd></dt><dd>What Folio noticed for you</dd>
       <dt><kbd>T</kbd></dt><dd>Record a trade</dd>
@@ -2458,6 +2551,7 @@ body[data-mood="down"] #wall::before { --mood: color-mix(in srgb, var(--down) 14
     <label><input type="checkbox" data-n="lessons">Your entries bring a new lesson within reach</label>
     <label><input type="checkbox" data-n="reasons">A company’s new accounts are in, or one of your checks on a holding changes</label>
     <label><input type="checkbox" data-n="ahead">The bets on a holding price a clearly wider or narrower month than a week before</label>
+    <label><input type="checkbox" data-n="rules">A bet you keep on purpose leaves its range or comes back, or two of your rules begin to disagree</label>
     <label><input type="checkbox" data-n="desktop">Also show these as desktop notifications</label>
   </form>
 </div>
@@ -2522,6 +2616,7 @@ const IC = {
   drop: '<path d="M12 3s6 6.200 6 10.500a6 6 0 0 1-12 0C6 9.200 12 3 12 3Z"/>',
   spark: '<path d="M12 3l1.9 5.8a2 2 0 0 0 1.3 1.3L21 12l-5.8 1.9a2 2 0 0 0-1.3 1.3L12 21l-1.9-5.8a2 2 0 0 0-1.3-1.3L3 12l5.8-1.9a2 2 0 0 0 1.3-1.3L12 3Z"/>',
   tick: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+  scale: '<path d="M12 4v16"/><path d="M7 20h10"/><path d="M5 7h14"/><path d="M5 7l-3 7a3.200 3.200 0 0 0 6 0z"/><path d="M19 7l-3 7a3.200 3.200 0 0 0 6 0z"/>',
   cone: '<path d="M3 12h6"/><path d="M9 12l12-6.500"/><path d="M9 12l12 6.500"/><path d="M13 12h1M17 12h1M21 12h.01"/>',
   down: '<path d="m6 9 6 6 6-6"/>',
   target: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.500"/><path d="M12 12h.01"/>',
@@ -3289,7 +3384,7 @@ function reloadChart() { hovering = false; if (H) $('chart').classList.add('busy
 let beat = 0;
 async function refresh() {
   try { const n = beat++;
-    if (n % 12 === 0) { loadMarket(); loadInsights(); loadDetail(); if (view === 'analysis' || view === 'plan' || view === 'lab') loadAnalysis(); if (view === 'lab') labLoad(); if (view === 'journey') { loadJourney(); loadPast(); loadMonths(); } loadWhere(); if (view === 'next' || view === 'overview') loadNext(); if (view === 'learn') loadLearn(); if (view === 'inside') loadInside(); if (view === 'reasons' || view === 'overview') loadReasons(); if (view === 'ahead') loadAhead(); }
+    if (n % 12 === 0) { loadMarket(); loadInsights(); loadDetail(); if (view === 'analysis' || view === 'plan' || view === 'lab') loadAnalysis(); if (view === 'lab') labLoad(); if (view === 'journey') { loadJourney(); loadPast(); loadMonths(); } loadWhere(); if (view === 'next' || view === 'overview') loadNext(); if (view === 'learn') loadLearn(); if (view === 'inside') loadInside(); if (view === 'reasons' || view === 'overview') loadReasons(); if (view === 'ahead') loadAhead(); if (view === 'rules') loadRules(); }
     if (n % 60 === 0 && view === 'overview') loadLearn();
     if (n % 6 === 0 && view === 'markets') loadWorld();
     if (n % 120 === 0) loadCalendar();
@@ -3430,7 +3525,7 @@ $('cancel').onclick = () => $('dlg').close();
 $('seg').onclick = e => e.target.dataset.t && !e.target.disabled && setType(e.target.dataset.t);
 $('fSym').onchange = symChanged;
 ['fQty', 'fPrice', 'fFee', 'fAmt'].forEach(id => $(id).oninput = updateSum);
-const afterLedger = () => { WHD = null; MO = null; moAt = 0; reloadChart(); loadInsights(); loadCalendar(); anAt = 0; wAt = 0; labKey = null; jLoadAt = 0; loadNext(true); if (view === 'journey') loadJourney(true); if (view === 'markets') loadWorld(); else if (view === 'learn') loadLearn(true); else if (view === 'inside') { IN.all = null; IN.one = {}; loadInside(true); } else if (view === 'reasons') loadReasons(true); else if (view === 'ahead') loadAhead(true); else if (view !== 'overview') loadAnalysis(); if (view === 'lab') labLoad(); lnAt = 0; rsAt = 0; ahAt = 0; };
+const afterLedger = () => { WHD = null; MO = null; moAt = 0; reloadChart(); loadInsights(); loadCalendar(); anAt = 0; wAt = 0; labKey = null; jLoadAt = 0; loadNext(true); if (view === 'journey') loadJourney(true); if (view === 'markets') loadWorld(); else if (view === 'learn') loadLearn(true); else if (view === 'inside') { IN.all = null; IN.one = {}; loadInside(true); } else if (view === 'reasons') loadReasons(true); else if (view === 'ahead') loadAhead(true); else if (view === 'rules') loadRules(true); else if (view !== 'overview') loadAnalysis(); if (view === 'lab') labLoad(); lnAt = 0; rsAt = 0; ahAt = 0; rlAt = 0; };
 
 $('form').onsubmit = async e => {
   e.preventDefault();
@@ -3519,6 +3614,7 @@ document.addEventListener('keydown', e => {
   else if (k === 'i') go('inside');
   else if (k === 'r') go('reasons');
   else if (k === 'y') go('ahead');
+  else if (k === 'u') go('rules');
   else if (k === 'n') toggleInbox();
   else if (k === 'f') wall(true);
   else if (view === 'journey' && (k === 'arrowleft' || k === 'arrowright') && JN?.days.length) { e.preventDefault(); jSet(jIdx() + (k === 'arrowright' ? 1 : -1)); }
@@ -3559,6 +3655,7 @@ function setView(v) {
   else if (v === 'learn') loadLearn();
   else if (v === 'inside') loadInside();
   else if (v === 'reasons') loadReasons();
+  else if (v === 'rules') loadRules();
   else if (v === 'ahead') { ahIntro = true; ahKey = ''; loadAhead(); }
   else { loadAnalysis(); if (v === 'lab') labLoad(); }
   if (v !== 'journey' && jTimer) jPlay(false);
@@ -3631,6 +3728,7 @@ function renderPages(light) {
   else if (view === 'inside') renderInside(light);
   else if (view === 'reasons') renderReasons();
   else if (view === 'ahead') renderAhead();
+  else if (view === 'rules' && !(light && performance.now() - rlDrawAt < 4000)) { rlDrawAt = performance.now(); renderRules(); }
 }
 
 // ---- analysis ----
@@ -3936,7 +4034,7 @@ function renderMix() {
       : `<button class="mini" data-do="${d > 0 ? 'buy' : 'sell'}" data-sym="${esc(r.k)}" data-qty="${(Math.abs(d) / r.price).toFixed(4)}" title="Open this as a trade to record">${d > 0 ? 'Buy' : 'Sell'} <span class="pv">${(Math.abs(d) / r.price).toFixed(4)} · ${usd(Math.abs(d))}</span></button>`);
   });
   put($('mixSum'), any ? `<span class="${ok ? '' : 'warnt'}">${+sum.toFixed(1)}%</span>` : '');
-  $('mixNote').textContent = !any ? 'Give each holding the share of the whole portfolio you want it to have, or start from today’s mix. Folio then shows how far off you are and what to trade.'
+  $('mixNote').textContent = !any ? (Object.keys(S.next?.target || {}).length ? 'Your target mix is set on the Next page, and the Rules page reads it with your other rules and works out the trades. A mix entered here is used only when that one is empty.' : 'Give each holding the share of the whole portfolio you want it to have, or start from today’s mix. Folio then shows how far off you are and what to trade.')
     : !ok ? `The targets add up to ${+sum.toFixed(1)}%. Bring them to 100% to see what to buy and sell.`
     : add > 0 ? 'Buying only: the new money goes to whatever is furthest below its target, at the latest prices.'
     : 'Trading these amounts brings every holding to its target at the latest prices. Fees and taxes are not counted. Enter new money to see a version without selling.';
@@ -4048,6 +4146,7 @@ function palLocal(q) {
     ['Lab', 'L', () => setView('lab'), 'trend', 'what if bought something else backtest test a mix against the past my purchases history page'],
     ['Inside', 'I', () => setView('inside'), 'pie', 'company business sales profit margin cash debt owners history fundamentals look through what you own page'],
     ...(S?.positions || []).map(p => [`Look inside ${label(p.symbol)}`, '', () => inOpen(p.symbol), 'pie', 'company business fundamentals ' + p.name]),
+    ['Rules', 'U', () => setView('rules'), 'scale', 'rules limits target mix bets range sizes disagree contradict conflict rebalance sell buy trades ways back balance drift room page'],
     ['Reasons', 'R', () => setView('reasons'), 'tick', 'why you own it thesis checks conditions still true holds sell rule accounts report conviction page'],
     ...(S?.positions || []).map(p => [`Why you own ${label(p.symbol)}`, '', () => rsOpen(p.symbol), 'tick', 'reasons thesis checks ' + p.name]),
     ['Ahead', 'Y', () => setView('ahead'), 'cone', 'future range options bets implied volatility odds chance where could it be next year forecast priced swing protection insurance put report move page'],
@@ -4562,13 +4661,13 @@ $('mixTest').onclick = () => { if (!S) return; labInit(); const t = targetMix();
 
 // ================= inbox: what Folio noticed =================
 let evTop = null, inSeen = 0;
-const EVI = { move: 'pulse', high: 'trend', low: 'fall', earnings: 'cal', summary: 'flag', alert: 'bell', milestone: 'star', rhythm: 'target', learn: 'book', reasons: 'tick', ahead: 'cone' };
+const EVI = { move: 'pulse', high: 'trend', low: 'fall', earnings: 'cal', summary: 'flag', alert: 'bell', milestone: 'star', rhythm: 'target', learn: 'book', reasons: 'tick', ahead: 'cone', rules: 'scale' };
 function renderInbox() {
   const box = S.inbox || { events: [], seen: 0, settings: {} }, n = box.events.filter(e => e.t > box.seen).length;
   $('bellBtn').classList.toggle('has', n > 0); $('bellN').textContent = n > 9 ? '9+' : n || '';
   $('bellBtn').setAttribute('aria-label', n ? `Noticed for you: ${n} new` : 'Noticed for you');
   if ($('inbox').hidden) return;
-  put($('inList'), box.events.map(e => `<li class="${e.t > inSeen ? 'new' : ''}"${e.symbol ? ` data-sym="${esc(e.symbol)}" title="Show ${esc(e.symbol)} on the chart"` : e.go ? ` data-go="${esc(e.go)}" title="Open ${e.go.startsWith('learn') ? 'Learn' : e.go.startsWith('journey') ? 'Month by month' : e.go.startsWith('reasons') ? 'Reasons' : 'Next'}"` : ''}><span class="ico" style="--tone:var(--${e.tone === 'up' || e.tone === 'down' ? e.tone : 'accent'})">${ic(EVI[e.kind] || 'bell', 14)}</span><div class="w"><b>${esc(e.title)}</b><span class="sub">${e.body ? esc(e.body) + ' · ' : ''}${ago(e.t)}</span></div></li>`).join('')
+  put($('inList'), box.events.map(e => `<li class="${e.t > inSeen ? 'new' : ''}"${e.symbol ? ` data-sym="${esc(e.symbol)}" title="Show ${esc(e.symbol)} on the chart"` : e.go ? ` data-go="${esc(e.go)}" title="Open ${e.go.startsWith('learn') ? 'Learn' : e.go.startsWith('journey') ? 'Month by month' : e.go.startsWith('reasons') ? 'Reasons' : e.go.startsWith('rules') ? 'Rules' : e.go.startsWith('ahead') ? 'Ahead' : 'Next'}"` : ''}><span class="ico" style="--tone:var(--${e.tone === 'up' || e.tone === 'down' ? e.tone : 'accent'})">${ic(EVI[e.kind] || 'bell', 14)}</span><div class="w"><b>${esc(e.title)}</b><span class="sub">${e.body ? esc(e.body) + ' · ' : ''}${ago(e.t)}</span></div></li>`).join('')
     || '<li class="flat">Nothing yet. Folio keeps an eye on your holdings while markets trade and leaves a line here when something happens.</li>');
   if (!$('inForm').contains(document.activeElement)) for (const el of $('inForm').querySelectorAll('[data-n]')) el.type === 'checkbox' ? el.checked = !!box.settings[el.dataset.n] : el.value = box.settings[el.dataset.n] ?? '';
 }
@@ -4941,7 +5040,7 @@ async function loadNext(force) {
   nxBusy = true;
   try { NX = await api('/api/next'); nxAt = Date.now(); AI = NX.claude || AI; if (AI?.busy) aiWatch(); }
   catch (e) { if (!NX) NX = { error: e.message, habit: { buys: [] }, cands: [], cov: { names: [], m: [], days: {} } }; }
-  nxBusy = false; renderNext(); renderNextCard();
+  nxBusy = false; renderNext(); renderNextCard(); if (view === 'rules') renderRules();
 }
 
 // everything a buy could go to: what you hold, a broad fund, your watchlist and your ideas
@@ -5074,7 +5173,7 @@ function nxModel() {
     : plans.habit.ok ? { way: 'habit', why: 'Your mix is close to what you chose, so there is nothing to correct.' }
     : { way: WAYS.map(w => w[0]).find(w => plans[w].ok) || 'mix', why: '' };
   const way = isOwn ? 'own' : NS.way && plans[NS.way]?.ok ? NS.way : start.way;
-  return nxM = { C, by, vals, B, usual, plans, now, start, way, vol, withP, isOwn, sp, tg, goal, read, al, bets, betShare };
+  return nxM = { C, by, vals, B, usual, plans, now, start, way, vol, withP, isOwn, sp, tg, goal, read, al, bets, betShare, swing };
 }
 const wayName = (m, w) => w === 'own' ? 'Your own split' : w === 'claude' ? 'Claude’s read' : w === 'mix' && m.tg.kind !== 'paid' ? 'Toward your target' : WAYS.find(x => x[0] === w)[1];
 const wayRule = (m, w) => w === 'mix' && m.tg.kind !== 'paid' ? 'Tops up whatever sits furthest below the share your target gives it.' : WAYS.find(x => x[0] === w)?.[3] || '';
@@ -6409,6 +6508,221 @@ $('reasons').addEventListener('keydown', e => {
   else if (e.target.classList.contains('fig') && e.key === 'Enter') e.target.blur();
 });
 
+// ================= rules: everything you asked Folio to keep, read together =================
+// RL: what /api/rules sends. rlWay: the way back that is open.
+let RL = null, rlAt = 0, rlBusy = false, rlErr = '', rlWay = null, rlDrawAt = 0;
+async function loadRules(force) {
+  if (rlBusy || (!force && RL && Date.now() - rlAt < 45000)) return renderRules();
+  rlBusy = true; renderRules(); loadNext();
+  try { RL = await api('/api/rules'); rlAt = Date.now(); rlErr = ''; } catch (e) { rlErr = e.message; }
+  rlBusy = false; renderRules();
+}
+const rlName = k => RL?.names.find(n => n.symbol === k)?.tracks ? `S&P 500 (${k.split('.')[0]})` : label(k);
+const rlCol = k => colors[k] || 'var(--neutral)';
+const rlPts = v => `${Math.abs(v).toFixed(1)} ${Math.abs(v).toFixed(1) === '1.0' ? 'point' : 'points'}`;
+const rlBand = (lo, hi) => lo <= 0 ? `no more than ${+hi}%` : hi >= 100 ? `at least ${+lo}%` : `${+lo}% to ${+hi}%`;
+const rlHolds = (l, sh) => { const v = l.members.reduce((a, k) => a + (sh[k] || 0), 0); return v >= l.lo - 0.05 && v <= l.hi + 0.05; };
+const rlMark = ok => ok === true || ok === false ? rsMark(ok) : '<span class="rl-dot"></span>';
+const rlOff = sh => Math.max(0, ...RL.names.filter(n => n.target != null).map(n => Math.abs((sh[n.symbol] || 0) - n.target)));
+const rlSince = id => { const s = RL.drift?.since[id]; return !s ? '' : s.day === RL.drift.days[0] ? ' It has been outside on every day since your first entry.' : s.days < 1 ? '' : ` Outside since ${isoDay(s.day)}.`; };
+function rlGo(to) {
+  const [v, l] = to.split(':');
+  if (v === 'reasons') return rsOpen(l);
+  go(v);
+  const id = v === 'next' ? (l === 'bets' ? 'nxBetCard' : 'nxTgtSay') : v === 'learn' ? 'lnRulesCard' : null;
+  if (id) setTimeout(() => document.getElementById(id)?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 400);
+}
+// the way that sells nothing: your usual buys, each placed toward the target, read against every rule as they go
+function rlMoney() {
+  if (!NX || NX.error || !S.positions.length) return null;
+  nxInit();
+  const m = nxModel(), p = m.plans.mix;
+  if (!p?.ok || !(m.B > 0)) return null;
+  const steps = p.road.map(s => { const sh = Object.fromEntries(RL.names.map(n => [n.symbol, s.total ? (s.vals[n.symbol] || 0) / s.total * 100 : 0]));
+    return { parts: s.parts, sh, holds: RL.limits.filter(l => rlHolds(l, sh)).length, off: rlOff(sh), swing: s.swing }; });
+  return { m, steps, B: m.B, all: steps.findIndex((s, i) => i > 0 && s.holds === RL.limits.length), near: steps.findIndex((s, i) => i > 0 && s.off < 2) };
+}
+// every rule about a size on one scale: the limit you set, the room all of them leave together, the target, and where it stands
+function rlMapH(after, word) {
+  const names = RL.names.filter(n => n.held || n.target != null), bets = RL.limits.filter(l => l.kind === 'bet'), own = k => RL.limits.filter(l => l.kind !== 'bet' && l.name === k);
+  const edge = (lo, hi) => hi < 100 ? hi : lo;
+  const top = Math.max(30, ...names.flatMap(n => [n.share, n.target || 0, after?.[n.symbol] || 0, ...own(n.symbol).map(l => edge(l.lo, l.hi)), n.room ? edge(n.room[0], n.room[1]) : 0]), ...bets.flatMap(b => [b.now, edge(b.lo, b.hi), b.target || 0]));
+  const max = Math.min(100, Math.ceil((top + 4) / 10) * 10), x = v => clamp(v / max * 100, 0, 100), w = (lo, hi) => (x(hi) - x(lo)).toFixed(2);
+  const row = ({ name, col, now, tgt, bands, room, aft, grp }) => {
+    const at = aft ?? now, out = bands.filter(b => at < b.lo - 0.05 || at > b.hi + 0.05), off = tgt == null ? null : at - tgt;
+    const lo = Math.max(0, ...bands.map(b => b.lo)), hi = Math.min(100, ...bands.map(b => b.hi)), tight = room && (room[0] > lo + 0.5 || room[1] < hi - 0.5);
+    const say = out.length ? (grp ? `${at > out[0].hi ? 'above' : 'below'} your range` : `outside your limit`) : grp ? 'inside your range' : off == null ? '' : Math.abs(off) < 0.5 ? 'on target' : `${rlPts(off)} ${off > 0 ? 'over' : 'under'} target`;
+    const tip = `<span>${esc(name)}</span><div class="pl"><i>Now</i><em>${now.toFixed(1)}%</em>${aft != null ? `<i>${esc(word)}</i><em>${aft.toFixed(1)}%</em>` : ''}${tgt != null ? `<i>${grp ? 'Your target mix gives it' : 'Target'}</i><em>${+tgt.toFixed(1)}%</em>` : ''}`
+      + bands.map(b => `<i>${b.kind === 'bet' ? 'Your range' : b.kind === 'fresh' ? 'In its first year' : 'The size you set'}</i><em>${rlBand(b.lo, b.hi)}</em>`).join('') + (tight ? `<i>Room all your rules leave</i><em>${+room[0].toFixed(1)}% to ${+room[1].toFixed(1)}%</em>` : '') + '</div>';
+    return `<div class="rl-row${out.length ? ' bad' : ''}${grp ? ' grp' : ''}" data-tip="${esc(tip)}"><div class="rl-nm"><i class="sw${grp ? ' grp' : ''}"${col ? ` style="background:${col}"` : ''}></i><b>${esc(name)}</b></div>
+      <div class="rl-track">${bands.map(b => `<i class="band${b.kind === 'fresh' ? ' fresh' : ''}" style="left:${x(b.lo).toFixed(2)}%;width:${w(b.lo, b.hi)}%"></i>`).join('')}${tight ? `<i class="room" style="left:${x(room[0]).toFixed(2)}%;width:${w(room[0], room[1])}%"></i>` : ''}${tgt != null ? `<i class="aim" style="left:${x(tgt).toFixed(2)}%"></i>` : ''}${aft != null ? `<i class="mk after" style="left:${x(aft).toFixed(2)}%"></i>` : ''}<i class="mk now" style="left:${x(now).toFixed(2)}%${col ? `;background:${col}` : ''}"></i></div>
+      <div class="rl-val num"><b>${now.toFixed(1)}%</b>${aft != null ? `<i class="to">→</i><b>${aft.toFixed(1)}%</b>` : ''}<span>${say}</span></div></div>`;
+  };
+  const sum = (l, sh) => l.members.reduce((a, k) => a + (sh[k] || 0), 0);
+  let h = names.map(n => row({ name: rlName(n.symbol), col: rlCol(n.symbol), now: n.share, tgt: n.target, bands: own(n.symbol), room: n.room, aft: after ? after[n.symbol] ?? n.share : null })).join('');
+  h += bets.map(b => row({ name: b.name, now: b.now, tgt: b.target, bands: [b], room: b.room, aft: after ? sum(b, after) : null, grp: true })).join('');
+  const step = max <= 50 ? 10 : 20; let ax = '';
+  for (let t = 0; t <= max; t += step) ax += `<span style="left:${x(t).toFixed(2)}%">${t}%</span>`;
+  return h + `<div class="rl-row ax"><div></div><div class="rl-ax num">${ax}</div><div></div></div>`;
+}
+const rlMapKey = after => `<span><i class="rl-k now"></i>Now</span>${after ? `<span><i class="rl-k after"></i>${esc(after)}</span>` : ''}<span><i class="rl-k aim"></i>Target</span><span><i class="rl-k band"></i>The limit you set</span><span><i class="rl-k room"></i>Room all your rules leave</span>`;
+
+function rlWayH(key, mo) {
+  const nL = RL.limits.length, holdsNow = RL.limits.filter(l => l.ok).length, sale = RL.sale || {}, m = mo?.m || nxM;
+  const shNow = Object.fromEntries(RL.names.map(n => [n.symbol, n.share])), offNow = rlOff(shNow), hasT = RL.names.some(n => n.target != null);
+  const st = (k, v, s) => `<div class="st"><div class="k">${k}</div><div class="v num">${v}</div><div class="s num">${s || ''}</div></div>`;
+  const swingOf = sh => m?.swing ? m.swing(Object.fromEntries(Object.entries(sh).map(([k, v]) => [k, v / 100 * RL.total])), RL.total) : null;
+  let left = '', stats = '', after = null, word = '';
+  if (key === 'money') {
+    const h = NX.habit, last = mo.steps.at(-1), n = mo.steps.length - 1, when = i => { const d = nxWhenBuy(i); return d ? `around ${nxDay(d)}` : ''; };
+    const show = [...new Set([1, 2, 3, mo.all, mo.near].filter(i => i > 0 && i <= n))].sort((a, b) => a - b).slice(0, 5);
+    left = `<p class="rl-lead">Keep buying as you do: <b class="pv">${amt(mo.B)}</b>${h.gap ? ` about every ${waitWords(h.gap)}` : ' a time'}, each buy placed toward your target mix. Nothing is sold, so nothing is settled and nothing is owed on a sale.</p>
+      <ul class="rl-trades">${show.map(i => { const s = mo.steps[i], ks = Object.keys(s.parts).sort((a, b) => s.parts[b] - s.parts[a]);
+        return `<li><span class="rl-side buy">Buy ${i}</span><div><b>${ks.map(k => `<span class="pv">${amt(s.parts[k])}</span> ${esc(rlName(k))}`).join(' · ')}</b><span class="rl-sub num">${when(i)}${nL ? `${when(i) ? ' · ' : ''}${s.holds} of ${nL} ${nL === 1 ? 'rule holds' : 'rules hold'} after it` : ''}</span></div></li>`; }).join('')}</ul>
+      <ul class="rl-costs">${nL && holdsNow < nL ? `<li>${mo.all > 0 ? `Every rule holds again after <b>buy ${mo.all}</b>${when(mo.all) ? ', ' + when(mo.all) : ''}.` : `After ${n} buys, ${nL - last.holds === 1 ? 'one rule is' : `${nL - last.holds} rules are`} still not kept. New money alone does not get there at this amount.`}</li>` : ''}
+        ${hasT ? `<li>${mo.near > 0 ? `Every holding is within two points of its target after <b>buy ${mo.near}</b>${when(mo.near) ? ', ' + when(mo.near) : ''}.` : `After ${n} buys the furthest from its target is still ${rlPts(last.off)} away.`}</li>` : ''}
+        <li>Prices are held where they are today, so this shows only what your own buying does. The amounts are the ones the Next page gives.</li></ul>`;
+    after = last.sh; word = `After ${n} buys`;
+    stats = (nL ? st('Rules that hold', arrowTo(`${holdsNow} of ${nL}`, `${last.holds} of ${nL}`), mo.all > 0 ? `from buy ${mo.all}` : `after ${n} buys`) : '')
+      + (hasT ? st('Furthest from target', arrowTo(offNow.toFixed(1), rlPts(last.off)), `after ${n} buys`) : '')
+      + st('Yearly swing', arrowTo(m.now.swing.toFixed(1) + '%', last.swing.toFixed(1) + '%'), `after ${n} buys`)
+      + st('New money', `<span class="pv">${usd(mo.B * n, 0)}</span>`, h.gap ? `over about ${waitWords(h.gap * n)}` : `in ${n} buys`);
+  } else {
+    const w = RL.ways[key], sells = w.trades.filter(t => t.side === 'sell'), buys = w.trades.filter(t => t.side === 'buy'), other = buys.filter(t => t.cur);
+    const fxPct = w.exchange != null && other.length ? w.exchange / other.reduce((a, t) => a + t.usd, 0) * 100 : null, sw = swingOf(w.after);
+    left = `<p class="rl-lead">${key === 'enough' ? 'The least trading that puts every rule right today. Each one is left about a point inside its limit, so the next small move in prices does not undo it.' : 'Every holding brought to the share your target mix gives it, today.'}</p>
+      <ul class="rl-trades">${w.trades.map(t => `<li><span class="rl-side ${t.side}">${t.side === 'sell' ? 'Sell' : 'Buy'}</span><div><b>${t.all ? 'all ' : ''}<span class="pv">${+t.qty.toFixed(4)}</span> ${esc(rlName(t.symbol))}</b><span class="rl-sub num">about <span class="pv">${t.native != null ? `${money(t.native, 2, t.cur)} (${usd(t.usd)})` : usd(t.usd)}</span> at ${t.native != null ? money(t.native / t.qty, 2, t.cur) : usd(t.price)}${t.gain != null ? ` · settles a ${t.gain >= 0 ? 'gain' : 'loss'} of <span class="pv">${usd(Math.abs(t.gain))}</span>` : ''}</span></div><button class="mini" type="button" data-rec="${esc(t.symbol)}" data-side="${t.side}" data-qty="${t.qty.toFixed(4)}" title="Once you have placed it with your broker, open it here to record the real fill">Record</button></li>`).join('')}</ul>
+      <ul class="rl-costs">${sells.length ? `<li>${sells.length > 1 ? 'The sales' : 'The sale'} would settle a ${w.gain >= 0 ? 'gain' : 'loss'} of <b class="pv">${usd(Math.abs(w.gain))}</b>, measured against your average prices. ${sale.gains ? esc(sale.gains) : 'Whether a gain is taxed depends on where you live; say where on the Learn page and Folio will tell you.'}</li>` : ''}
+        ${w.levy > 0 ? `<li>A levy of ${+sale.levy}% on what is sold: about <span class="pv">${usd(w.levy)}</span>.</li>` : ''}
+        ${fxPct != null ? `<li>Buying what is priced in another currency with dollars has cost you about ${fxPct.toFixed(2)}% lately: about <span class="pv">${usd(w.exchange)}</span> here. Paying from money already in that currency avoids it.</li>` : ''}
+        ${w.exchangeUnknown.length ? `<li>Part of this is priced in ${esc(words([...new Set(w.exchangeUnknown)]))}, so your broker’s charge for changing money applies.</li>` : ''}
+        ${sells.length && buys.length ? '<li>Money from a sale may need a day or two to settle before a broker lets it move to another account or another currency, so a buy can have to wait for the sale.</li>' : ''}
+        ${w.cashAfter > 1 ? `<li>About <span class="pv">${usd(w.cashAfter)}</span> would be left as cash.</li>` : ''}
+        <li>Worked out at the latest prices. Place the orders with your broker, then record what actually filled.</li></ul>`;
+    after = w.after; word = 'After these trades';
+    stats = (nL ? st('Rules that hold', arrowTo(`${holdsNow} of ${nL}`, `${w.holds} of ${nL}`), 'after these trades') : '')
+      + (w.off != null ? st('Furthest from target', arrowTo(offNow.toFixed(1), rlPts(w.off)), 'after these trades') : '')
+      + (sw != null && m ? st('Yearly swing', arrowTo(m.now.swing.toFixed(1) + '%', sw.toFixed(1) + '%'), 'going by the past year') : '')
+      + st('Traded', `<span class="pv">${usd(w.sold + w.bought, 0)}</span>`, many(w.trades.length, 'order'));
+  }
+  return `<div class="rl-way"><div>${left}</div><div><div class="pstats">${stats}</div><div class="cmpl num rl-key">${rlMapKey(word)}</div><div class="rl-map tipbox" id="rlWayMap">${rlMapH(after, word)}</div></div></div>`;
+}
+
+function renderRules() {
+  if (view !== 'rules' || !S) return;
+  const d = RL, cards = ['rlMapCard', 'rlClashCard', 'rlWaysCard', 'rlDriftCard', 'rlBookCard'], hide = () => { for (const c of cards) $(c).hidden = true; $('rlNote').hidden = true; };
+  if (!d) { put($('rlSay'), rlErr ? `<div class="err">${esc(rlErr)}</div>` : '<p>Reading your rules…</p>'); put($('rlSide'), ''); put($('rlTag'), ''); return hide(); }
+  const lim = d.limits, bad = lim.filter(l => !l.ok), hard = d.clashes.filter(c => c.kind === 'target' || c.kind === 'limits'), soft = d.clashes.filter(c => !hard.includes(c));
+  const tn = d.names.filter(n => n.target != null), far = tn.length ? tn.reduce((a, n) => Math.abs(n.share - n.target) > Math.abs(a.share - a.target) ? n : a) : null, farBy = far ? far.share - far.target : 0;
+  if (!d.names.length || (!lim.length && !tn.length)) {
+    put($('rlSay'), `<p class="rl-head">${d.names.length ? 'You have not set any rules about sizes yet.' : 'Nothing held yet.'}</p><p>A <b>target mix</b> or a <b>bet you keep on purpose</b> on the Next page, a <b>size</b> for a holding among your reasons for owning it: once there is one, this page shows where you stand against it, and once there are two it reads them together and says where they pull against each other.</p>`
+      + (d.names.length ? `<div class="rs-acts"><button class="btn" type="button" data-go="next:target">Set a target mix</button><button class="btn ghost" type="button" data-go="reasons">Give a holding a size</button></div>` : ''));
+    put($('rlSide'), ''); put($('rlTag'), ''); return hide();
+  }
+  // the top: what holds, what does not, what disagrees
+  let h = `<p class="rl-head">${hard.length ? (hard.length === 1 ? 'Two of your rules pull against each other.' : 'Some of your rules pull against each other.')
+    : !lim.length ? 'You have a target mix, and no limits around it yet.'
+    : bad.length ? `${lim.length - bad.length} of your ${lim.length} rules about sizes hold today.`
+    : lim.length === 1 ? 'Your one rule about sizes holds today.' : `All ${lim.length} of your rules about sizes hold today, and they agree with one another.`}</p>`
+    + `<p>A <b>target</b> is where new money steers. A <b>limit</b> is how far a holding, or a group you keep large on purpose, may drift before it is worth a look. Folio keeps them on different pages; here they are read as one set.</p>`
+    + (hard.length && bad.length ? `<p>${lim.length - bad.length} of the ${lim.length} hold today.</p>` : '');
+  if (bad.length) h += `<ul class="rl-off">${bad.map(l => `<li>${rsMark(false)}<span><b>${esc(l.say)}.</b><span class="num">It is ${l.now.toFixed(1)}% today, ${rlPts(l.now > l.hi ? l.now - l.hi : l.lo - l.now)} ${l.now > l.hi ? 'above' : 'below'}.${rlSince(l.id)}</span></span></li>`).join('')}</ul>`;
+  if (far && Math.abs(farBy) >= 2) h += `<p style="margin-top:12px">Furthest from your target mix: <b>${esc(rlName(far.symbol))}</b>, ${rlPts(farBy)} ${farBy > 0 ? 'above' : 'below'} it.</p>`;
+  put($('rlSay'), h);
+  put($('rlTag'), lim.length ? `${lim.length - bad.length} of ${lim.length} hold${hard.length ? ` · ${many(hard.length, 'disagreement')}` : ''}` : '');
+  put($('rlSide'), tn.length ? `<h3>Against your target mix</h3><ul class="num">${tn.map(n => { const o = n.share - n.target; return `<li><b>${esc(rlName(n.symbol))}</b><span>${n.share.toFixed(1)}% of ${+n.target.toFixed(1)}%${Math.abs(o) < 0.5 ? '' : `, ${sign(o)}${Math.abs(o).toFixed(1)}`}</span></li>`; }).join('')}</ul>` : '');
+
+  // the map
+  $('rlMapCard').hidden = false;
+  put($('rlMapKey'), rlMapKey());
+  if (put($('rlMap'), rlMapH())) tips($('rlMap'));
+  const implied = d.names.filter(n => { const o = lim.filter(l => l.kind !== 'bet' && l.name === n.symbol), lo = Math.max(0, ...o.map(l => l.lo)), hi = Math.min(100, ...o.map(l => l.hi)); return n.room && (n.room[0] > lo + 0.5 || n.room[1] < hi - 0.5); });
+  $('rlMapNote').textContent = 'Each line runs from nothing to the share at its right end. The bar is the limit you set for that holding or group; the mark is the share your target mix gives it; the dot is where it stands at the latest prices.'
+    + (implied.length ? ' The bracket is the room left once every rule is kept at the same time, with everything invested: it can be narrower than the limit you wrote.' : '');
+
+  // do they agree
+  $('rlClashCard').hidden = !lim.length && !d.clashes.length;
+  $('rlClashH').textContent = hard.length ? 'Where your rules disagree' : 'Do your rules agree?';
+  const fix = id => id === 'target' ? ['next:target', 'Change the target mix'] : id.startsWith('bet') ? ['next:bets', 'Change the bet’s range'] : id.startsWith('size') ? ['reasons:' + id.slice(5), `Change the size of ${rlName(id.slice(5))}`] : ['learn', 'See the rule on new listings'];
+  put($('rlClash'), (d.clashes.length ? `<div class="rl-clash">${[...hard, ...soft].map(c => `<div class="${hard.includes(c) ? 'hard' : ''}">${hard.includes(c) ? rsMark(false) : '<span class="rl-dot"></span>'}<div><b>${esc(c.say)}</b><p>${esc(c.why)}</p><div class="rl-acts">${c.ids.map(id => { const [to, text] = fix(id); return `<button class="mini" type="button" data-go="${esc(to)}">${esc(text)}</button>`; }).join('')}</div></div></div>`).join('')}</div>` : '')
+    + (!hard.length && lim.length ? `<div class="rl-agree"><p>${lim.length > 1 ? `<b>Yes.</b> There is a way to divide the portfolio that keeps all ${lim.length} at once${tn.length ? ', and your target mix is one of them' : ''}.` : `<b>There is only one so far</b>${tn.length ? ', and your target mix sits inside it' : ''}.`}${implied.length ? ' Kept together, though, they leave less room than each says alone:' : ''}</p>${implied.length ? `<ul class="num">${implied.map(n => { const o = lim.filter(l => l.kind !== 'bet' && l.name === n.symbol), lo = Math.max(0, ...o.map(l => l.lo)), hi = Math.min(100, ...o.map(l => l.hi));
+      return `<li><b>${esc(rlName(n.symbol))}</b> can be ${n.room[0] > 0.5 && n.room[1] < 99.5 ? `from ${+n.room[0].toFixed(1)}% to ${+n.room[1].toFixed(1)}%` : n.room[0] > 0.5 ? `no less than ${+n.room[0].toFixed(1)}%` : `no more than ${+n.room[1].toFixed(1)}%`}<span>${o.length ? `you wrote ${rlBand(lo, hi)}` : 'you set no limit of its own'}</span></li>`; }).join('')}</ul><p class="tag" style="margin-top:10px">Counted with everything invested in what you hold. A limit on one holding and a range for a group it is not in push on each other: what one may hold at most is what the others must hold at least.</p>` : ''}</div>` : ''));
+
+  // the ways back
+  const mo = rlMoney(), ways = [mo && (bad.length || Math.abs(farBy) >= 2) ? ['money', 'New money only'] : null, d.ways.enough ? ['enough', 'The smallest trade'] : null, d.ways.target && (bad.length || Math.abs(farBy) >= 2) ? ['target', 'All the way to target'] : null].filter(Boolean);
+  $('rlWaysCard').hidden = !ways.length;
+  if (ways.length) {
+    if (!ways.some(w => w[0] === rlWay)) rlWay = (bad.length && ways.find(w => w[0] === 'enough') || ways[0])[0];
+    $('rlWaysH').textContent = bad.length ? 'The ways back inside your rules' : 'The ways to your target mix';
+    put($('rlWayTabs'), ways.map(([k, t]) => `<button type="button" data-way="${k}" aria-pressed="${k === rlWay}">${t}</button>`).join(''));
+    if (put($('rlWay'), rlWayH(rlWay, mo))) tips($('rlWayMap'));
+  }
+
+  // how it got here
+  $('rlDriftCard').hidden = !d.drift;
+  if (d.drift) { drawRlDrift();
+    const L = d.drift.lately.filter(x => Math.abs(x.prices) >= 0.05 || Math.abs(x.trades) >= 0.05 || x.to > 0.05), big = L.find(x => x.key.startsWith('bet')) || [...L].sort((a, b) => Math.abs(b.prices) - Math.abs(a.prices))[0], nm = x => x.key.startsWith('bet') ? x.name : rlName(x.key);
+    const sg = v => Math.abs(v) < 0.05 ? '<span class="flat">0.0</span>' : `${sign(v)}${Math.abs(v).toFixed(1)}`;
+    put($('rlLately'), !L.length ? '' : `<p class="rl-lately">Since ${isoDay(d.drift.from)}${big ? `, prices alone would have taken <b>${esc(nm(big))}</b> from ${big.from.toFixed(1)}% to ${(big.from + big.prices).toFixed(1)}% of the portfolio. Your trades and new money ${Math.abs(big.trades) < 0.05 ? 'changed nothing more' : `moved it ${big.trades > 0 ? 'up' : 'down'} ${rlPts(big.trades)}`}, to ${big.to.toFixed(1)}%` : ''}.</p>
+      <table class="bet-t num rl-t"><thead><tr><th></th><th>${isoDay(d.drift.from)}</th><th title="What the change in prices did to its share, had you traded nothing">Moved by prices</th><th title="What your buying, selling and new money did to its share">Moved by you</th><th>Now</th></tr></thead><tbody>${L.map(x => `<tr><td>${esc(nm(x))}</td><td>${x.from.toFixed(1)}%</td><td>${sg(x.prices)}</td><td>${sg(x.trades)}</td><td><b>${x.to.toFixed(1)}%</b></td></tr>`).join('')}</tbody></table>`); }
+
+  // the rulebook
+  $('rlBookCard').hidden = false;
+  const li = (ok, say, now, to, text = 'Change') => `<li>${rlMark(ok)}<div><b>${say}</b>${now ? `<span class="num">${now}</span>` : ''}</div>${to ? `<button class="mini" type="button" data-go="${esc(to)}">${text}</button>` : ''}</li>`;
+  const grp = (name, where, rows) => rows.length ? `<div class="rl-grp"><h3>${name}<span>${where}</span></h3><ul>${rows.join('')}</ul></div>` : '';
+  const stand = l => `${l.now.toFixed(1)}% today${l.ok ? '' : `, ${rlPts(l.now > l.hi ? l.now - l.hi : l.lo - l.now)} ${l.now > l.hi ? 'above' : 'below'}`}.${l.ok ? '' : rlSince(l.id)}`;
+  const fresh = d.other.find(o => o.kind === 'fresh'), plan = d.other.find(o => o.kind === 'plan'), own = d.other.filter(o => o.kind === 'own');
+  put($('rlBook'), `<div class="rl-book">`
+    + grp('Target mix', d.target.kind === 'plan' ? 'set on the Plan page' : 'set on the Next page', tn.length ? [li(null, [...tn].sort((a, b) => b.target - a.target).map(n => `${esc(rlName(n.symbol))} ${+n.target.toFixed(1)}%`).join(' · '), far ? (Math.abs(farBy) < 0.5 ? 'Every holding is within half a point of it.' : `Furthest off: ${esc(rlName(far.symbol))}, ${rlPts(farBy)} ${farBy > 0 ? 'above' : 'below'}. New money steers toward it; nothing is sold to reach it.`) : '', d.target.kind === 'plan' ? 'plan' : 'next:target')] : [li(null, 'No target mix set', 'Without one, new money follows the shares of your money you gave each holding.', 'next:target', 'Set one')])
+    + grp('Bets you keep on purpose', 'set on the Next page', lim.filter(l => l.kind === 'bet').map(l => li(l.ok, `${esc(l.say)}`, `${esc(words(l.members.map(rlName)))}. ${stand(l)}`, 'next:bets')))
+    + grp('The size of each holding', 'set among your reasons', lim.filter(l => l.kind === 'size').map(l => li(l.ok, esc(l.say), stand(l), 'reasons:' + l.name)))
+    + grp('New listings', 'kept on the Learn page', [...(fresh ? [li(fresh.ok, esc(fresh.say), esc(fresh.now), 'learn', 'See')] : []), ...lim.filter(l => l.kind === 'fresh').map(l => li(l.ok, esc(l.say), `${stand(l)} The limit lifts on ${isoDay(l.until, { month: 'short', day: 'numeric', year: 'numeric' })}.`, 'learn', 'See'))])
+    + grp('In your own words', 'kept on the Learn page', own.map(o => li(null, esc(o.say), esc(o.now), 'learn', 'See')))
+    + grp('The plan', 'set on the Plan page', plan ? [li(null, `You add <span class="pv">${usd(plan.monthly, 0)}</span> each month`, `<span class="pv">${usd(plan.added, 0)}</span> added so far in ${esc(plan.month)}.`, 'plan')] : [])
+    + `</div>`);
+  put($('rlBookTag'), 'Every one, and where to change it');
+  $('rlNote').hidden = false;
+}
+// each holding's share of the portfolio, day by day since the first entry, with the range of each bet behind it
+function drawRlDrift() {
+  const box = $('rlDrift'), D = RL?.drift, W = box.clientWidth, Hh = box.clientHeight; if (!D || W < 220 || Hh < 140) return;
+  const ks = Object.keys(D.share), bets = RL.limits.filter(l => l.kind === 'bet' && D.groups[l.id]), n = D.days.length - 1, f = z => z.toFixed(1);
+  const tgt = k => RL.names.find(x => x.symbol === k)?.target;
+  const most = Math.max(...ks.flatMap(k => D.share[k]), ...bets.flatMap(b => [b.hi < 100 ? b.hi : b.lo, ...D.groups[b.id]])), tk = niceTicks(0, most, Hh < 250 ? 3 : 4); while (tk.ticks.at(-1) < most) tk.ticks.push(tk.ticks.at(-1) + tk.ticks[1]);
+  const hi = tk.ticks.at(-1) || 100, pl = bets.length ? 70 : 38, pt = 12, pb = 24, pr = Math.min(190, Math.max(...ks.map(k => rlName(k).length), ...bets.map(b => b.name.length)) * 7 + 62);
+  const x = i => pl + 6 + (n ? i / n : 0) * (W - pl - pr - 12), y = v => pt + (1 - v / hi) * (Hh - pt - pb);
+  let g = '';
+  for (const t of tk.ticks) g += `<line class="${t === 0 ? 'zero' : 'grid'}" x1="${pl}" x2="${W - pr}" y1="${f(y(t))}" y2="${f(y(t))}"/><text class="axis num" x="${pl - 8}" y="${f(y(t) + 4)}" text-anchor="end">${t}%</text>`;
+  let was = '', lastX = -99;
+  D.days.forEach((d, i) => { const mo = d.slice(0, 7); if (mo !== was) { was = mo; if (x(i) - lastX > 46 && x(i) < W - pr - 20) { lastX = x(i); g += `<text class="axis" x="${f(x(i))}" y="${Hh - 6}" text-anchor="${i === 0 ? 'start' : 'middle'}">${new Date(d + 'T12:00').toLocaleDateString([], { month: 'short' })}</text>`; } } });
+  bets.forEach((b, j) => { g += `<rect x="${pl}" y="${f(y(Math.min(b.hi, hi)))}" width="${f(W - pr - pl)}" height="${f(Math.max(2, y(b.lo) - y(Math.min(b.hi, hi))))}" fill="var(--text-3)" opacity=".13"/>${j ? '' : `<text class="axis" x="${pl - 8}" y="${f((y(b.lo) + y(Math.min(b.hi, hi))) / 2 + 4)}" text-anchor="end">your range</text>`}`; });
+  for (const k of ks) { const t = tgt(k); if (t != null && t <= hi) g += `<line class="dash" x1="${f(x(n) - 26)}" x2="${f(x(n) + 6)}" y1="${f(y(t))}" y2="${f(y(t))}" stroke="${rlCol(k)}" opacity=".9"/>`; }
+  const path = v => v.map((s, i) => `${i ? 'L' : 'M'}${f(x(i))} ${f(y(s))}`).join('');
+  for (const k of ks) g += `<path class="line" stroke="${rlCol(k)}" d="${path(D.share[k])}"/><circle class="mark" cx="${f(x(n))}" cy="${f(y(D.share[k][n]))}" r="4.5" fill="${rlCol(k)}"/>`;
+  for (const b of bets) g += `<path class="line" stroke="var(--text-2)" stroke-dasharray="1 5" d="${path(D.groups[b.id])}"/><circle class="mark" cx="${f(x(n))}" cy="${f(y(D.groups[b.id][n]))}" r="4.5" fill="var(--text-2)"/>`;
+  const at = Object.fromEntries(D.days.map((d, i) => [d, i])), seen = new Set();
+  for (const t of D.trades) { let i = at[t.day]; if (i == null) i = D.days.findIndex(d => d >= t.day); if (i == null || i < 0) i = n; if (seen.has(i)) continue; seen.add(i); g += `<line x1="${f(x(i))}" x2="${f(x(i))}" y1="${Hh - pb}" y2="${Hh - pb + 5}" stroke="var(--text-3)" stroke-width="1.5"/>`; }
+  const ends = [...ks.map(k => ({ name: rlName(k), v: D.share[k][n], y: y(D.share[k][n]) })), ...bets.map(b => ({ name: b.name, v: D.groups[b.id][n], y: y(D.groups[b.id][n]) }))].sort((a, b) => a.y - b.y);
+  for (let i = 1; i < ends.length; i++) ends[i].y = Math.max(ends[i].y, ends[i - 1].y + 15);
+  for (let i = ends.length - 1, lim = Hh - pb - 2; i >= 0; i--) { ends[i].y = Math.min(ends[i].y, lim); lim = ends[i].y - 15; }
+  for (const e of ends) g += `<text class="lbl" x="${f(x(n) + 11)}" y="${f(e.y + 4)}">${esc(e.name)} <tspan class="me" fill="var(--text)" font-weight="600">${e.v.toFixed(1)}%</tspan></text>`;
+  const half = n ? (x(1) - x(0)) / 2 : 10, did = {};
+  for (const t of D.trades) (did[t.day] = did[t.day] || []).push(`${t.type === 'buy' ? 'bought' : 'sold'} ${rlName(t.symbol)}`);
+  D.days.forEach((d, i) => {
+    const tip = `<span>${isoDay(d, { month: 'short', day: 'numeric', year: 'numeric' })}${did[d] ? ' · ' + esc([...new Set(did[d])].join(', ')) : ''}</span><div class="pl">${ks.map(k => `<i><b class="sw" style="background:${rlCol(k)}"></b> ${esc(rlName(k))}</i><em>${D.share[k][i].toFixed(1)}%</em>`).join('')}${bets.map(b => `<i>${esc(b.name)}</i><em>${D.groups[b.id][i].toFixed(1)}%</em>`).join('')}</div>`;
+    g += `<g class="col" data-tip="${esc(tip)}"><line class="cross" x1="${f(x(i))}" x2="${f(x(i))}" y1="${pt}" y2="${Hh - pb}"/>${ks.map(k => `<circle class="mark" cx="${f(x(i))}" cy="${f(y(D.share[k][i]))}" r="4" fill="${rlCol(k)}"/>`).join('')}<rect class="hit" x="${f(x(i) - half)}" y="${pt}" width="${f(half * 2)}" height="${Hh - pt - pb}"/></g>`; });
+  put($('rlDriftKey'), ks.map(k => `<span><i class="sw" style="background:${rlCol(k)}"></i>${esc(rlName(k))}</span>`).join('') + bets.map(b => `<span><i class="key dashed" style="border-color:var(--text-2)"></i>${esc(b.name)}</span>`).join('') + (ks.some(k => tgt(k) != null) ? '<span><i class="key dashed" style="border-color:var(--text-3)"></i>target</span>' : ''));
+  const h = `<svg viewBox="0 0 ${W} ${Hh}" role="img" aria-label="Each holding’s share of the portfolio on every day since your first entry">${g}</svg>`;
+  if (box._h !== h) { box._h = h; box.querySelector('svg')?.remove(); box.insertAdjacentHTML('afterbegin', h); tips(box); }
+}
+$('rules').addEventListener('click', e => {
+  const to = e.target.closest('[data-go]'), way = e.target.closest('[data-way]'), rec = e.target.closest('[data-rec]');
+  if (to) return rlGo(to.dataset.go);
+  if (way) { rlWay = way.dataset.way; return renderRules(); }
+  if (rec) openTrade(rec.dataset.rec, null, { type: rec.dataset.side, qty: rec.dataset.qty });
+});
+new ResizeObserver(() => { if (view === 'rules' && RL?.drift) drawRlDrift(); }).observe($('rlDrift'));
+
 // ================= learn: what your own holdings can teach you =================
 // LN: what /api/learn sends. facts: figures worked out from your entries. long: the S&P 500 day by day since 1927.
 // seen: lessons you opened. notes: what Claude wrote for you, newest first.
@@ -6998,7 +7312,7 @@ $('lnRuleForm').onsubmit = e => { e.preventDefault(); const r = $('lnRule').valu
 // a small "?" on cards elsewhere: the lesson behind the figure, with your numbers, where you are looking
 const LN_AT = { holdCard: 'paper', calCard: 'earnings', rrCard: 'swing', riskCard: 'concentration', corrCard: 'together', ddCard: 'fall', stressCard: 'corrections', secCard: 'sectors', mktCard: 'sectors', goalCard: 'compound', mixCard: 'rebalance',
   mkOddCard: 'swing', mkFearCard: 'vix', mkSecCard: 'sectors', mkCurveCard: 'rates', clockCard: 'price', labCard: 'benchmark', jLotCard: 'averaging', nxBetCard: 'concentration', nxHabitCard: 'averaging', nxRoadCard: 'rebalance',
-  inAllCard: 'earn', inOwnAllCard: 'overlap', inSecAllCard: 'sectors', inMoneyCard: 'margins', inPriceCard: 'expects', inBankCard: 'bank', inOwnCard: 'owners', inRideCard: 'ride', inRepCard: 'earnings', inFitCard: 'together', inTopCard: 'fund', ahTop: 'range', ahRecCard: 'cover' };
+  inAllCard: 'earn', inOwnAllCard: 'overlap', inSecAllCard: 'sectors', inMoneyCard: 'margins', inPriceCard: 'expects', inBankCard: 'bank', inOwnCard: 'owners', inRideCard: 'ride', inRepCard: 'earnings', inFitCard: 'together', inTopCard: 'fund', ahTop: 'range', ahRecCard: 'cover', rlWaysCard: 'rebalance', rlMapCard: 'concentration' };
 for (const [card, id] of Object.entries(LN_AT)) $(card)?.querySelector('h2')?.insertAdjacentHTML('beforeend', `<button class="lrn" type="button" data-lrn="${id}" title="What is this? The idea behind it, in your own figures" aria-label="What is this?" aria-expanded="false">${ic('help', 15)}</button>`);
 let lnPopBtn = null;
 function lnPopClose() { $('lnPop').hidden = true; lnPopBtn?.setAttribute('aria-expanded', 'false'); lnPopBtn = null; }

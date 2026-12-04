@@ -34,7 +34,7 @@ try:
 except Exception:  # no time zone database on this system
     NY = timezone(timedelta(hours=-5))
 
-VERSION = "15.2"
+VERSION = "16.0"
 ROOT = Path(__file__).resolve().parent
 DATA = Path(os.environ.get("FOLIO_DATA", ROOT / "data" / "portfolio.json"))
 PORT = int(os.environ.get("FOLIO_PORT", "8791"))
@@ -2232,7 +2232,7 @@ def _packet(doc, facts, budget):
         "deliberate_bets": [{"name": b["name"], "members": b["members"], "keep_between_pct_of_portfolio": [b["lo"], b["hi"]],
                              "share_now_pct": rnd(sum(pos[m]["qty"] * q[m]["price"] for m in b["members"] if m in pos and q.get(m)) / total * 100, 1) if total else None}
                             for b in nx.get("bets") or []] or None,
-        "why_they_own_each_holding_and_whether_it_still_holds": _reasons_brief(),
+        "why_they_own_each_holding_and_whether_it_still_holds": _reasons_brief(), "their_rules_about_sizes_read_together": _rules_brief(),
         "what_option_prices_say_lies_ahead": _ahead_brief(),
         "worked_out_by_folio": facts,
         "headlines": heads,
@@ -2795,7 +2795,7 @@ def start_brief():
 
 INBOX = DATA.with_name("inbox.json")
 _inbox_lock = threading.Lock()
-NOTICE = {"moves": True, "highs": True, "earnings": True, "summary": True, "milestones": True, "rhythm": True, "lessons": True, "reasons": True, "ahead": True, "desktop": False, "movePct": 5.0}
+NOTICE = {"moves": True, "highs": True, "earnings": True, "summary": True, "milestones": True, "rhythm": True, "lessons": True, "reasons": True, "ahead": True, "rules": True, "desktop": False, "movePct": 5.0}
 
 
 def inbox_load():
@@ -2851,7 +2851,7 @@ def set_inbox(body):
             box["events"] = []
         st = body.get("settings")
         if isinstance(st, dict):
-            for k in ("moves", "highs", "earnings", "summary", "milestones", "rhythm", "lessons", "reasons", "ahead", "desktop"):
+            for k in ("moves", "highs", "earnings", "summary", "milestones", "rhythm", "lessons", "reasons", "ahead", "rules", "desktop"):
                 if k in st:
                     box["settings"][k] = bool(st[k])
             if "movePct" in st:
@@ -2896,7 +2896,7 @@ def month_note():
 def notice(beat):
     """Look over the holdings for things worth a line in the inbox."""
     st = inbox_load()["settings"]
-    if not any(st[k] for k in ("moves", "highs", "earnings", "summary", "milestones", "rhythm", "reasons", "ahead")):
+    if not any(st[k] for k in ("moves", "highs", "earnings", "summary", "milestones", "rhythm", "reasons", "ahead", "rules")):
         return
     now = time.time()
     if st["reasons"] and beat % 20 == 0:
@@ -2909,6 +2909,11 @@ def notice(beat):
             ahead_note()
         except Exception as e:
             print("ahead:", repr(e), file=sys.stderr)
+    if st["rules"] and beat % 20 == 6:
+        try:
+            rules_note()
+        except Exception as e:
+            print("rules:", repr(e), file=sys.stderr)
     if st["summary"] and beat % 20 == 0:
         month_note()
     if st["rhythm"] and beat % 20 == 0:
@@ -3264,7 +3269,8 @@ def long_run():
 TAX_HOMES = {"GR": {"name": "Greece", "limit": 0.5, "note": "Tax resident in Greece: a gain on the sale of listed shares is not taxed while the investor holds under 0.5% of the company "
                     "(15% from there up), and gains on funds set up in the EU are treated the same way. Nothing is taxed on a purchase, of any size. Separate and still applying: a levy of 0.1% on each sale of listed shares, "
                     "and tax on dividends. A dividend from a US company reaches the investor with 30% already kept back for the US by the broker.",
-                    "also": "Two things are separate and still apply: a levy of 0.1% on each sale, and tax on dividends. A US company’s dividend reaches you with 30% already kept back for the US."}}
+                    "also": "Two things are separate and still apply: a levy of 0.1% on each sale, and tax on dividends. A US company’s dividend reaches you with 30% already kept back for the US.",
+                    "levy": 0.1, "sale": "In Greece a gain on listed shares is not taxed while you hold under 0.5% of the company, and a loss changes no tax either."}}
 
 
 # a rule the Learn page checks: nothing bought in its first months of trading, and a small share while it is young. Days, days, percent of the portfolio
@@ -3727,7 +3733,7 @@ def _learn_packet(doc, box):
             "slice_of_sales_together": f["inside"]["sales"], "slice_of_profit_together": f["inside"]["profit"], "earns_per_100_held_together": f["inside"]["per100"],
             "sp500_earns_per_100": f["inside"]["market"]["ey"], "us_10_year_yield_pct": f["inside"]["market"]["ten"],
             "companies_owned_directly_and_through_funds": [{"symbol": e["symbol"], "direct": e["direct"], "through_funds": e["via"]} for e in f["inside"]["own"][:8]]},
-        "why_they_own_each_holding_and_whether_it_still_holds": _reasons_brief(),
+        "why_they_own_each_holding_and_whether_it_still_holds": _reasons_brief(), "their_rules_about_sizes_read_together": _rules_brief(),
         "what_option_prices_say_lies_ahead": _ahead_brief(),
         "lessons_on_the_page": [{"id": i, "title": t, "opened": i in box["seen"]} for i, t, _ in LESSONS],
     })
@@ -4639,7 +4645,7 @@ def _judge(c, f, share=None):
     return {"ok": ok, "now": now, "value": value, "clear": clear, "hist": hist}
 
 
-def _suggest(kind, f, share):
+def _suggest(kind, f, share, aim=None):
     """A check of this kind with a starting figure read off where the holding stands today, or nothing where there is no figure to read."""
     if CHECKS[kind][0] not in ("any", f["kind"]):
         return None
@@ -4660,11 +4666,12 @@ def _suggest(kind, f, share):
     if kind == "top":
         return None if v is None else {"kind": kind, "at": 10 if v <= 8 else min(100, math.ceil(v * 1.3 / 5) * 5)}
     if kind == "weight":
-        return None if v is None else {"kind": kind, "lo": max(0, math.floor((v - 15) / 5) * 5), "hi": min(100, math.ceil((v + 10) / 5) * 5)}
+        mid = aim if aim else v  # the share your target mix gives it, where there is one: a band drawn round today's share can end up shutting the target out
+        return None if mid is None else {"kind": kind, "lo": max(0, math.floor((mid - 15) / 5) * 5), "hi": min(100, math.ceil((mid + (15 if aim else 10)) / 5) * 5)}
     return {"kind": kind} if j["ok"] is not None else None
 
 
-def _starter(f, share):
+def _starter(f, share, aim=None):
     """The checks Folio would start a holding with: what a careful owner of this sort of thing usually watches."""
     co = f.get("co") or {}
     if f["kind"] == "company":
@@ -4672,7 +4679,7 @@ def _starter(f, share):
         kinds = ["growth", "profit" if earns else "cash" if _judge({"kind": "cash"}, f)["ok"] else "debt"] + (["margin"] if earns else []) + ["weight"]
     else:
         kinds = ["top", "weight"]
-    return [c for c in (_suggest(k, f, share) for k in kinds) if c]
+    return [c for c in (_suggest(k, f, share, aim) for k in kinds) if c]
 
 
 def _reasons_status():
@@ -4702,8 +4709,9 @@ def reasons_view():
         if t["type"] == "buy":
             first.setdefault(t["symbol"], t["date"])
     value = {p["symbol"]: p["value"] for p in pos}
+    aims = rule_target(doc, list(book))["t"]
     for p in pos:
-        sym, share = p["symbol"], p["value"] / total * 100 if total else None
+        sym, share, aim = p["symbol"], p["value"] / total * 100 if total else None, aims.get(p["symbol"])
         it = box["items"].get(sym) or {}
         row = {"symbol": sym, "name": p["name"], "share": share, "value": p["value"], "plPct": p["plPct"], "first": first.get(sym), "why": it.get("why") or "", "written": it.get("written"),
                "checks": [], "menu": [], "draft": None, "kind": None, "next": None, "last": None, "reported": None,
@@ -4727,8 +4735,9 @@ def reasons_view():
         row["kind"] = f["kind"]
         row["checks"] = [c for c in (full(c) for c in it.get("checks") or [] if c.get("kind") in CHECKS) if c]
         have = {c["kind"] for c in row["checks"] if c["kind"] != "own"}
-        row["menu"] = [c for c in (full(c) for c in (_suggest(k, f, share) for k in CHECKS if k not in have and k != "own") if c) if c]
-        row["starter"] = [c["kind"] for c in _starter(f, share)]
+        row["menu"] = [c for c in (full(c) for c in (_suggest(k, f, share, aim) for k in CHECKS if k not in have and k != "own") if c) if c]
+        row["starter"] = [c["kind"] for c in _starter(f, share, aim)]
+        row["aim"] = aim
         dr = box["draft"].get(sym)
         if dr:
             row["draft"] = {**dr, "checks": [c for c in (full(c) for c in dr.get("checks") or [] if c.get("kind") in CHECKS) if c]}
@@ -4831,7 +4840,7 @@ def set_reasons(body):
         if body.get("suggest"):
             if not f:
                 raise Bad("That isn’t something you hold.")
-            for c in _starter(f, share):
+            for c in _starter(f, share, rule_target(doc, list(held))["t"].get(sym)):
                 add(c)
         if body.get("use"):
             dr = box["draft"].pop(sym, None)
@@ -4948,7 +4957,7 @@ def _reasons_packet():
             continue
         f = _reason_facts(i["symbol"])
         co, fu = f.get("co") or {}, f.get("fund") or {}
-        h = {"symbol": i["symbol"], "name": i["name"], "kind": i["kind"], "share_of_portfolio_pct": i["share"], "result_so_far_pct": i["plPct"], "held_since": day(i["first"]),
+        h = {"symbol": i["symbol"], "name": i["name"], "kind": i["kind"], "share_of_portfolio_pct": i["share"], "share_their_target_mix_gives_it_pct": i.get("aim"), "result_so_far_pct": i["plPct"], "held_since": day(i["first"]),
              "their_notes_on_purchases": notes.get(i["symbol"]), "what_they_already_wrote": i["why"] or None, "checks_they_already_chose": [c["say"] for c in i["checks"]] or None,
              "part_of_a_deliberate_bet": [{"name": b["name"], "bet_kept_between_pct_of_portfolio": [b["lo"], b["hi"]], "bet_now_pct": b["now"]} for b in i["bets"]] or None,
              "checks_on_offer": [{"kind": c["kind"], "means": c["name"], "stands_at": c["now"] or None} for c in i["checks"] + i["menu"] if c["kind"] != "own"]}
@@ -4971,6 +4980,7 @@ def _reasons_job():
     err = None
     try:
         packet, kinds = _reasons_packet()
+        aims = {h["symbol"]: h.get("share_their_target_mix_gives_it_pct") for h in packet["holdings"]}
         text, figure = {"type": "string"}, {"type": ["number", "null"]}
         obj = lambda props: {"type": "object", "additionalProperties": False, "required": list(props), "properties": props}
         out, meta = ask_claude(REASONS_SYSTEM, json.dumps(packet, indent=1), obj({"holdings": {"type": "array", "items": obj({
@@ -4984,7 +4994,10 @@ def _reasons_job():
             for c in (h.get("checks") or [])[:4]:
                 try:
                     if isinstance(c, dict) and c.get("kind") != "own" and c.get("kind") not in {x["kind"] for x in checks}:
-                        checks.append({**_check_from(c, kinds[sym]), "because": _clean(c.get("because"), 220)})
+                        ck = _check_from(c, kinds[sym])
+                        if ck["kind"] == "weight" and aims.get(sym):  # a size that shuts out the target mix would be a rule against a rule
+                            ck["lo"], ck["hi"] = min(ck["lo"], max(0, math.floor((aims[sym] - 5) / 5) * 5)), max(ck["hi"], min(100, math.ceil((aims[sym] + 5) / 5) * 5))
+                        checks.append({**ck, "because": _clean(c.get("because"), 220)})
                 except Bad:
                     pass
             watch = _clean(h.get("watch"), 170)
@@ -5026,6 +5039,520 @@ def start_reasons():
         read_save(box)
         _job.update(busy=True, kind="reasons", since=int(time.time()), error=None)
     threading.Thread(target=_reasons_job, daemon=True).start()
+
+
+# ---------- rules: everything you have told Folio to keep, read together ----------
+# The target mix and the bets are set on the Next page, the size of each holding among its reasons, the rule on new listings on Learn.
+# Read one at a time, each can look fine while two of them ask for opposite things. This puts them on one line: where you stand
+# against each, where two cannot both hold, how much room they leave together, and the trades that would bring you back inside.
+
+RULES = DATA.with_name("rules.json")  # what was last seen of each rule, so a change can be told
+_rules_lock = threading.Lock()
+EDGE = 0.05  # a share this close to a limit counts as on it
+
+
+def rules_load():
+    try:
+        box = json.loads(RULES.read_text())
+    except (OSError, ValueError):
+        box = {}
+    box = box if isinstance(box, dict) else {}
+    if not isinstance(box.get("was"), dict):
+        box["was"] = {}
+    return box
+
+
+def rules_save(box):
+    RULES.parent.mkdir(parents=True, exist_ok=True)
+    tmp = RULES.with_suffix(".tmp")
+    tmp.write_text(json.dumps(box, indent=1))
+    tmp.replace(RULES)
+
+
+def _simplex(cost, rows):
+    """The x ≥ 0 with the smallest cost·x that keeps every row (coefficients, "<=" | ">=" | "=", right side). None when nothing keeps them all."""
+    n, m, eps = len(cost), len(rows), 1e-9
+    norm = []
+    for a, s, b in rows:
+        if b < 0:
+            a, b, s = [-x for x in a], -b, {"<=": ">=", ">=": "<=", "=": "="}[s]
+        norm.append((a, s, b))
+    extra = sum(2 if s == ">=" else 1 for _, s, _ in norm)
+    width, T, basis, art, j = n + extra, [], [], set(), n
+    for a, s, b in norm:
+        row = [float(x) for x in a] + [0.0] * extra + [float(b)]
+        if s == "<=":
+            row[j] = 1.0
+            basis.append(j)
+            j += 1
+        elif s == ">=":
+            row[j], row[j + 1] = -1.0, 1.0
+            art.add(j + 1)
+            basis.append(j + 1)
+            j += 2
+        else:
+            row[j] = 1.0
+            art.add(j)
+            basis.append(j)
+            j += 1
+        T.append(row)
+
+    def pivot(i, col):
+        p = T[i][col]
+        T[i] = [x / p for x in T[i]]
+        for k in range(m):
+            if k != i and abs(T[k][col]) > eps:
+                f = T[k][col]
+                T[k] = [x - f * y for x, y in zip(T[k], T[i])]
+        basis[i] = col
+
+    def run(c, banned):
+        for _ in range(4000):
+            inside, enter = set(basis), None
+            for col in range(width):  # the first column that still lowers the cost: slow, and it cannot go round in circles
+                if col not in banned and col not in inside and c[col] - sum(c[basis[i]] * T[i][col] for i in range(m)) < -eps:
+                    enter = col
+                    break
+            if enter is None:
+                return True
+            leave, best = None, None
+            for i in range(m):
+                if T[i][enter] > eps:
+                    ratio = T[i][-1] / T[i][enter]
+                    if best is None or ratio < best - eps or (abs(ratio - best) <= eps and basis[i] < basis[leave]):
+                        best, leave = ratio, i
+            if leave is None:
+                return False
+            pivot(leave, enter)
+        return False
+
+    if art:
+        if not run([1.0 if col in art else 0.0 for col in range(width)], set()) or sum(T[i][-1] for i in range(m) if basis[i] in art) > 1e-7:
+            return None
+        for i in range(m):  # a made-up column still standing at zero gives its place to a real one
+            if basis[i] in art:
+                col = next((c for c in range(width) if c not in art and abs(T[i][c]) > 1e-7), None)
+                if col is not None:
+                    pivot(i, col)
+    if not run([float(x) for x in cost] + [0.0] * extra, art):
+        return None
+    x = [0.0] * n
+    for i, col in enumerate(basis):
+        if col < n:
+            x[col] = max(0.0, T[i][-1])
+    return x
+
+
+def _lbl(sym):
+    return f"the S&P 500 fund ({sym.partition('.')[0]})" if tracks(sym) else sym
+
+
+def _up(s):
+    return s[:1].upper() + s[1:]
+
+
+def _low(s):
+    return s[:1].lower() + s[1:] if s.startswith("The ") else s
+
+
+def _band(lo, hi):
+    return f"no more than {hi:g}%" if lo <= 0 else f"at least {lo:g}%" if hi >= 100 else f"between {lo:g}% and {hi:g}%"
+
+
+def _rule_alias(k, held):
+    """A rule written for "an S&P 500 fund" means the one you hold, once you hold one."""
+    return next((s for s in held if tracks(s)), k) if k == BENCH[0] and k not in held else k
+
+
+def rule_target(doc, held):
+    """The mix new money steers toward, in percent: the one set on the Next page, else the one on Plan."""
+    raw = {}
+    for k, v in (doc["next"].get("target") or {}).items():
+        if v > 0:
+            k = _rule_alias(k, held)
+            raw[k] = raw.get(k, 0.0) + v
+    if sum(raw.values()) > 0:
+        s = sum(raw.values())
+        return {"kind": "set", "sum": s, "t": {k: v / s * 100 for k, v in raw.items()}}
+    pt = doc["plan"].get("targets") or {}
+    ps = sum(pt.get(k) or 0 for k in held)
+    if ps > 0 and abs(sum(pt.values()) - 100) < 0.51:
+        return {"kind": "plan", "sum": sum(pt.values()), "t": {k: (pt.get(k) or 0) / ps * 100 for k in held if pt.get(k)}}
+    return {"kind": None, "sum": 0, "t": {}}
+
+
+def _rule_limits(doc, held, kinds):
+    """Every rule that speaks of a size, as the least and most a holding or a group of them may be of the portfolio."""
+    out, today = [], datetime.now()
+    for i, b in enumerate(doc["next"].get("bets") or []):
+        ms = list(dict.fromkeys(_rule_alias(m, held) for m in b["members"]))
+        out.append({"id": f"bet:{i}", "kind": "bet", "name": b["name"], "members": ms, "lo": b["lo"], "hi": b["hi"], "where": "next"})
+    with _reasons_lock:
+        items = reasons_load()["items"]
+    for sym in held:
+        for c in (items.get(sym) or {}).get("checks") or []:
+            if c.get("kind") == "weight" and isinstance(c.get("lo"), (int, float)) and isinstance(c.get("hi"), (int, float)):
+                out.append({"id": f"size:{sym}", "kind": "size", "name": sym, "members": [sym], "lo": c["lo"], "hi": c["hi"], "where": "reasons", "since": c.get("since")})
+                break
+    with _learn_lock:
+        exc = learn_load()["fresh"]["except"]
+    for sym in held:
+        if kinds.get(sym) != "EQUITY" or sym in exc:
+            continue
+        began = listed_on(sym)
+        if began and (today - datetime.strptime(began, "%Y-%m-%d")).days < FRESH["year"]:
+            until = (datetime.strptime(began, "%Y-%m-%d") + timedelta(days=FRESH["year"])).strftime("%Y-%m-%d")
+            out.append({"id": f"fresh:{sym}", "kind": "fresh", "name": sym, "members": [sym], "lo": 0.0, "hi": float(FRESH["cap"]), "where": "learn", "until": until})
+    return out
+
+
+def _limit_say(l):
+    if l["kind"] == "bet":
+        return f"{l['name']} stays {_band(l['lo'], l['hi'])} of the portfolio"
+    if l["kind"] == "fresh":
+        return f"{_up(_lbl(l['name']))} stays under {l['hi']:g}% of the portfolio in its first year of trading"
+    return f"{_up(_lbl(l['name']))} is {_band(l['lo'], l['hi'])} of the portfolio"
+
+
+def _rules(doc, st):
+    """The rules about sizes, where the portfolio stands against each, where two of them cannot both hold, and the room they leave together."""
+    pos = {p["symbol"]: p for p in st["positions"]}
+    held, total = list(pos), st["total"]
+    full = quotes_full(held) if held else {}
+    kinds = {s: (full.get(s) or {}).get("quoteType") for s in held}
+    target = rule_target(doc, held)
+    limits = _rule_limits(doc, held, kinds)
+    keys = list(dict.fromkeys(held + list(target["t"]) + [m for l in limits for m in l["members"]]))
+    share = {k: pos[k]["value"] / total * 100 if k in pos and total else 0.0 for k in keys}
+    for l in limits:
+        l["now"] = sum(share[m] for m in l["members"])
+        l["ok"] = l["lo"] - EDGE <= l["now"] <= l["hi"] + EDGE
+        l["clear"] = min(abs(l["now"] - l["lo"]), abs(l["now"] - l["hi"])) >= 0.5
+        l["target"] = sum(target["t"].get(m, 0.0) for m in l["members"]) if target["t"] else None
+        l["say"] = _limit_say(l)
+    n, at = len(keys), {k: i for i, k in enumerate(keys)}
+
+    def row(members):
+        r = [0.0] * n
+        for m in members:
+            r[at[m]] = 1.0
+        return r
+
+    def cons(ls):  # everything invested in these names, and each of these limits kept
+        out = [([1.0] * n, "=", 100.0)]
+        for l in ls:
+            if l["lo"] > 0:
+                out.append((row(l["members"]), ">=", l["lo"]))
+            if l["hi"] < 100:
+                out.append((row(l["members"]), "<=", l["hi"]))
+        return out
+    zero = [0.0] * n
+    agree = not limits or not n or _simplex(zero, cons(limits)) is not None
+    room = {}
+    if agree and limits and n:
+        def span(members):
+            r, rows = row(members), cons(limits)
+            lo, hi = _simplex(r, rows), _simplex([-x for x in r], rows)
+            return None if lo is None or hi is None else [round(sum(lo[at[m]] for m in members), 2), round(sum(hi[at[m]] for m in members), 2)]
+        for k in keys:
+            room[k] = span([k])
+        for l in limits:
+            if len(l["members"]) > 1:
+                l["room"] = span(l["members"])
+    words = lambda ms: " and ".join([", ".join(_lbl(m) for m in ms[:-1]), _lbl(ms[-1])]) if len(ms) > 1 else _lbl(ms[0])
+    clashes = []
+    for l in limits if target["t"] else []:
+        if l["lo"] - EDGE <= l["target"] <= l["hi"] + EDGE:
+            continue
+        t = f"{l['target']:.1f}".rstrip("0").rstrip(".")
+        if l["kind"] == "bet":
+            say = f"Your target mix gives {words(l['members'])} {t}% together, but you keep {l['name']} {_band(l['lo'], l['hi'])} of the portfolio."
+        elif l["kind"] == "fresh":
+            say = f"Your target mix gives {_lbl(l['name'])} {t}%, but your rule on new listings keeps it under {l['hi']:g}% until {datetime.strptime(l['until'], '%Y-%m-%d').strftime('%B %-d, %Y')}."
+        else:
+            say = f"Your target mix gives {_lbl(l['name'])} {t}%, but the size you set among your reasons for owning it is {_band(l['lo'], l['hi'])}."
+        clashes.append({"key": f"target:{l['id']}:{t}:{l['lo']:g}:{l['hi']:g}", "kind": "target", "ids": ["target", l["id"]], "say": say,
+                        "why": "Every buy placed toward the target moves away from the other rule, so one of the two has to give."})
+    if not agree:
+        def cannot(group):
+            return _simplex(zero, cons(group)) is None
+        pairs = [(a, b) for i, a in enumerate(limits) for b in limits[i + 1:] if cannot([a, b])]
+        threes = [] if pairs else [(a, b, c) for i, a in enumerate(limits) for j, b in enumerate(limits[i + 1:], i + 1) for c in limits[j + 1:] if cannot([a, b, c])]
+        for group in pairs or threes or [tuple(limits)]:
+            says = [g["say"] for g in group]
+            clashes.append({"key": "limits:" + "|".join(f"{g['id']}:{g['lo']:g}:{g['hi']:g}" for g in group), "kind": "limits", "ids": [g["id"] for g in group],
+                            "say": ("; ".join(says[:-1]) + "; and " + _low(says[-1]) if len(says) > 2 else says[0] + ", and " + _low(says[1])) + ".",
+                            "why": "No mix of what you hold keeps " + ("both" if len(group) == 2 else "all of these") + " at once, however it is divided."})
+    if target["kind"] == "set" and abs(target["sum"] - 100) > 0.5:
+        clashes.append({"key": f"sum:{target['sum']:g}", "kind": "sum", "ids": ["target"], "say": f"The shares in your target mix add up to {target['sum']:g}%, not 100%.",
+                        "why": "Folio scales them to 100% and works with that, which may not be the mix you meant."})
+    out = [k for k in held if target["t"] and k not in target["t"]]
+    if out:
+        clashes.append({"key": "out:" + ",".join(sorted(out)), "kind": "out", "ids": ["target"], "say": f"{_up(words(out))} {'has' if len(out) == 1 else 'have'} no share in your target mix.",
+                        "why": "A holding the target leaves out gets no new money, and a full return to the target would sell all of it."})
+    return {"keys": keys, "share": share, "target": target, "limits": limits, "agree": agree, "room": room, "clashes": clashes, "kinds": kinds}
+
+
+def _exchange_cost(doc):
+    """What changing dollars into a holding's own currency has cost, in percent, going by the latest buy that needed it."""
+    out = {}
+    for t in sorted(doc["transactions"], key=lambda t: t["date"]):
+        nat = t.get("native") or {}
+        if t["type"] == "buy" and nat.get("rate") and nat.get("currency") and not nat.get("own"):
+            try:
+                out[nat["currency"]] = round(max(0.0, (nat["rate"] / rate_on(nat["currency"], t["date"]) - 1) * 100), 2)
+            except Exception:
+                pass
+    return out
+
+
+def _rule_ways(r, st, doc):
+    """Two ways back by trading today: the smallest trades that put every rule right, and all the way to the target mix."""
+    pos, total = {p["symbol"]: p for p in st["positions"]}, st["total"]
+    keys, share, limits, t = r["keys"], r["share"], r["limits"], r["target"]["t"]
+    if not total or not keys:
+        return {}
+    n, cash = len(keys), max(0.0, st["cash"] / total * 100)
+    with _learn_lock:
+        home = TAX_HOMES.get(learn_load()["home"]) or {}
+    levy, fxc = home.get("levy") or 0.0, _exchange_cost(doc)
+    q = quotes([k for k in keys if k not in pos], "1d")
+    small = max(1.0, total * 0.001)
+
+    def way(x, xc):
+        trades = []
+        for i, k in enumerate(keys):
+            usd = (x[i] - share[k]) / 100 * total
+            p, qt = pos.get(k), q.get(k)
+            price = p["price"] if p else qt["price"] if qt else None
+            if abs(usd) < small or not price:
+                continue
+            if p and usd < 0 and -usd > p["value"] - small:  # all of it, to the last fraction of a share
+                usd = -p["value"]
+            per, cur = (p["fx"], p["cur"]) if p else ((qt.get("native") or {}).get("per"), (qt.get("native") or {}).get("currency"))
+            row = {"symbol": k, "side": "buy" if usd > 0 else "sell", "usd": round(abs(usd), 2), "qty": round(abs(usd) / price, 6), "price": price,
+                   "cur": cur, "native": round(abs(usd) / per, 2) if per and cur else None}
+            if usd < 0 and p:
+                row["gain"] = round(-usd * (1 - p["avgCost"] / price), 2)
+                row["all"] = -usd >= p["value"] - 0.005
+            trades.append(row)
+        trades.sort(key=lambda z: (z["side"] != "sell", -z["usd"]))
+        sold = sum(z["usd"] for z in trades if z["side"] == "sell")
+        bought = sum(z["usd"] for z in trades if z["side"] == "buy")
+        after = dict(share)
+        for z in trades:
+            after[z["symbol"]] += (z["usd"] if z["side"] == "buy" else -z["usd"]) / total * 100
+        lim = [{"id": l["id"], "now": round(sum(after[m] for m in l["members"]), 2)} for l in limits]
+        for a, l in zip(lim, limits):
+            a["ok"] = l["lo"] - EDGE <= a["now"] <= l["hi"] + EDGE
+        fx = [(z, fxc.get(z["cur"])) for z in trades if z["side"] == "buy" and z["cur"]]
+        return {"trades": trades, "sold": round(sold, 2), "bought": round(bought, 2), "cashAfter": round(st["cash"] + sold - bought, 2),
+                "gain": round(sum(z.get("gain") or 0 for z in trades), 2), "levy": round(sold * levy / 100, 2) if levy else 0.0,
+                "exchange": round(sum(z["usd"] * c / 100 for z, c in fx if c is not None), 2) if any(c is not None for _, c in fx) else None,
+                "exchangeUnknown": [z["cur"] for z, c in fx if c is None],
+                "after": {k: round(v, 3) for k, v in after.items()}, "limits": lim, "holds": sum(a["ok"] for a in lim),
+                "off": round(max((abs(after[k] - t.get(k, 0.0)) for k in keys), default=0.0), 2) if t else None}
+    out = {}
+    broken = [l for l in limits if not l["ok"]]
+    if broken and r["agree"]:
+        # x: the share of each name after; then cash; then how far each moved, up and down; then how far each is left from its target, up and down
+        m = n + 1
+        size = m + 2 * m + 2 * n
+
+        def least(room):
+            rows = [([1.0] * m + [0.0] * (size - m), "=", 100.0)]
+            for l in limits:
+                lo, hi = l["lo"], l["hi"]
+                spare = min(1.0, (hi - lo) / 4) if room else 0.0
+                if l["now"] > hi + EDGE:
+                    hi -= spare
+                elif l["now"] < lo - EDGE:
+                    lo += spare
+                a = [0.0] * size
+                for mem in l["members"]:
+                    a[keys.index(mem)] = 1.0
+                if lo > 0:
+                    rows.append((a, ">=", lo))
+                if hi < 100:
+                    rows.append((a, "<=", hi))
+            for i in range(m):
+                a = [0.0] * size
+                a[i], a[m + 2 * i], a[m + 2 * i + 1] = 1.0, -1.0, 1.0
+                rows.append((a, "=", share[keys[i]] if i < n else cash))
+            for i in range(n):
+                a = [0.0] * size
+                a[i], a[3 * m + 2 * i], a[3 * m + 2 * i + 1] = 1.0, -1.0, 1.0
+                rows.append((a, "=", t.get(keys[i], 0.0) if t else share[keys[i]]))
+            cost = [0.0] * m + [1.0] * (2 * m) + [0.002] * (2 * n)
+            cost[m + 2 * n] += 0.01  # what is sold goes into another holding rather than sitting as cash, where the rules leave room for it
+            return _simplex(cost, rows)
+        x = least(True) or least(False)  # a rule put right is left a point inside where that can be had, so the next small move does not break it again
+        if x:
+            out["enough"] = way(x[:n], x[n])
+    if t:
+        full = way([t.get(k, 0.0) for k in keys], 0.0)
+        if full["trades"]:
+            out["target"] = full
+    return out
+
+
+def _rule_drift(r, limits):
+    """Each holding's share of the portfolio on every day since the first entry, and what moved it lately: prices, or your own trades."""
+    try:
+        j = journey()
+    except Exception as e:
+        print("rules:", repr(e), file=sys.stderr)
+        return None
+    days, n = j.get("days") or [], len(j.get("days") or [])
+    if n < 2:
+        return None
+    hold = {h["symbol"]: h for h in j["hold"]}
+    val = lambda s, i, q=None: (hold[s]["q"][i] if q is None else q) * (hold[s]["p"][i] or 0)
+    names = [k for k in r["keys"] if k in hold and any(hold[k]["q"])]
+    share = {k: [val(k, i) / j["v"][i] * 100 if j["v"][i] else 0.0 for i in range(n)] for k in names}
+    step = max(1, n // 240)
+    pick = sorted(set(range(0, n, step)) | {n - 1})
+    groups = [l for l in limits if l["kind"] == "bet"]
+    gshare = {l["id"]: [sum(share[m][i] for m in l["members"] if m in share) for i in range(n)] for l in groups}
+    i0 = max(0, n - 1 - 21)  # about a month of trading days
+    while i0 < n - 1 and not j["v"][i0]:
+        i0 += 1
+    held0 = sum(val(k, n - 1, hold[k]["q"][i0]) for k in hold) + j["cash"][i0]  # what the holdings of that day would be worth now, had nothing been traded since
+    lately = []
+    for key, members, name in [(k, [k], k) for k in names] + [(l["id"], l["members"], l["name"]) for l in groups]:
+        ser = share[key] if key in share else gshare[key]
+        still = sum(val(m, n - 1, hold[m]["q"][i0]) for m in members if m in hold) / held0 * 100 if held0 else ser[i0]
+        lately.append({"key": key, "name": name, "from": round(ser[i0], 2), "to": round(ser[-1], 2), "prices": round(still - ser[i0], 2), "trades": round(ser[-1] - still, 2)})
+    since = {}
+    for l in limits:  # how long each broken rule has been broken, going by the closing prices
+        if l["ok"]:
+            continue
+        ser, i = [sum(share[m][i] for m in l["members"] if m in share) for i in range(n)], n - 1
+        while i > 0 and not (l["lo"] - EDGE <= ser[i - 1] <= l["hi"] + EDGE):
+            i -= 1
+        since[l["id"]] = {"day": days[i], "days": n - 1 - i}
+    return {"days": [days[i] for i in pick], "share": {k: [round(share[k][i], 2) for i in pick] for k in names},
+            "groups": {g: [round(v[i], 2) for i in pick] for g, v in gshare.items()}, "from": days[i0], "lately": lately, "since": since,
+            "trades": [{"day": e["date"], "type": e["type"], "symbol": e["symbol"]} for e in j["events"] if e["type"] in ("buy", "sell")][-60:]}
+
+
+def rules_view():
+    """The Rules page: every rule in one place, where you stand, where two disagree, the room they leave together, and the ways back."""
+    with _lock:
+        doc = load()
+    st = state()
+    pos = {p["symbol"]: p for p in st["positions"]}
+    out = {"asOf": int(time.time()), "total": st["total"], "cash": st["cash"], "names": [], "limits": [], "clashes": [], "other": [], "ways": {}, "agree": True,
+           "target": {"kind": None, "t": {}}, "room": {}, "drift": None, "sale": None, "stale": st["stale"]}
+    if not pos:
+        return out
+    r = _rules(doc, st)
+    extra = quotes([k for k in r["keys"] if k not in pos], "1d")
+    for k in r["keys"]:
+        p = pos.get(k)
+        out["names"].append({"symbol": k, "name": p["name"] if p else (extra.get(k) or {}).get("name") or k, "tracks": tracks(k), "held": bool(p), "value": p["value"] if p else 0.0,
+                             "share": r["share"][k], "target": r["target"]["t"].get(k) if r["target"]["t"] else None, "room": r["room"].get(k),
+                             "price": p["price"] if p else (extra.get(k) or {}).get("price"), "gainPct": p["plPct"] if p else None})
+    out["names"].sort(key=lambda x: -x["share"])
+    out.update(limits=r["limits"], clashes=r["clashes"], agree=r["agree"], room=r["room"],
+               target={"kind": r["target"]["kind"], "sum": r["target"]["sum"], "t": r["target"]["t"]})
+    try:
+        out["ways"] = _rule_ways(r, st, doc)
+    except Exception as e:
+        print("rules:", repr(e), file=sys.stderr)
+    out["drift"] = _rule_drift(r, r["limits"])
+    with _learn_lock:
+        box = learn_load()
+    home = TAX_HOMES.get(box["home"]) or {}
+    out["sale"] = {"home": home.get("name"), "levy": home.get("levy"), "gains": home.get("sale")}
+    # the rules that are not about sizes: named here so that nothing you asked Folio to keep is left out of the page
+    today, exc = time.strftime("%Y-%m-%d"), box["fresh"]["except"]
+    young = [l for l in r["limits"] if l["kind"] == "fresh"]
+    waits = [t for t in thinking(doc, pos) if t.get("free") and t["free"] > today and not t.get("held")]
+    early = []
+    for s in pos:
+        if r["kinds"].get(s) == "EQUITY" and s not in exc:
+            began, first = listed_on(s), min((t["date"] for t in doc["transactions"] if t["type"] == "buy" and t.get("symbol") == s), default=None)
+            if began and first and (datetime.strptime(first, "%Y-%m-%d") - datetime.strptime(began, "%Y-%m-%d")).days < FRESH["wait"]:
+                early.append(s)
+    out["other"].append({"kind": "fresh", "where": "learn", "ok": not early and all(l["ok"] for l in young),
+                         "say": f"Nothing is bought in its first {FRESH['wait']} days of trading, and a company that has traded for under a year stays under {FRESH['cap']}% of the portfolio",
+                         "now": " ".join(filter(None, [
+                             f"{' and '.join(exc)} {'is' if len(exc) == 1 else 'are'} the exception you named." if exc else "",
+                             f"{' and '.join(early)} {'was' if len(early) == 1 else 'were'} first bought inside {'its' if len(early) == 1 else 'their'} first {FRESH['wait']} days." if early else "",
+                             " ".join(f"{t['name']} can first be bought on {datetime.strptime(t['free'], '%Y-%m-%d').strftime('%B %-d, %Y')}." for t in waits)])) or "Nothing you hold or are thinking of buying is that young."})
+    for text in box["rules"]:
+        out["other"].append({"kind": "own", "where": "learn", "ok": None, "say": text, "now": "In your own words. Folio cannot check it, so it is yours to keep."})
+    monthly = doc["plan"].get("monthly")
+    if monthly:
+        month = sum(t["amount"] for t in doc["transactions"] if t["type"] == "deposit" and t["date"][:7] == today[:7])
+        out["other"].append({"kind": "plan", "where": "plan", "ok": None, "monthly": monthly, "added": month, "month": datetime.now().strftime("%B")})
+    return out
+
+
+def rules_note():
+    """Leave a line in the inbox when a bet leaves its range or comes back, and when two rules begin to disagree."""
+    with _lock:
+        doc = load()
+    st = state()
+    if st["stale"] or not st["positions"]:
+        return
+    r = _rules(doc, st)
+    with _rules_lock:
+        box = rules_load()
+    was, seen, day = box["was"], {}, time.strftime("%Y-%m-%d")
+    for l in r["limits"]:
+        if l["kind"] == "size":  # the Reasons page already tells of these
+            continue
+        old = was.get(l["id"])
+        if old is None:
+            seen[l["id"]] = l["ok"]
+        elif old != l["ok"] and l["clear"]:
+            seen[l["id"]] = l["ok"]
+            side = "above" if l["now"] > l["hi"] else "below"
+            name = l["name"] if l["kind"] == "bet" else _up(_lbl(l["name"]))
+            emit("rules", f"rules:{l['id']}:{int(l['ok'])}:{day}",
+                 f"{name} is back inside your range" if l["ok"] and l["kind"] == "bet" else f"{name} is back under your limit" if l["ok"] else
+                 f"{name} is {side} your range" if l["kind"] == "bet" else f"{name} is over the share your rule on new listings allows",
+                 f"It is {l['now']:.1f}% of the portfolio; the rule is {_band(l['lo'], l['hi'])}." + ("" if l["ok"] else " The Rules page shows the ways back."), None, "up" if l["ok"] else "down", go="rules")
+    keys = sorted(c["key"] for c in r["clashes"] if c["kind"] in ("target", "limits"))
+    if box.get("clash") is not None:
+        for c in [c for c in r["clashes"] if c["kind"] in ("target", "limits") and c["key"] not in box["clash"]][:2]:
+            emit("rules", f"rules:clash:{c['key']}", "Two of your rules disagree", c["say"], None, "down", go="rules")
+    if seen or box.get("clash") != keys:
+        with _rules_lock:
+            box = rules_load()
+            box["was"].update(seen)
+            live = {l["id"] for l in r["limits"]}
+            box["was"] = {k: v for k, v in box["was"].items() if k in live}
+            box["clash"] = keys
+            rules_save(box)
+
+
+def _rules_brief():
+    """The rules about sizes read together, for Claude: where each stands, which cannot both hold, and the room they leave."""
+    try:
+        with _lock:
+            doc = load()
+        st = state()
+        if not st["positions"]:
+            return None
+        r = _rules(doc, st)
+    except Exception as e:
+        print("rules:", repr(e), file=sys.stderr)
+        return None
+    if not r["limits"] and not r["clashes"]:
+        return None
+    own = {l["name"]: l for l in r["limits"] if l["kind"] != "bet"}
+    tighter = {}
+    for k, span in r["room"].items():
+        lo, hi = (own[k]["lo"], own[k]["hi"]) if k in own else (0.0, 100.0)
+        if span and (span[0] > lo + 0.5 or span[1] < hi - 0.5):
+            tighter[k] = {"at_least_pct": span[0], "at_most_pct": span[1]}
+    return {"limits_on_size_they_set": [{"rule": l["say"], "set_on": {"next": "the Next page, as a deliberate bet", "reasons": "the Reasons page", "learn": "their rule on new listings"}[l["where"]],
+                                         "now_pct": round(l["now"], 1), "holds_today": l["ok"]} for l in r["limits"]],
+            "rules_that_cannot_both_hold": [c["say"] + " " + c["why"] for c in r["clashes"]] or None,
+            "room_left_to_each_holding_when_every_rule_is_kept_and_all_is_invested": tighter or None}
 
 
 # ---------- ahead: what the prices of options say about where things could be ----------
@@ -6109,6 +6636,8 @@ class Handler(BaseHTTPRequestHandler):
                     return self.send(200, reasons_view())
                 if u.path == "/api/ahead":
                     return self.send(200, ahead_view())
+                if u.path == "/api/rules":
+                    return self.send(200, rules_view())
                 if u.path == "/api/detail":
                     return self.send(200, detail(arg("symbol").strip().upper()))
                 if u.path == "/api/search":
