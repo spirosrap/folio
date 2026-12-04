@@ -2302,7 +2302,7 @@ body[data-mood="down"] #wall::before { --mood: color-mix(in srgb, var(--down) 14
         <div class="err" id="betErr" role="alert"></div>
         <div class="tgt-acts"><button class="mini" type="button" id="betDel">Remove this bet</button><button class="mini" type="button" id="betCancel">Cancel</button><button class="mini" type="submit">Save</button></div>
       </form>
-      <p class="note">A bet is a group of holdings you keep large deliberately. Folio stops its rules from taking it below the floor of your range, tells you when a target or a suggestion would, and tells Claude to keep its advice inside the range.</p>
+      <p class="note">A bet is a group of holdings you keep large deliberately. Folio stops its rules from taking it below the floor of your range or adding to it above the ceiling, tells you when a target or a suggestion would, and tells Claude to keep its advice inside the range.</p>
     </section>
     <section class="card" id="nxHabitCard">
       <div class="ch"><h2>How you have been buying</h2><div class="cmpl num" id="nxHabitKey"></div></div>
@@ -5002,6 +5002,17 @@ function nxModel() {
       const w = b.ks.map(k => (tg.kind !== 'paid' && tg.t[k]) || st.vals[k] || 0), ws = w.reduce((a, x) => a + x, 0);
       b.ks.forEach((k, i) => out[k] = (out[k] || 0) + (ws > 0 ? w[i] / ws : 1 / b.ks.length) * move); }
     return out && Object.fromEntries(Object.entries(cents(out)).filter(([, a]) => a > 0.004)); };
+  // a bet above its ceiling takes no part of a buy, and a buy that would lift a bet over its ceiling gives up the excess; the money goes to the rest of the split, else to what sits furthest below its target
+  const cap = (st, parts, before, total) => { let out = null; const who = [];
+    bets.forEach((b, i) => { const cur = out || parts, got = betVal(b, cur); if (got <= 0.005) return;
+      const have = betVal(b, st.vals), over = before > 0 && have / before * 100 > b.hi + 0.05, move = over ? got : Math.min(got, have + got - b.hi / 100 * total); if (move <= 0.005) return;
+      const free = k => !b.ks.includes(k); let to = Object.keys(cur).filter(k => free(k) && cur[k] > 0.004), w = to.map(k => cur[k]);
+      if (!to.length && tg.kind !== 'paid') { to = Object.keys(tg.t).filter(free); w = to.map(k => Math.max(0, tg.t[k] * total - (st.vals[k] || 0))); if (!(sum(w) > 0)) w = to.map(k => tg.t[k]); }
+      if (!to.length) { to = Object.keys(st.vals).filter(k => free(k) && st.vals[k] > 0); w = to.map(k => st.vals[k]); }
+      const ws = sum(w); if (!(ws > 0)) return;
+      out = { ...cur }; for (const k of b.ks) if (cur[k]) out[k] -= cur[k] / got * move;
+      to.forEach((k, j) => out[k] = (out[k] || 0) + w[j] / ws * move); who.push(i); });
+    return out && { parts: Object.fromEntries(Object.entries(cents(out)).filter(([, a]) => a > 0.004)), who }; };
   // each rule, as a way of placing b dollars into a portfolio that stands at st
   const place = {
     mix: (st, b) => { const ks = Object.keys(tg.t), now = sum(st.vals), gap = Object.fromEntries(ks.map(k => [k, Math.max(0, tg.t[k] * (now + b) - (st.vals[k] || 0))])), g = sum(gap);
@@ -5023,10 +5034,10 @@ function nxModel() {
     const snap = parts => { const t = top(st.vals); return { vals: { ...st.vals }, total, cash, parts, top: t ? { k: t, pct: total ? st.vals[t] / total * 100 : 0 } : null, swing: swing(st.vals, total) }; };
     out.push(snap({}));
     for (let i = 0; i < ROAD; i++) {
-      const got = fn(st, B) || (i ? place.mix(st, B) : {}), use = Math.min(Math.max(0, cash), B), kept = guard ? hold(st, raw ? cents(got) : tidy(got), total + B - use) : null, parts = kept || (raw ? cents(got) : tidy(got));
+      const got = fn(st, B) || (i ? place.mix(st, B) : {}), use = Math.min(Math.max(0, cash), B), base = raw ? cents(got) : tidy(got), kept = guard ? hold(st, base, total + B - use) : null, cut = guard ? cap(st, kept || base, total, total + B - use) : null, parts = cut ? cut.parts : kept || base;
       for (const k in parts) { st.vals[k] = (st.vals[k] || 0) + parts[k]; st.cost[k] = (st.cost[k] || 0) + parts[k]; }
       total += B - use; cash -= use;
-      out.push({ ...snap(parts), held: !!kept });
+      out.push({ ...snap(parts), held: !!kept, capped: cut ? cut.who : null });
     }
     return out; };
   const mk = (fn, ok, why, raw, guard) => { const r = road(fn, raw, guard); return { ok: !!ok && (raw || sum(r[1].parts) > 0), parts: r[1].parts, after: r[1], road: r, end: r.at(-1), why }; };
@@ -5053,7 +5064,7 @@ function nxModel() {
     need: inv > 0 ? (S.cost / inv - 1) * 100 : 0, needAfter: inv + B > 0 ? ((S.cost + B) / (inv + B) - 1) * 100 : 0 };
   const goal = bets.length || !now.top ? null : now.top.pct > 36 ? { k: t0, pct: 100 / 3, word: 'a third' } : now.top.pct > 27.5 ? { k: t0, pct: 25, word: 'a quarter' } : null;  // a mark to watch the largest holding against
   for (const b of bets) b.now = betShare(b, { vals, total: S.total });
-  for (const p of Object.values(plans)) p.bets = bets.map(b => ({ after: betShare(b, p.after), end: betShare(b, p.end), reach: p.road.findIndex(s => betShare(b, s) <= b.hi + 0.05), heldAt: p.road.findIndex(s => s.held) }));
+  for (const p of Object.values(plans)) p.bets = bets.map(b => ({ after: betShare(b, p.after), end: betShare(b, p.end), reach: p.road.findIndex(s => betShare(b, s) <= b.hi + 0.05), heldAt: p.road.findIndex(s => s.held), cappedAt: p.road.findIndex(s => s.capped?.includes(bets.indexOf(b))), cappedN: p.road.filter(s => s.capped?.includes(bets.indexOf(b))).length }));
   for (const p of Object.values(plans)) { p.after.shares = shares(p.after.vals); p.reach = goal ? p.road.findIndex(s => (s.vals[goal.k] || 0) / s.total * 100 <= goal.pct) : -1; }
   // where Folio's rules would start, and why
   const sp = vol(BROAD), n = S.positions.length, outside = C.some(c => !c.held && plans.calm.parts[c.k] > 0);
@@ -5103,7 +5114,7 @@ function renderNext(light) {
   // the suggestion
   put($('nxWay'), `<span class="badge on">${esc(title)}</span>${m.isOwn ? '<button class="mini" type="button" data-back>Back to the suggestions</button>' : m.way === 'claude' ? '<button class="mini" type="button" data-back>Back to Folio’s rules</button>' : m.way === m.start.way ? '<span class="tag">where Folio’s rules would start</span>' : ''}`);
   put($('nxSay'), plan.ok && m.B > 0 ? nxSayH(m, plan) || 'Give an amount to something below.' : plan.why);
-  put($('nxWhy'), plan.ok ? plan.why : '');
+  put($('nxWhy'), plan.ok ? plan.why + m.bets.map((b, i) => !plan.after.capped?.includes(i) ? '' : b.now > b.hi + 0.05 ? ` ${esc(b.name)} is above your ${+b.hi}% ceiling, so none of this buy goes to it.` : ` Part of this buy was moved away from ${esc(b.name)}, to keep it under your ${+b.hi}% ceiling.`).join('') : '');
   put($('nxBar'), nxBarH(m, plan));
   const rows = m.isOwn ? Object.keys(plan.parts) : nxList(plan).map(([k]) => k), box = $('nxParts'), key = rows.join();
   if (box.dataset.key !== key) {
@@ -5374,7 +5385,7 @@ function renderNxRoad(m, plan) {
       : m.now.top ? st('Largest holding', arrowTo(`${esc(m.by[m.now.top.k].label)} ${m.now.top.pct.toFixed(1)}%`, `${end.top.k === m.now.top.k ? '' : esc(m.by[end.top.k].label) + ' '}${end.top.pct.toFixed(1)}%`), `after ${ROAD} buys`) : '')
     + st('Yearly swing', arrowTo(m.now.swing.toFixed(1) + '%', end.swing.toFixed(1) + '%'), `after ${ROAD} buys`)
     + st('Put in', `<span class="pv">${usd(m.B * ROAD, 0)}</span>`, h.gap ? `over about ${waitWords(h.gap * ROAD)}` : `in ${ROAD} buys`));
-  put($('nxRoadNote'), `${ROAD} buys of <span class="pv">${amt(m.B)}</span>, ${m.way === 'own' || m.way === 'claude' ? 'each split the same way as this one' : `each placed by “${esc(wayName(m, m.way))}” as things stand at that moment`}. Prices are held where they are today, so this shows only what your own buying does.${pb && pb.heldAt > 0 ? ` From buy ${pb.heldAt}, part of each buy goes to ${esc(b0.name)} so the bet stays at your ${+b0.lo}% floor.` : ''}`);
+  put($('nxRoadNote'), `${ROAD} buys of <span class="pv">${amt(m.B)}</span>, ${m.way === 'own' || m.way === 'claude' ? 'each split the same way as this one' : `each placed by “${esc(wayName(m, m.way))}” as things stand at that moment`}. Prices are held where they are today, so this shows only what your own buying does.${pb && pb.heldAt > 0 ? ` From buy ${pb.heldAt}, part of each buy goes to ${esc(b0.name)} so the bet stays at your ${+b0.lo}% floor.` : ''}${pb && pb.cappedN > 0 ? ` ${pb.cappedN === 1 ? `Buy ${pb.cappedAt} gives` : `${pb.cappedN} of these buys give`} ${esc(b0.name)} less than the rule would, so the bet ${b0.now > b0.hi + 0.05 ? 'comes back' : 'stays'} under your ${+b0.hi}% ceiling.` : ''}`);
   drawNxRoad(m, plan);
 }
 function drawNxRoad(m = nxM, plan = m?.plans[m.way]) {
