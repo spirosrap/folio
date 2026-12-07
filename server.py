@@ -34,7 +34,7 @@ try:
 except Exception:  # no time zone database on this system
     NY = timezone(timedelta(hours=-5))
 
-VERSION = "16.1"
+VERSION = "17.0"
 ROOT = Path(__file__).resolve().parent
 DATA = Path(os.environ.get("FOLIO_DATA", ROOT / "data" / "portfolio.json"))
 PORT = int(os.environ.get("FOLIO_PORT", "8791"))
@@ -110,6 +110,7 @@ def load():
     doc.setdefault("plan", {})
     doc.setdefault("lab", {})
     doc.setdefault("next", {})
+    doc.setdefault("worth", {})
     return doc
 
 
@@ -2247,7 +2248,7 @@ def _packet(doc, facts, budget):
                              "share_now_pct": rnd(sum(pos[m]["qty"] * q[m]["price"] for m in b["members"] if m in pos and q.get(m)) / total * 100, 1) if total else None}
                             for b in nx.get("bets") or []] or None,
         "why_they_own_each_holding_and_whether_it_still_holds": _reasons_brief(), "their_rules_about_sizes_read_together": _rules_brief(),
-        "what_option_prices_say_lies_ahead": _ahead_brief(),
+        "what_option_prices_say_lies_ahead": _ahead_brief(), "what_their_prices_count_on": _worth_brief(),
         "worked_out_by_folio": facts,
         "headlines": heads,
     }, [c["symbol"] for c in cands]
@@ -3225,7 +3226,7 @@ LESSONS = (
     ("patience", "What waiting has done", ""), ("corrections", "Falls are part of it", ""), ("bestdays", "The best days hide among the worst", ""),
     ("compound", "Growth on growth", ""), ("single", "A company is not the market", ""),
     ("vix", "The fear gauge", ""), ("rates", "What interest rates do to stocks", ""), ("sectors", "The parts of the market", ""),
-    ("margins", "From sales to profit", "company"), ("earn", "What your shares earn", "share"), ("expects", "What the price expects", "company"),
+    ("margins", "From sales to profit", "company"), ("earn", "What your shares earn", "share"), ("expects", "What the price expects", "company"), ("finish", "What a return has to be made of", "share"),
     ("bank", "Cash and debt", "company"), ("owners", "Who else owns it", "company"), ("ride", "A company’s own history", "company"),
     ("record", "What your own record says", "past"),
     ("range", "What the bets say lies ahead", "share"), ("cover", "What protection costs", "share"),
@@ -3270,7 +3271,7 @@ def long_run():
                          "bottom": [{"date": days[i], "pct": round(m * 100, 2)} for m, i in ranked[:-11:-1]]},
                 "drops": {str(k): round(sum(m <= -k for m in mv) / (len(mv) / 252), 1) for k in (1, 2, 3, 5)},
                 "downDays": round(sum(m < 0 for m in mv) / len(mv) * 100, 1),
-                "now": {"high": days[top], "from": round((c[-1] / c[top] - 1) * 100, 1), "level": round(c[-1], 2)}}
+                "now": {"high": days[top], "from": round((c[-1] / c[top] - 1) * 100, 1), "level": round(c[-1], 2)}, "first": round(c[0], 2)}
     try:
         return cached("longrun", 43200, make)
     except Bad:
@@ -3558,7 +3559,7 @@ def _learn_facts(doc):
             young.append({"symbol": r["symbol"], "listed": d0, "age": age, "first": r["first"], "waited": waited, "share": r["share"],
                           "early": waited is not None and waited < FRESH["wait"], "over": r["share"] > FRESH["cap"], "excepted": r["symbol"] in named})
     return {
-        "inside": through, "past": old, "fresh": {**FRESH, "rows": young, "except": named},
+        "inside": through, "worth": _worth_facts(), "past": old, "fresh": {**FRESH, "rows": young, "except": named},
         "today": today, "held": {"since": txs[0]["date"] if txs else None, "days": (date(today) - date(txs[0]["date"])).days if txs else 0, "entries": len(txs)},
         "total": total, "invested": st["invested"], "cost": st["cost"], "pl": st["pl"], "plPct": st["plPct"], "deposited": st["deposited"], "cash": st["cash"],
         "realized": st["realized"], "dividends": st["dividends"], "day": {"pct": st["dayPct"], "change": st["dayChange"]},
@@ -3581,7 +3582,7 @@ def learn_facts(doc=None):
         return None
     with _learn_lock:
         exc = tuple(learn_load()["fresh"]["except"])
-    key = ("learn", _ledger_sig(doc), zlib.crc32(json.dumps([doc["next"], doc["plan"]], sort_keys=True).encode()), exc)
+    key = ("learn", _ledger_sig(doc), zlib.crc32(json.dumps([doc["next"], doc["plan"], doc["worth"]], sort_keys=True).encode()), exc)
     return cached(key, 60, lambda: _learn_facts(doc))
 
 
@@ -3748,7 +3749,7 @@ def _learn_packet(doc, box):
             "sp500_earns_per_100": f["inside"]["market"]["ey"], "us_10_year_yield_pct": f["inside"]["market"]["ten"],
             "companies_owned_directly_and_through_funds": [{"symbol": e["symbol"], "direct": e["direct"], "through_funds": e["via"]} for e in f["inside"]["own"][:8]]},
         "why_they_own_each_holding_and_whether_it_still_holds": _reasons_brief(), "their_rules_about_sizes_read_together": _rules_brief(),
-        "what_option_prices_say_lies_ahead": _ahead_brief(),
+        "what_option_prices_say_lies_ahead": _ahead_brief(), "what_their_prices_count_on": _worth_brief(),
         "lessons_on_the_page": [{"id": i, "title": t, "opened": i in box["seen"]} for i, t, _ in LESSONS],
     })
 
@@ -3941,6 +3942,7 @@ def keystats(symbol):
                 "book": _raw(ks, "priceToBook"), "revenue": _raw(fd, "totalRevenue"), "profit": _raw(ks, "netIncomeToCommon"), "cash": _raw(fd, "totalCash"),
                 "debt": _raw(fd, "totalDebt"), "fcf": _raw(fd, "freeCashflow"), "opCash": _raw(fd, "operatingCashflow"), "roe": pc(fd, "returnOnEquity"),
                 "currency": fd.get("financialCurrency"), "forwardEps": _raw(ks, "forwardEps"), "trailingEps": _raw(ks, "trailingEps"),
+                "quarter": _utc_day(_raw(ks, "mostRecentQuarter")) if _raw(ks, "mostRecentQuarter") else None,  # the latest quarter these figures run to
                 "next": {"eps": _raw(ev, "earningsAverage"), "low": _raw(ev, "earningsLow"), "high": _raw(ev, "earningsHigh"), "revenue": _raw(ev, "revenueAverage")}}
     return cached_soft(("keys", symbol), 43200, make)
 
@@ -4113,10 +4115,15 @@ def _company(symbol, d, qt):
     ttm = {k: sum(q[k] for q in last4) for k in ("revenue", "net") if len(last4) == 4 and all(q.get(k) is not None for q in last4)}
     sales = ttm.get("revenue") or usd(ks.get("revenue")) or (years[-1].get("revenue") if years else None)
     profit = ttm.get("net") if "net" in ttm else usd(ks.get("profit")) if ks.get("profit") is not None else (years[-1].get("net") if years else None)
+    through = quarters[-1]["date"] if quarters else None
+    # the series of accounts can trail a report by weeks, while the key figures already run to the newer quarter: then those are the last four quarters
+    if ks.get("quarter") and ks.get("revenue") and ks.get("profit") is not None and rate is not None and (
+            not through or (datetime.strptime(ks["quarter"], "%Y-%m-%d") - datetime.strptime(through, "%Y-%m-%d")).days > 20):
+        sales, profit, through = usd(ks["revenue"]), usd(ks["profit"]), ks["quarter"]
     bal = next((r for r in reversed(quarters + years) if r.get("cash") is not None), {}) if not ks.get("cash") else {}
     cash, debt = usd(ks.get("cash")) if ks.get("cash") is not None else bal.get("cash"), usd(ks.get("debt")) if ks.get("debt") is not None else bal.get("debt")
     cap = d.get("marketCap")
-    out = {"currency": fin.get("currency") or ks.get("currency"), "years": years, "quarters": quarters, "sales": sales, "profit": profit, "cash": cash, "debt": debt,
+    out = {"currency": fin.get("currency") or ks.get("currency"), "years": years, "quarters": quarters, "sales": sales, "profit": profit, "through": through, "cash": cash, "debt": debt,
            "fcf": usd(ks.get("fcf")) if ks.get("fcf") is not None else (years[-1].get("fcf") if years else None), "cap": cap,
            "ps": cap / sales if cap and sales else None, "pe": cap / profit if cap and profit and profit > 0 else None, "yahooPe": d.get("pe"), "fpe": d.get("forwardPe"), "eps": d.get("eps"),
            "forwardEps": ks["forwardEps"] * per if ks.get("forwardEps") is not None else None, "book": ks.get("book"), "roe": ks.get("roe"),
@@ -4593,7 +4600,8 @@ def _judge(c, f, share=None):
     rows = [(r, 0) for r in ys] + [(r, 1) for r in qs]
     pc = lambda v: f"{abs(v):.{0 if abs(v) >= 10 else 1}f}%"
     eps = lambda v: f"{'−' if v < 0 else ''}${abs(v):.2f}"
-    four = f"the four quarters to {month(qs[-1]['date'])}" if len(qs) >= 4 else "the last four quarters"
+    series = f"the four quarters to {month(qs[-1]['date'])}" if len(qs) >= 4 else "the last four quarters"  # what the quarters listed here add up to
+    four = f"the four quarters to {month(co['through'])}" if co.get("through") else series  # the year of sales and profit, which can run a quarter past them
     if k == "growth":
         for a, b in zip(ys, ys[1:]):
             if a.get("revenue") and b.get("revenue"):
@@ -4623,7 +4631,7 @@ def _judge(c, f, share=None):
         last = [q.get("fcf") for q in qs[-4:]]
         v = sum(last) if len(last) == 4 and all(x is not None for x in last) else co.get("fcf")
         if v is not None:
-            ok, value, now = v > 0, v, f"{_big(v)} more {'came in than went out' if v > 0 else 'went out than came in'} over {four}"
+            ok, value, now = v > 0, v, f"{_big(v)} more {'came in than went out' if v > 0 else 'went out than came in'} over {series}"
     elif k == "debt":
         hist = [{**span(r, q), "ok": r["cash"] >= r["debt"], "v": f"{_big(r['cash'])} of cash, {_big(r['debt'])} of debt"} for r, q in rows if r.get("cash") is not None and r.get("debt") is not None]
         if co.get("cash") is not None and co.get("debt") is not None:
@@ -5578,6 +5586,213 @@ def _rules_brief():
                                          "now_pct": round(l["now"], 1), "holds_today": l["ok"]} for l in r["limits"]],
             "rules_that_cannot_both_hold": [c["say"] + " " + c["why"] for c in r["clashes"]] or None,
             "room_left_to_each_holding_when_every_rule_is_kept_and_all_is_invested": tighter or None}
+
+
+# ---------- worth: what each price needs the business behind it to become ----------
+# A price is a claim on what a business will earn. For the return you say you want, this works out what each one has to be earning by the end.
+
+# some of the largest earners and sellers there are, to set a needed profit beside
+GIANTS = {"GOOGL": "Alphabet", "NVDA": "Nvidia", "MSFT": "Microsoft", "AMZN": "Amazon", "AAPL": "Apple", "2222.SR": "Saudi Aramco", "TSM": "TSMC", "META": "Meta",
+          "JPM": "JPMorgan Chase", "XOM": "ExxonMobil", "TM": "Toyota", "WMT": "Walmart"}
+WORTH_LIMITS = {"want": (0, 30), "years": (3, 30), "mult": (5, 80)}
+
+
+def outlook(symbol):
+    """What analysts expect a company to report for the fiscal year it is in and the one after: profit for each share and sales, as averages. Kept for twelve hours."""
+    def make():
+        out = []
+        for t in (_summary(symbol, "earningsTrend").get("earningsTrend") or {}).get("trend") or []:
+            e, r = t.get("earningsEstimate") or {}, t.get("revenueEstimate") or {}
+            if t.get("period") in ("0y", "+1y") and re.fullmatch(r"\d{4}-\d\d-\d\d", str(t.get("endDate"))) and (_raw(e, "avg") is not None or _raw(r, "avg") is not None):
+                out.append({"end": t["endDate"], "eps": _raw(e, "avg"), "sales": _raw(r, "avg"), "n": _raw(e, "numberOfAnalysts")})
+        return {"years": sorted(out, key=lambda x: x["end"])}
+    return cached_soft(("outlook", symbol), 43200, make)
+
+
+def worth_asked(doc):
+    """What the Worth page works from: the yearly return you want from your shares, over how many years, and what a share is priced at when they end (None: as the market is today)."""
+    w, growth = doc.get("worth") or {}, (doc.get("plan") or {}).get("growth")
+    plan = growth if growth and WORTH_LIMITS["want"][0] < growth <= WORTH_LIMITS["want"][1] else None
+    return {"want": w["want"] if w.get("want") is not None else plan or 8.0, "years": int(w.get("years") or 10), "mult": w.get("mult"), "plan": plan}
+
+
+def set_worth(body):
+    """Save the figures the Worth page works from. A null goes back to what the plan assumes, or to the market's own multiple."""
+    with _lock:
+        doc = load()
+        w = dict(doc["worth"])
+        for k, (lo, hi) in WORTH_LIMITS.items():
+            if k not in body:
+                continue
+            if body[k] is None:
+                w.pop(k, None)
+                continue
+            try:
+                v = float(body[k])
+            except (TypeError, ValueError):
+                raise Bad("That isn't a number.")
+            if not lo <= v <= hi:  # also turns away NaN
+                raise Bad(f"That must be between {lo:g} and {hi:g}.")
+            w[k] = int(round(v)) if k == "years" else v
+        doc["worth"] = w
+        save(doc)
+
+
+def _fy(day):
+    """The year a fiscal year is named for: one that ends by March belongs to the year before."""
+    return int(day[:4]) - (day[5:7] <= "03")
+
+
+def _yield_pct(full):
+    """What a share paid out over the past year, as a percent of its price."""
+    for v in ((full.get("trailingAnnualDividendYield") or 0) * 100, full.get("dividendYield") or 0):
+        if 0 < v <= 15:
+            return v
+    return 0.0
+
+
+def _worth_company(p):
+    """A company you hold, as the Worth page needs it: what all of it costs, what it sold and kept year by year, and what analysts expect of the next two years."""
+    s = p["symbol"]
+    d, qt = detail(s), yahoo(s, "1d")
+    co = _company(s, d, qt)
+    rate, cap, nat = co["_rate"], co["cap"], qt.get("native") or {}
+    if not cap or co.get("profit") is None or not co.get("sales"):
+        return None
+    years = [{"y": _fy(r["date"]), "end": r["date"], "sales": r.get("revenue"), "profit": r.get("net")} for r in co["years"]]
+    same = (co.get("currency") or "USD") == (nat.get("currency") or "USD")  # a forecast of profit for each share comes in the currency the company reports in
+    est = []
+    for e in outlook(s).get("years") or []:
+        if years and e["end"] <= years[-1]["end"]:
+            continue
+        est.append({"y": _fy(e["end"]), "end": e["end"], "n": e.get("n"),
+                    "profit": cap * e["eps"] * (nat.get("per") or 1) / d["price"] if same and e.get("eps") is not None and d["price"] else None,  # all of its shares: what it costs over one share's price
+                    "sales": e["sales"] * rate if e.get("sales") is not None and rate else None})
+    best = max(((r["profit"] / r["sales"] * 100, r["y"]) for r in years if r["sales"] and r["profit"] is not None), default=None)
+    sold, rec = [r for r in years if r["sales"]], None
+    if len(sold) > 1:
+        span = (datetime.strptime(sold[-1]["end"], "%Y-%m-%d") - datetime.strptime(sold[0]["end"], "%Y-%m-%d")).days / 365.25
+        if span > 0.9:
+            rec = {"from": sold[0]["y"], "to": sold[-1]["y"], "years": round(span), "sales": ((sold[-1]["sales"] / sold[0]["sales"]) ** (1 / span) - 1) * 100}
+    return {"kind": "company", "cap": cap, "profit": co["profit"], "sales": co["sales"], "margin": co["profit"] / co["sales"] * 100, "at": co["through"],
+            "years": years, "est": est, "best": best and {"pct": best[0], "y": best[1]}, "record": rec, "yield": d.get("yield") or 0.0, "price": d["price"]}
+
+
+def _worth_fund(p, full):
+    """A fund you hold: what its companies earn for each dollar of its price, and what they pay out."""
+    s = p["symbol"]
+    fi = fund_inside(s)
+    if not fi.get("ey") or fi["ey"] <= 0:
+        return None
+    # a fund that keeps its dividends shows none of its own, yet the companies in the index pay them all the same: an index fund is read from the index
+    return {"kind": "fund", "pe": 1 / fi["ey"], "per100": fi["ey"] * 100, "yield": _yield_pct(full.get(MARKET_FUND if tracks(s) else s) or {})}
+
+
+def _worth(doc):
+    st = state()
+    out = {"asOf": int(time.time()), "total": st["total"], "rows": [], "giants": [], "market": {}, "index": None, "bets": [], "stale": st["stale"]}
+    if not st["positions"]:
+        return out
+    held = sorted(st["positions"], key=lambda p: -p["value"])
+    full = quotes_full([p["symbol"] for p in held] + [MARKET_FUND])
+    giants = {g: _pool.submit(keystats, g) for g in GIANTS}
+    for p in held:
+        s, row = p["symbol"], None
+        kind = (full.get(s) or {}).get("quoteType") or "EQUITY"
+        try:
+            row = _worth_company(p) if kind == "EQUITY" else _worth_fund(p, full) if kind in ("ETF", "MUTUALFUND") else None
+        except Exception as e:
+            print("worth:", s, repr(e), file=sys.stderr)
+        out["rows"].append({"symbol": s, "name": p["name"], "value": p["value"], "share": p["value"] / st["total"] * 100 if st["total"] else 0, "tracks": bool(tracks(s)),
+                            **(row or {"kind": "other"})})
+    for g, name in GIANTS.items():
+        try:
+            ks = giants[g].result() or {}
+            rate = _usd_rate(ks.get("currency") or "USD")
+            if ks.get("profit") is not None and rate:
+                out["giants"].append({"symbol": g, "name": name, "profit": ks["profit"] * rate, "sales": ks["revenue"] * rate if ks.get("revenue") else None})
+        except Exception as e:
+            print("worth:", g, repr(e), file=sys.stderr)
+    out["giants"].sort(key=lambda x: -x["profit"])
+    mk = {}
+    try:
+        mk = fund_inside(MARKET_FUND) or {}
+    except Exception:
+        pass
+    try:
+        ten = yahoo("^TNX", "1d")["price"]
+    except Bad:
+        ten = None
+    ey, sy = mk.get("ey"), mk.get("sy")
+    out["market"] = {"pe": 1 / ey if ey else None, "per100": ey * 100 if ey else None, "margin": ey / sy * 100 if ey and sy else None,
+                     "yield": _yield_pct(full.get(MARKET_FUND) or {}), "ten": ten}
+    try:
+        lr = long_run()
+        span = (datetime.strptime(lr["until"], "%Y-%m-%d") - datetime.strptime(lr["since"], "%Y-%m-%d")).days / 365.25
+        out["index"] = {"since": int(lr["since"][:4]) + (lr["since"][5:7] == "12"), "rate": ((lr["now"]["level"] / lr["first"]) ** (1 / span) - 1) * 100}
+    except Exception:
+        pass
+    names = {p["symbol"] for p in held}
+    out["bets"] = [{"name": b["name"], "members": [m for m in b["members"] if m in names]} for b in doc["next"].get("bets") or [] if any(m in names for m in b["members"])]
+    return out
+
+
+def worth_view():
+    """The Worth page: what each thing you hold earns for its price today, and what it has to earn for the return you want."""
+    with _lock:
+        doc = load()
+    key = ("worth", _ledger_sig(doc), zlib.crc32(json.dumps(doc["next"].get("bets") or [], sort_keys=True).encode()))
+    return {**cached(key, 60, lambda: _worth(doc)), "asked": worth_asked(doc)}
+
+
+def _worth_need(r, want, years, mult):
+    """What a holding has to be earning at the end for its shares to have returned `want` percent a year, if they are then priced at `mult` times profit."""
+    grow = (1 + (want - (r.get("yield") or 0)) / 100) ** years  # how many times today's price it has to be worth by then; what is paid out along the way does part of the work
+    now100 = r["profit"] / r["cap"] * 100 if r["kind"] == "company" else r["per100"]  # what each $100 of it earns in a year today
+    need100 = 100 * grow / mult  # and what the same $100 has to be earning at the end
+    fold = need100 / now100 if now100 > 0 else None
+    return {"grow": grow, "now100": now100, "need100": need100, "need": r["cap"] * grow / mult if r["kind"] == "company" else None,
+            "fold": fold, "rate": (fold ** (1 / years) - 1) * 100 if fold else None}
+
+
+def _worth_facts():
+    """The same sums the Worth page does, for the figures it is set to: for the Learn page and for Claude."""
+    try:
+        w = worth_view()
+        a, rows = w["asked"], []
+        mult = a["mult"] or w["market"].get("pe")
+        if not mult:
+            return None
+        for r in w["rows"]:
+            if r["kind"] == "other":
+                continue
+            nxt = next((e["profit"] for e in reversed(r.get("est") or []) if e.get("profit") is not None), None)
+            rows.append({"symbol": r["symbol"], "kind": r["kind"], "value": r["value"], "tracks": r["tracks"], "profit": r.get("profit"), "next": nxt, "yield": r.get("yield") or 0,
+                         **_worth_need(r, a["want"], a["years"], mult)})
+        covered = sum(r["value"] for r in rows)
+        if not covered:
+            return None
+        return {"want": a["want"], "years": a["years"], "mult": mult, "market": not a["mult"], "plan": a["plan"], "rows": rows, "covered": covered,
+                "now100": sum(r["value"] * r["now100"] for r in rows) / covered, "need100": sum(r["value"] * r["need100"] for r in rows) / covered}
+    except Exception as e:
+        print("worth:", repr(e), file=sys.stderr)
+        return None
+
+
+def _worth_brief():
+    """What the investor's prices count on, for Claude."""
+    f = _worth_facts()
+    if not f:
+        return None
+    r1 = lambda v: round(v, 1) if v is not None else None
+    return {"the_return_they_ask_of_their_shares_pct_a_year": f["want"], "over_years": f["years"],
+            "with_shares_priced_at_the_end_at_times_their_yearly_profit": r1(f["mult"]), "which_is_what_the_market_is_priced_at_today": f["market"],
+            "what_each_price_then_needs": [{
+                "holding": r["symbol"], "earns_today_on_each_100_dollars_of_its_price": round(r["now100"], 2), "has_to_earn_by_the_end_on_that_same_100_dollars": round(r["need100"], 2),
+                "so_its_profit_has_to_become_times_todays": r1(r["fold"]) if r["fold"] else "it makes no profit today, so there is nothing to multiply",
+                "which_is_growth_pct_a_year": r1(r["rate"]),
+                "analysts_expect_its_profit_next_fiscal_year_at_times_todays": r1(r["next"] / r["profit"]) if r.get("next") and r.get("profit") and r["profit"] > 0 else None} for r in f["rows"]],
+            "note": "Arithmetic from reported profit and today's prices, not a forecast. A company that keeps growing fast can stay priced above the market, which lowers what it needs."}
 
 
 # ---------- ahead: what the prices of options say about where things could be ----------
@@ -6547,7 +6762,7 @@ def snapshot(was_active):
 
 def worker():
     active, beat = None, 0
-    threading.Thread(target=lambda: _quietly(ahead_view), daemon=True).start()  # the long histories behind the Ahead page take a while the first time
+    threading.Thread(target=lambda: (_quietly(ahead_view), _quietly(worth_view)), daemon=True).start()  # the long histories behind the Ahead page and the accounts behind Worth take a while the first time
     while True:
         try:
             check_alerts()
@@ -6663,6 +6878,8 @@ class Handler(BaseHTTPRequestHandler):
                     return self.send(200, ahead_view())
                 if u.path == "/api/rules":
                     return self.send(200, rules_view())
+                if u.path == "/api/worth":
+                    return self.send(200, worth_view())
                 if u.path == "/api/detail":
                     return self.send(200, detail(arg("symbol").strip().upper()))
                 if u.path == "/api/search":
@@ -6724,6 +6941,9 @@ class Handler(BaseHTTPRequestHandler):
             elif method == "PUT" and u.path == "/api/reasons":
                 set_reasons(self.body())
                 return self.send(200, reasons_view())
+            elif method == "PUT" and u.path == "/api/worth":
+                set_worth(self.body())
+                return self.send(200, worth_view())
             elif method == "PUT" and u.path == "/api/next":
                 set_next(self.body())
                 return self.send(200, state())

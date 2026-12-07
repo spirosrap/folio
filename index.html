@@ -13,7 +13,7 @@
   document.documentElement.dataset.theme = t === 'light' || t === 'dark' ? t : matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
   let v = null; try { v = localStorage.getItem('folio-view'); } catch {}
   const h = /^#\/([a-z]+)/.exec(location.hash); if (h) v = h[1];  // a page named in the address wins: /#/inside, /#/inside/TSLA
-  document.documentElement.dataset.view = ['journey', 'next', 'rules', 'markets', 'analysis', 'plan', 'lab', 'learn', 'inside', 'reasons', 'ahead'].includes(v) ? v : 'overview';
+  document.documentElement.dataset.view = ['journey', 'next', 'rules', 'markets', 'analysis', 'plan', 'lab', 'learn', 'inside', 'worth', 'reasons', 'ahead'].includes(v) ? v : 'overview';
   let a = null; try { a = localStorage.getItem('folio-accent'); } catch {}
   if (['violet', 'rose', 'teal', 'orange'].includes(a)) document.documentElement.dataset.accent = a; })();
 </script>
@@ -1268,6 +1268,61 @@ body[data-mood="down"] #wall::before { --mood: color-mix(in srgb, var(--down) 14
 @media (min-width: 1100px) { .ah-top { grid-template-columns: minmax(0, 1fr) minmax(280px, 400px); } #ahShareCard { grid-column: span 5; } #ahRecCard { grid-column: span 7; } .ah-card { grid-column: span 6; } }
 
 /* ---- reasons: why you own each thing, and whether it still holds ---- */
+/* ================= 17.0: what your prices are counting on ================= */
+:root[data-view="worth"] #worth { display: grid; }
+.wo-top { display: grid; gap: 22px 44px; grid-template-columns: minmax(0, 1fr); }
+#woSay p.wo-head { font-size: clamp(22px, 2.2vw, 30px); line-height: 1.2; font-weight: 620; letter-spacing: -.015em; margin: 0 0 12px; color: var(--text); }
+#woSay p { font-size: 14.5px; line-height: 1.6; color: var(--text-2); margin: 0 0 9px; max-width: 78ch; } #woSay p b { color: var(--text); font-weight: 600; }
+.wo-asks { list-style: none; margin: 14px 0 12px; padding: 0; display: grid; gap: 1px; max-width: 900px; }
+.wo-asks li { display: grid; grid-template-columns: minmax(120px, 190px) minmax(0, 1fr); gap: 2px 18px; align-items: baseline; padding: 9px 8px; margin: 0 -8px; border-radius: 10px; font-size: 14px; line-height: 1.45; cursor: pointer; }
+.wo-asks li:hover { background: var(--surface-2); }
+.wo-asks .nm { display: flex; align-items: center; gap: 9px; min-width: 0; font-weight: 600; white-space: nowrap; }
+.wo-asks .ask b { font-weight: 640; font-size: 15px; } .wo-asks .ask span { color: var(--text-2); } .wo-asks .ask small { display: block; color: var(--text-3); font-size: 12.5px; margin-top: 1px; }
+#woSide li { grid-template-columns: 62px minmax(0, 1fr); } #woSide li button { border: 0; background: none; padding: 0; color: inherit; font-size: inherit; text-decoration: underline; text-decoration-color: var(--line-2); text-underline-offset: 3px; } #woSide li button:hover { color: var(--text); }
+.wo-knobs { display: flex; flex-wrap: wrap; gap: 12px 30px; align-items: center; margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line); }
+.wo-knob { display: flex; align-items: center; gap: 8px 10px; flex-wrap: wrap; font-size: 13px; color: var(--text-2); min-width: 0; } .wo-knob .tabs { max-width: 100%; overflow-x: auto; }
+.wo-knob .tabs button small { font-weight: 400; color: var(--text-3); margin-left: 5px; font-size: 11.5px; }
+.rl-track .fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 6px; min-width: 4px; }
+.wo-k { display: inline-block; flex: none; width: 18px; height: 9px; border-radius: 5px; background: var(--text-2); }
+#woLine .rl-row:not(.ax) { padding-top: 13px; padding-bottom: 13px; } #woLine .rl-row[data-wo] { cursor: pointer; } #woLine .rl-val .to { margin: 0 -2px; color: var(--text-3); font-style: normal; } #woLine .rl-val .loss { color: var(--down); }
+#woBigSay { margin: 0 0 14px; }
+.wo-big { display: grid; gap: 1px; font-size: 13px; }
+.wo-big .r { display: grid; grid-template-columns: minmax(96px, 190px) minmax(0, 1fr) 62px; gap: 12px; align-items: center; padding: 5px 8px; margin: 0 -8px; border-radius: 8px; }
+.wo-big .r:hover { background: var(--surface-2); } .wo-big .r[data-wo] { cursor: pointer; }
+.wo-big .k { color: var(--text-2); display: inline-flex; align-items: center; gap: 8px; min-width: 0; } .wo-big .k span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wo-big .r.me .k { color: var(--text); font-weight: 600; }
+.wo-big .t { position: relative; height: 14px; border-left: 1px solid var(--line-2); }
+.wo-big .t i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 0 4px 4px 0; min-width: 2px; background: var(--neutral); }
+.wo-big .t i.need { background: color-mix(in srgb, var(--c) 15%, transparent); border: 1.5px dashed var(--c); border-left: 0; box-sizing: border-box; }
+.wo-big .v { text-align: right; font-weight: 600; color: var(--text); white-space: nowrap; }
+#woList { display: contents; }
+.wo-card { scroll-margin-top: 18px; container-type: inline-size; grid-column: 1 / -1; }
+.wo-card.flash { animation: rsflash 1.8s ease-out; }
+.wo-kv { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; margin: 14px 0 18px; }
+.wo-kv div { background: var(--surface-2); border-radius: 12px; padding: 11px 14px; display: grid; gap: 2px; align-content: start; }
+.wo-kv span { font-size: 12px; color: var(--text-3); } .wo-kv b { font-size: 21px; font-weight: 650; letter-spacing: -.012em; } .wo-kv small { font-size: 12px; color: var(--text-2); line-height: 1.4; }
+.wo-two { display: grid; gap: 22px 34px; grid-template-columns: minmax(0, 1fr); align-items: start; }
+@container (min-width: 940px) { .wo-two { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+.wo-h3 { font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--text-3); margin: 0 0 10px; display: flex; justify-content: space-between; gap: 6px 14px; align-items: baseline; flex-wrap: wrap; }
+.wo-h3 .cmpl { text-transform: none; letter-spacing: 0; font-weight: 400; font-size: 12px; margin: 0; }
+.wo-plot { min-height: 0; height: 236px; flex: none; }
+.wo-plot .est { fill: color-mix(in srgb, var(--c) 14%, transparent); stroke: var(--c); stroke-width: 1.5; stroke-dasharray: 4 3; }
+.wo-plot .path { fill: none; stroke: var(--text); stroke-width: 2; stroke-dasharray: 1 6; stroke-linecap: round; }
+.wo-plot .hit { fill: transparent; } .wo-plot .col:hover .hit { fill: color-mix(in srgb, var(--text-3) 13%, transparent); }
+.wo-plot .end { fill: var(--text); font-size: 13px; font-weight: 650; }
+.wo-kx { display: inline-block; flex: none; width: 12px; height: 10px; border-radius: 3px; } .wo-kx.est { box-sizing: border-box; border: 1.5px dashed var(--text-2); } .wo-kx.path { width: 18px; height: 0; border-radius: 0; border-top: 2px dotted var(--text); }
+.wo-facts { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 8px; font-size: 13.5px; line-height: 1.55; color: var(--text-2); max-width: 80ch; }
+.wo-facts li { padding-left: 15px; position: relative; } .wo-facts li::before { content: ""; position: absolute; left: 1px; top: .62em; width: 5px; height: 5px; border-radius: 50%; background: var(--text-3); } .wo-facts b { color: var(--text); font-weight: 600; }
+.wo-grid { width: 100%; border-collapse: separate; border-spacing: 3px; font-size: 13px; table-layout: fixed; margin: 0 -3px; }
+.wo-grid th { font-weight: 500; color: var(--text-2); font-size: 12.5px; padding: 3px 4px; text-align: center; vertical-align: top; text-transform: none; letter-spacing: 0; } .wo-grid th small { display: block; font-size: 10.5px; color: var(--text-3); font-weight: 400; white-space: nowrap; }
+.wo-grid tbody th { text-align: right; padding-right: 8px; width: 96px; line-height: 1.2; vertical-align: middle; }
+.wo-grid td { text-align: center; padding: 7px 2px; border-radius: 7px; background: var(--surface-2); color: var(--text-2); }
+.wo-grid td.ok { background: color-mix(in srgb, var(--up) var(--a, 22%), var(--surface-2)); color: var(--text); font-weight: 600; }
+.wo-grid td.neg { background: color-mix(in srgb, var(--down) var(--a, 18%), var(--surface-2)); color: var(--text); }
+.wo-gnote { font-size: 12px; color: var(--text-3); margin: 8px 0 0; line-height: 1.5; }
+@media (min-width: 1100px) { .wo-top { grid-template-columns: minmax(0, 1.55fr) minmax(280px, 1fr); } #woLineCard { grid-column: span 7; } #woBigCard { grid-column: span 5; } .wo-card { grid-column: span 6; } .wo-card:last-of-type:nth-of-type(odd) { grid-column: 1 / -1; } }
+@media (max-width: 700px) { .wo-asks li { grid-template-columns: minmax(0, 1fr); } #woLineCard .ch, #woBigCard .ch { flex-wrap: wrap; } #woLineCard .cmpl { justify-content: flex-start; } .wo-big .r { grid-template-columns: minmax(0, 1fr) auto; } .wo-big .t { grid-column: 1 / -1; grid-row: 2; }
+  .wo-grid { font-size: 12px; } .wo-grid tbody th { width: 70px; } .wo-kv { grid-template-columns: repeat(2, minmax(0, 1fr)); } .wo-kv b { font-size: 18px; } }
 /* ================= 16.0: your rules, read together ================= */
 :root[data-view="rules"] #rules { display: grid; }
 .rl-top { display: grid; gap: 22px 44px; grid-template-columns: minmax(0, 1fr); }
@@ -1795,7 +1850,7 @@ body[data-mood="down"] #wall::before { --mood: color-mix(in srgb, var(--down) 14
 <main>
   <header>
     <h1><img src="/icon.svg" alt="">Folio<small class="vno num" id="vno" title="The version of Folio that is running"></small></h1>
-    <nav class="tabs views" id="views" aria-label="Pages"><button data-view="overview" title="Your portfolio (O)">Overview</button><button data-view="journey" title="Your investment from the first day (J)">Journey</button><button data-view="next" title="What to buy next, and how much (X)">Next</button><button data-view="rules" title="Every rule you set, read together: where you stand, where two disagree, and the ways back (U)">Rules</button><button data-view="inside" title="The business behind each thing you own (I)">Inside</button><button data-view="reasons" title="Why you own each thing, and whether it still holds (R)">Reasons</button><button data-view="ahead" title="Where the prices of bets put your holdings, from a week to two years ahead (Y)">Ahead</button><button data-view="markets" title="Markets around the world (W)">Markets</button><button data-view="analysis" title="Risk, spread and sectors (A)">Analysis</button><button data-view="plan" title="A goal and a target mix (P)">Plan</button><button data-view="lab" title="What if you had bought something else (L)">Lab</button><button data-view="learn" title="Learn as you go, from your own holdings (E)">Learn</button></nav>
+    <nav class="tabs views" id="views" aria-label="Pages"><button data-view="overview" title="Your portfolio (O)">Overview</button><button data-view="journey" title="Your investment from the first day (J)">Journey</button><button data-view="next" title="What to buy next, and how much (X)">Next</button><button data-view="rules" title="Every rule you set, read together: where you stand, where two disagree, and the ways back (U)">Rules</button><button data-view="inside" title="The business behind each thing you own (I)">Inside</button><button data-view="worth" title="What each price needs the business to earn, for the return you want (V)">Worth</button><button data-view="reasons" title="Why you own each thing, and whether it still holds (R)">Reasons</button><button data-view="ahead" title="Where the prices of bets put your holdings, from a week to two years ahead (Y)">Ahead</button><button data-view="markets" title="Markets around the world (W)">Markets</button><button data-view="analysis" title="Risk, spread and sectors (A)">Analysis</button><button data-view="plan" title="A goal and a target mix (P)">Plan</button><button data-view="lab" title="What if you had bought something else (L)">Lab</button><button data-view="learn" title="Learn as you go, from your own holdings (E)">Learn</button></nav>
     <button class="search" id="searchBox" title="Search for any stock, or jump to anything"><span>Search or jump to…</span><kbd id="palKey">Ctrl K</kbd></button>
     <span class="grow"></span>
     <span class="pill" id="market"><i class="dot"></i><span>Loading</span></span>
@@ -2162,6 +2217,27 @@ body[data-mood="down"] #wall::before { --mood: color-mix(in srgb, var(--down) 14
     <p class="note" id="rlNote" hidden>Sizes are shares of the whole portfolio at the latest prices, cash included. The room your rules leave together counts a portfolio fully invested in what you hold and what your target mix names. The trades are worked out at the latest prices, a sale set against the oldest shares you bought; Folio never places an order, it only records the ones you make. None of this is advice.</p>
   </div>
 
+  <div class="page" id="worth">
+    <section class="card" id="woTop">
+      <div class="ch"><h2>What your prices are counting on</h2><span class="tag num" id="woTag"></span></div>
+      <div class="wo-top"><div id="woSay"></div><div class="rs-side" id="woSide"></div></div>
+      <div class="wo-knobs" id="woKnobs" hidden></div>
+    </section>
+    <section class="card" id="woLineCard" hidden>
+      <div class="ch"><h2>One finish line for every $100</h2><div class="cmpl num" id="woLineKey"></div></div>
+      <div class="rl-map tipbox" id="woLine"></div>
+      <p class="note" id="woLineNote"></p>
+    </section>
+    <section class="card" id="woBigCard" hidden>
+      <div class="ch"><h2>How much is that?</h2><div class="tabs sm" id="woBigTabs" role="group" aria-label="What to measure"><button type="button" data-wo-big="profit">Profit</button><button type="button" data-wo-big="sales">Sales</button></div></div>
+      <div id="woBigSay"></div>
+      <div class="wo-big tipbox num" id="woBig"></div>
+      <p class="note" id="woBigNote"></p>
+    </section>
+    <div id="woList"></div>
+    <p class="note" id="woNote" hidden></p>
+  </div>
+
   <div class="page" id="reasons">
     <section class="card" id="rsTop">
       <div class="ch"><h2>Why you own what you own</h2><span class="tag num" id="rsTag"></span></div>
@@ -2518,7 +2594,7 @@ body[data-mood="down"] #wall::before { --mood: color-mix(in srgb, var(--down) 14
     <h3>Keyboard shortcuts</h3>
     <dl class="keys">
       <dt><kbd>/</kbd> or <kbd>Ctrl K</kbd></dt><dd>Search for any stock, jump to anything, or type an entry such as “buy 1 tsla at 403.46 on jun 16”, or “next 200” to see where $200 could go. Paste a screenshot of your broker’s orders anywhere on the page to record them</dd>
-      <dt><kbd>O</kbd> <kbd>J</kbd> <kbd>X</kbd> <kbd>W</kbd> <kbd>A</kbd> <kbd>P</kbd> <kbd>L</kbd> <kbd>E</kbd> <kbd>I</kbd> <kbd>R</kbd> <kbd>Y</kbd> <kbd>U</kbd></dt><dd>Overview, Journey, Next, Markets, Analysis, Plan, Lab, Learn, Inside, Reasons, Ahead, Rules</dd>
+      <dt><kbd>O</kbd> <kbd>J</kbd> <kbd>X</kbd> <kbd>W</kbd> <kbd>A</kbd> <kbd>P</kbd> <kbd>L</kbd> <kbd>E</kbd> <kbd>I</kbd> <kbd>R</kbd> <kbd>Y</kbd> <kbd>U</kbd> <kbd>V</kbd></dt><dd>Overview, Journey, Next, Markets, Analysis, Plan, Lab, Learn, Inside, Reasons, Ahead, Rules, Worth</dd>
       <dt><kbd>F</kbd></dt><dd>Wall display: the portfolio full screen, for a screen across the room</dd>
       <dt><kbd>N</kbd></dt><dd>What Folio noticed for you</dd>
       <dt><kbd>T</kbd></dt><dd>Record a trade</dd>
@@ -2616,6 +2692,7 @@ const IC = {
   drop: '<path d="M12 3s6 6.200 6 10.500a6 6 0 0 1-12 0C6 9.200 12 3 12 3Z"/>',
   spark: '<path d="M12 3l1.9 5.8a2 2 0 0 0 1.3 1.3L21 12l-5.8 1.9a2 2 0 0 0-1.3 1.3L12 21l-1.9-5.8a2 2 0 0 0-1.3-1.3L3 12l5.8-1.9a2 2 0 0 0 1.3-1.3L12 3Z"/>',
   tick: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+  tag: '<path d="M3 11.500V4h7.500L21 14.500 13.500 22z"/><circle cx="7.500" cy="8.500" r="1.200"/>',
   scale: '<path d="M12 4v16"/><path d="M7 20h10"/><path d="M5 7h14"/><path d="M5 7l-3 7a3.200 3.200 0 0 0 6 0z"/><path d="M19 7l-3 7a3.200 3.200 0 0 0 6 0z"/>',
   cone: '<path d="M3 12h6"/><path d="M9 12l12-6.500"/><path d="M9 12l12 6.500"/><path d="M13 12h1M17 12h1M21 12h.01"/>',
   down: '<path d="m6 9 6 6 6-6"/>',
@@ -3387,7 +3464,7 @@ function reloadChart() { hovering = false; if (H) $('chart').classList.add('busy
 let beat = 0;
 async function refresh() {
   try { const n = beat++;
-    if (n % 12 === 0) { loadMarket(); loadInsights(); loadDetail(); if (view === 'analysis' || view === 'plan' || view === 'lab') loadAnalysis(); if (view === 'lab') labLoad(); if (view === 'journey') { loadJourney(); loadPast(); loadMonths(); } loadWhere(); if (view === 'next' || view === 'overview') loadNext(); if (view === 'learn') loadLearn(); if (view === 'inside') loadInside(); if (view === 'reasons' || view === 'overview') loadReasons(); if (view === 'ahead') loadAhead(); if (view === 'rules') loadRules(); }
+    if (n % 12 === 0) { loadMarket(); loadInsights(); loadDetail(); if (view === 'analysis' || view === 'plan' || view === 'lab') loadAnalysis(); if (view === 'lab') labLoad(); if (view === 'journey') { loadJourney(); loadPast(); loadMonths(); } loadWhere(); if (view === 'next' || view === 'overview') loadNext(); if (view === 'learn') loadLearn(); if (view === 'inside') loadInside(); if (view === 'reasons' || view === 'overview') loadReasons(); if (view === 'ahead') loadAhead(); if (view === 'rules') loadRules(); if (view === 'worth') loadWorth(); }
     if (n % 60 === 0 && view === 'overview') loadLearn();
     if (n % 6 === 0 && view === 'markets') loadWorld();
     if (n % 120 === 0) loadCalendar();
@@ -3528,7 +3605,7 @@ $('cancel').onclick = () => $('dlg').close();
 $('seg').onclick = e => e.target.dataset.t && !e.target.disabled && setType(e.target.dataset.t);
 $('fSym').onchange = symChanged;
 ['fQty', 'fPrice', 'fFee', 'fAmt'].forEach(id => $(id).oninput = updateSum);
-const afterLedger = () => { WHD = null; MO = null; moAt = 0; reloadChart(); loadInsights(); loadCalendar(); anAt = 0; wAt = 0; labKey = null; jLoadAt = 0; loadNext(true); if (view === 'journey') loadJourney(true); if (view === 'markets') loadWorld(); else if (view === 'learn') loadLearn(true); else if (view === 'inside') { IN.all = null; IN.one = {}; loadInside(true); } else if (view === 'reasons') loadReasons(true); else if (view === 'ahead') loadAhead(true); else if (view === 'rules') loadRules(true); else if (view !== 'overview') loadAnalysis(); if (view === 'lab') labLoad(); lnAt = 0; rsAt = 0; ahAt = 0; rlAt = 0; };
+const afterLedger = () => { WHD = null; MO = null; moAt = 0; reloadChart(); loadInsights(); loadCalendar(); anAt = 0; wAt = 0; labKey = null; jLoadAt = 0; loadNext(true); if (view === 'journey') loadJourney(true); if (view === 'markets') loadWorld(); else if (view === 'learn') loadLearn(true); else if (view === 'inside') { IN.all = null; IN.one = {}; loadInside(true); } else if (view === 'reasons') loadReasons(true); else if (view === 'ahead') loadAhead(true); else if (view === 'rules') loadRules(true); else if (view === 'worth') loadWorth(true); else if (view !== 'overview') loadAnalysis(); if (view === 'lab') labLoad(); lnAt = 0; rsAt = 0; ahAt = 0; rlAt = 0; woAt = 0; };
 
 $('form').onsubmit = async e => {
   e.preventDefault();
@@ -3618,6 +3695,7 @@ document.addEventListener('keydown', e => {
   else if (k === 'r') go('reasons');
   else if (k === 'y') go('ahead');
   else if (k === 'u') go('rules');
+  else if (k === 'v') go('worth');
   else if (k === 'n') toggleInbox();
   else if (k === 'f') wall(true);
   else if (view === 'journey' && (k === 'arrowleft' || k === 'arrowright') && JN?.days.length) { e.preventDefault(); jSet(jIdx() + (k === 'arrowright' ? 1 : -1)); }
@@ -3659,6 +3737,7 @@ function setView(v) {
   else if (v === 'inside') loadInside();
   else if (v === 'reasons') loadReasons();
   else if (v === 'rules') loadRules();
+  else if (v === 'worth') loadWorth();
   else if (v === 'ahead') { ahIntro = true; ahKey = ''; loadAhead(); }
   else { loadAnalysis(); if (v === 'lab') labLoad(); }
   if (v !== 'journey' && jTimer) jPlay(false);
@@ -3732,6 +3811,7 @@ function renderPages(light) {
   else if (view === 'reasons') renderReasons();
   else if (view === 'ahead') renderAhead();
   else if (view === 'rules' && !(light && performance.now() - rlDrawAt < 4000)) { rlDrawAt = performance.now(); renderRules(); }
+  else if (view === 'worth' && !(light && performance.now() - woDrawAt < 4000)) { woDrawAt = performance.now(); renderWorth(); }
 }
 
 // ---- analysis ----
@@ -4149,6 +4229,7 @@ function palLocal(q) {
     ['Lab', 'L', () => setView('lab'), 'trend', 'what if bought something else backtest test a mix against the past my purchases history page'],
     ['Inside', 'I', () => setView('inside'), 'pie', 'company business sales profit margin cash debt owners history fundamentals look through what you own page'],
     ...(S?.positions || []).map(p => [`Look inside ${label(p.symbol)}`, '', () => inOpen(p.symbol), 'pie', 'company business fundamentals ' + p.name]),
+    ['Worth', 'V', () => setView('worth'), 'tag', 'worth value valuation price counting expects profit earnings growth multiple pe needs return finish line giants biggest sales margin analysts page'],
     ['Rules', 'U', () => setView('rules'), 'scale', 'rules limits target mix bets range sizes disagree contradict conflict rebalance sell buy trades ways back balance drift room page'],
     ['Reasons', 'R', () => setView('reasons'), 'tick', 'why you own it thesis checks conditions still true holds sell rule accounts report conviction page'],
     ...(S?.positions || []).map(p => [`Why you own ${label(p.symbol)}`, '', () => rsOpen(p.symbol), 'tick', 'reasons thesis checks ' + p.name]),
@@ -6726,6 +6807,239 @@ $('rules').addEventListener('click', e => {
 });
 new ResizeObserver(() => { if (view === 'rules' && RL?.drift) drawRlDrift(); }).observe($('rlDrift'));
 
+// ================= worth: what each price needs the business behind it to become =================
+// WO: what /api/worth sends. woGo: a holding to bring into view once the page is drawn. woBig: what the yardstick card measures.
+let WO = null, woAt = 0, woBusy = false, woErr = '', woBig = 'profit', woDrawAt = 0,
+  woGo = /^#\/worth\/./.test(location.hash) ? decodeURIComponent(location.hash.slice(8)).toUpperCase().slice(0, 20) : '';
+async function loadWorth(force) {
+  if (woBusy || (!force && WO && Date.now() - woAt < 60000)) return renderWorth();
+  woBusy = true; renderWorth();
+  try { WO = await api('/api/worth'); woAt = Date.now(); woErr = ''; } catch (e) { woErr = e.message; }
+  woBusy = false; renderWorth();
+}
+function woOpen(sym) { woGo = sym || ''; if (view === 'worth') renderWorth(); else go('worth'); }
+const WO_YEAR = 31557600000;
+const woNm = r => r.tracks ? `S&P 500 (${r.symbol.split('.')[0]})` : label(r.symbol);
+const woCol = k => colors[k] || 'var(--neutral)';
+const woMult = () => WO.asked.mult || WO.market.pe || 20;
+const woEnd = () => new Date().getFullYear() + WO.asked.years;
+const woPc = v => v >= 1000 ? 'over 1,000%' : `${+v.toFixed(Math.abs(v) < 9.95 ? 1 : 0)}%`;
+const woAx = v => { const b = Math.abs(v), s = v < 0 ? '−' : ''; return s + (b >= 1e12 ? usd(b / 1e12, b % 1e12 ? 1 : 0) + 'T' : b >= 1e9 ? usd(b / 1e9, 0) + 'B' : b ? usd(b / 1e6, 0) + 'M' : usd(0, 0)); };
+const woEst = r => (r.est || []).filter(e => e.profit != null).at(-1);
+// the most a company has kept from each $100 of sales, and no less than the average large company keeps
+const woKeep = r => Math.max(r.margin, r.best?.pct ?? 0, WO.market.margin || 15);
+// what a holding has to be earning at the end for its shares to have made the return asked of them
+function woNeed(r, a = WO.asked, m = woMult()) {
+  const grow = Math.pow(1 + (a.want - (r.yield || 0)) / 100, a.years), now100 = r.kind === 'company' ? r.profit / r.cap * 100 : r.per100, need100 = 100 * grow / m, fold = now100 > 0 ? need100 / now100 : null;
+  return { grow, now100, need100, need: r.kind === 'company' ? r.cap * grow / m : null, fold, rate: fold ? (Math.pow(fold, 1 / a.years) - 1) * 100 : null };
+}
+// several holdings as one, weighed by what you hold of each
+function woGroup(rows) {
+  const v = rows.reduce((s, r) => s + r.value, 0), n = rows.map(r => woNeed(r)), sum = k => rows.reduce((s, r, i) => s + r.value * n[i][k], 0) / v, now100 = sum('now100'), need100 = sum('need100'), fold = now100 > 0 ? need100 / now100 : null;
+  return { value: v, now100, need100, fold, rate: fold ? (Math.pow(fold, 1 / WO.asked.years) - 1) * 100 : null };
+}
+const woAsk = n => n.fold == null ? 'from a loss' : n.fold > 999 ? 'from next to nothing' : n.fold < 0.95 ? 'less than today' : n.fold < 1.05 ? 'what it earns today' : `${inX(n.fold)}× · ${woPc(n.rate)} a year`;
+async function woSet(k, v) {
+  if (!WO || WO.asked[k] === v) return;
+  WO.asked = { ...WO.asked, [k]: v }; renderWorth();
+  try { WO = await post('/api/worth', { [k]: v }, 'PUT'); woAt = Date.now(); lnAt = 0; } catch (e) { toast(e.message, true); woAt = 0; return loadWorth(true); }
+  renderWorth();
+}
+
+// every holding on one scale: what $100 of it earns today, and what the same $100 has to be earning at the end
+function woLineH(rows, by) {
+  const end = woEnd(), next = r => { const e = woEst(r); return e && r.cap ? e.profit / r.cap * 100 : null; };
+  const groups = [...WO.bets.map(b => ({ name: b.name, rows: rows.filter(r => b.members.includes(r.symbol)) })).filter(g => g.rows.length), ...(rows.length > 1 ? [{ name: 'All you hold', rows }] : [])];
+  const items = [...rows.map(r => ({ name: woNm(r), col: woCol(r.symbol), n: by[r.symbol], next: next(r), est: woEst(r), sym: r.symbol })), ...groups.map(g => ({ name: g.name, grp: 1, col: 'var(--text-2)', n: woGroup(g.rows) }))];
+  const top = Math.max(...items.flatMap(i => [i.n.now100, i.n.need100, i.next || 0])), tk = niceTicks(0, top * 1.05, 5), max = Math.max(tk.ticks.at(-1), top * 1.03), x = v => clamp(v / max * 100, 0, 100).toFixed(2);
+  const row = i => {
+    const n = i.n, tip = `<span>${esc(i.name)}</span><div class="pl"><i>Each $100 of it earns today</i><em>${n.now100 > 0 ? usd(n.now100) : `a loss of ${usd(-n.now100)}`}</em>${i.next != null ? `<i>Analysts expect, for ${i.est.y}</i><em>${inUsd(i.next)}</em>` : ''}<i>Has to earn by ${end}</i><em>${usd(n.need100)}</em>${n.fold ? `<i>Which is</i><em>${woAsk(n)}</em>` : ''}</div>`;
+    return `<div class="rl-row${i.grp ? ' grp' : ''}"${i.sym ? ` data-wo="${esc(i.sym)}"` : ''} data-tip="${esc(tip)}"><div class="rl-nm"><i class="sw${i.grp ? ' grp' : ''}"${i.grp ? '' : ` style="background:${i.col}"`}></i><b>${esc(i.name)}</b></div>`
+      + `<div class="rl-track">${n.now100 > 0 ? `<i class="fill" style="width:${x(n.now100)}%;background:${i.col}"></i>` : ''}${i.next > 0 ? `<i class="mk after" style="left:${x(i.next)}%"></i>` : ''}<i class="aim" style="left:${x(n.need100)}%"></i></div>`
+      + `<div class="rl-val num">${n.now100 > 0 ? `<b>${usd(n.now100)}</b>` : '<b class="loss">a loss</b>'}<i class="to">→</i><b>${usd(n.need100)}</b><span>${n.fold ? woAsk(n) : ''}</span></div></div>`;
+  };
+  return items.map(row).join('') + `<div class="rl-row ax"><div></div><div class="rl-ax num">${tk.ticks.filter(t => t <= max).map(t => `<span style="left:${x(t)}%">${usd(t, 0)}</span>`).join('')}</div><div></div></div>`;
+}
+
+// what each price needs, among what the largest companies there are earn or sell today
+function woBigH(rows, by) {
+  const end = woEnd(), sales = woBig === 'sales', verb = sales ? 'sells' : 'earns', cos = rows.filter(r => r.kind === 'company'), held = new Set(cos.map(r => r.symbol));
+  const mine = cos.map(r => ({ name: label(r.symbol), sym: r.symbol, me: 1, col: woCol(r.symbol), now: sales ? r.sales : r.profit, need: sales ? by[r.symbol].need / woKeep(r) * 100 : by[r.symbol].need, keep: woKeep(r) }));
+  const others = WO.giants.filter(g => !held.has(g.symbol) && (sales ? g.sales : g.profit) > 0).map(g => ({ name: g.name, now: sales ? g.sales : g.profit }));
+  const list = [...mine.map(x => ({ ...x, v: Math.max(x.need, x.now) })), ...others.map(x => ({ ...x, v: x.now }))].sort((p, q) => q.v - p.v), max = list[0]?.v || 1, w = v => clamp(v / max * 100, 0, 100).toFixed(2);
+  const say = mine.map(x => { const pool = [...others, ...mine.filter(y => y !== x && y.now > 0)].sort((p, q) => q.now - p.now), under = pool.find(g => g.now <= x.need);
+    const cmp = !pool.length ? '' : x.need > pool[0].now ? `more than any company here ${verb} today` : !under ? `less than any company here ${verb} today` : x.need < under.now * 1.08 ? `about what ${under.name} ${verb} today` : `more than ${under.name} ${verb} today`;
+    return `<li><b>${esc(x.name)}</b> has to ${sales ? `sell <b>${inB(x.need)}</b> a year by ${end}, keeping ${usd(x.keep)} of every $100` : `earn <b>${inB(x.need)}</b> a year by ${end}`}${cmp ? `: ${esc(cmp)}` : ''}. ${x.now > 0 ? `It ${verb} ${inB(x.now)} now.` : `It loses ${inB(-x.now)} now.`}</li>`; }).join('');
+  const body = list.map(x => { const tip = `<span>${esc(x.name)}</span><div class="pl">${x.me ? `<i>${sales ? 'Sells' : x.now > 0 ? 'Earns' : 'Loses'} today</i><em>${inB(Math.abs(x.now))}</em><i>Has to ${sales ? 'sell' : 'earn'} by ${end}</i><em>${inB(x.need)}</em>` : `<i>${sales ? 'Sold' : 'Earned'} over its last four quarters</i><em>${inB(x.now)}</em>`}</div>`;
+    return `<div class="r${x.me ? ' me' : ''}"${x.me ? ` data-wo="${esc(x.sym)}"` : ''} data-tip="${esc(tip)}"><span class="k">${x.me ? `<i class="sw" style="background:${x.col}"></i>` : ''}<span>${esc(x.name)}${x.me ? `, by ${end}` : ''}</span></span>`
+      + `<div class="t"${x.me ? ` style="--c:${x.col}"` : ''}>${x.me ? `<i class="need" style="width:${w(x.need)}%"></i>${x.now > 0 ? `<i style="width:${w(x.now)}%;background:${x.col}"></i>` : ''}` : `<i style="width:${w(x.now)}%"></i>`}</div><span class="v">${inB(x.me ? x.need : x.now)}</span></div>`; }).join('');
+  return { say: say ? `<ul class="wo-facts" style="margin-top:0">${say}</ul>` : '', body, n: others.length, any: mine.length > 0 };
+}
+
+// the return a year that each pair of outcomes would give, with the ones that reach what you asked for shaded
+function woGrid(r) {
+  const a = WO.asked, m = woMult(), co = r.kind === 'company', idx = WO.index;
+  const near = (list, v) => v == null || v < list[0] - (list[1] - list[0]) / 2 || v > list.at(-1) + (list.at(-1) - list.at(-2)) / 2 ? -1 : list.reduce((b, x, i) => Math.abs(x - v) < Math.abs(list[b] - v) ? i : b, 0);
+  let cols, gs, colMark = {}, rowMark = {}, ret, cap, tip;
+  if (co) {
+    const e = (r.est || []).filter(x => x.sales != null).at(-1), span = e && r.at ? (Date.parse(e.end) - Date.parse(r.at)) / WO_YEAR : 0, eg = e && span > 0.4 ? (Math.pow(e.sales / r.sales, 1 / span) - 1) * 100 : null;
+    cols = Math.max(r.margin, r.best?.pct ?? 0) > 40 ? [10, 20, 30, 40, 50, 65] : [5, 10, 15, 20, 30, 40]; gs = [0, 5, 10, 15, 20, 30, 40, 50];
+    const cn = near(cols, r.margin > 0 ? r.margin : null), cb = near(cols, r.best && r.best.pct > r.margin ? r.best.pct : null), gr = near(gs, r.record?.sales), ge = near(gs, eg);
+    if (cn >= 0) colMark[cn] = 'now'; if (cb >= 0) colMark[cb] = cb === cn ? 'now, its best' : `in ${r.best.y}`;
+    if (gr >= 0) rowMark[gr] = `${r.record.from}–${String(r.record.to).slice(2)}`; if (ge >= 0) rowMark[ge] = ge === gr ? `${rowMark[gr]}, analysts` : 'analysts';
+    ret = (g, mu) => (Math.pow(r.sales * Math.pow(1 + g / 100, a.years) * mu / 100 * m / r.cap, 1 / a.years) - 1) * 100 + (r.yield || 0);
+    tip = (g, mu) => { const s = r.sales * Math.pow(1 + g / 100, a.years); return `Sales of ${inB(s)} and a profit of ${inB(s * mu / 100)}: the whole company worth ${inB(s * mu / 100 * m)}`; };
+    cap = 'Down: how fast its sales grow a year. Across: what it keeps of every $100 it sells.';
+  } else {
+    const base = [12, 15, 18, 22, 28, 35], at = r.pe, i = near(base, at);
+    cols = [...base]; if (i >= 0) cols[i] = at; else cols.push(at); cols.sort((p, q) => p - q); colMark[cols.indexOf(at)] = 'today';
+    gs = [0, 2, 4, 6, 8, 10, 12]; const gi = r.tracks && idx ? near(gs, idx.rate) : -1; if (gi >= 0) rowMark[gi] = `since ${idx.since}`;
+    ret = (g, mu) => (Math.pow(Math.pow(1 + g / 100, a.years) * mu / r.pe, 1 / a.years) - 1) * 100 + (r.yield || 0);
+    tip = (g, mu) => `Profit ${inX(Math.pow(1 + g / 100, a.years))} times today’s, priced at ${inX(mu)} times: the fund worth ${inX(Math.pow(1 + g / 100, a.years) * mu / r.pe)} times what it is now`;
+    cap = 'Down: how fast its companies’ profit grows a year. Across: how many times that profit the fund is priced at when the years end.';
+  }
+  const cell = (g, mu) => { const v = ret(g, mu), ok = v >= a.want - 0.05, neg = v <= -0.5, al = ok ? 16 + Math.min(1, (v - a.want) / 15) * 34 : neg ? 12 + Math.min(1, -v / 15) * 30 : 0;
+    return `<td class="${ok ? 'ok' : neg ? 'neg' : ''}"${al ? ` style="--a:${al.toFixed(0)}%"` : ''} title="${esc(tip(g, mu))} in ${woEnd()}">${Math.abs(v) < 0.5 ? '0%' : pct(v, 0)}</td>`; };
+  return `<p class="wo-gnote" style="margin:0 0 8px">${cap}</p><table class="wo-grid num"><thead><tr><th></th>${cols.map((c, i) => `<th>${co ? usd(c, 0) : inX(c) + '×'}${colMark[i] ? `<small>${esc(colMark[i])}</small>` : ''}</th>`).join('')}</tr></thead>`
+    + `<tbody>${gs.map((g, j) => `<tr><th>${g}%${rowMark[j] ? `<small>${esc(rowMark[j])}</small>` : ''}</th>${cols.map(c => cell(g, c)).join('')}</tr>`).join('')}</tbody></table>`
+    + `<p class="wo-gnote">Your return a year until ${woEnd()}. Shaded green where it reaches the ${woPc(a.want)} you ask; red where the shares end below today’s price.${co ? ` Shares priced at ${inX(m)} times profit at the end.` : ' The multiple runs across here, so the last control above plays no part.'}</p>`;
+}
+
+function woCard(r, n) {
+  const a = WO.asked, m = woMult(), end = woEnd(), sym = esc(r.symbol), co = r.kind === 'company', idx = WO.index, tile = (k, v, sm) => `<div><span>${k}</span><b>${v}</b><small>${sm}</small></div>`;
+  let h = `<section class="card wo-card" id="wo-${sym}"><div class="rs-hd"><b>${esc(label(r.symbol))}</b><span class="nm">${esc(r.name)}</span>`
+    + `<span class="ah-pill num${co && r.profit <= 0 ? ' off' : ''}">${co ? (r.profit > 0 ? `${inX(r.cap / r.profit)} times a year of its profit` : 'no profit yet') : `${inX(r.pe)} times a year of its companies’ profit`}</span></div>`
+    + `<p class="rs-sub num">${r.share.toFixed(1)}% of the portfolio · <span class="pv">${usd(r.value)}</span>${co ? ` · your slice ${r.profit >= 0 ? 'earned' : 'lost'} <span class="pv">${usd(Math.abs(r.profit) * r.value / r.cap)}</span> over its last four quarters` : ` · the profit behind your slice was <span class="pv">${usd(r.per100 * r.value / 100)}</span> over a year`}</p>`;
+  const facts = [];
+  if (co) {
+    h += `<div class="wo-kv num">${tile('All of it costs today', inB(r.cap), `every share at ${usd(r.price)}`)}${tile(`Worth by ${end}, for ${woPc(a.want)} a year`, inB(r.cap * n.grow), `${inX(n.grow)} times today${r.yield >= 0.05 ? `, with ${r.yield.toFixed(1)}% a year paid out on the way` : ''}`)}`
+      + `${tile('Profit it needs by then', `${inB(n.need)}`, `a year, at ${inX(m)} times profit${a.mult ? '' : ', as the market is priced today'}`)}`
+      + `${tile('Against what it earns', n.fold == null ? 'from a loss' : n.fold < 1.05 ? 'no more' : `${inX(n.fold)} times`, n.fold == null ? `it lost ${inB(-r.profit)} over its last four quarters` : n.fold < 1.05 ? `it earns ${inB(r.profit)} today, which is ${n.fold < 0.95 ? 'more than' : 'about'} that` : `today’s ${inB(r.profit)}: ${woPc(n.rate)} more every year for ${a.years} years`)}</div>`;
+    const kept = r.margin >= 0 ? `kept ${usd(r.margin)}` : `lost ${usd(-r.margin)}`, best = r.best && r.best.pct > Math.max(r.margin, 0) + 0.5;
+    if (r.record || r.best) facts.push(`<b>Its record.</b> ${r.record ? `From ${r.record.from} to ${r.record.to} its sales ${r.record.sales >= 0 ? 'grew' : 'shrank'} <b>${woPc(Math.abs(r.record.sales))} a year</b>. ` : ''}`
+      + (best ? `The most it kept from each $100 of sales in a full year was <b>${usd(r.best.pct)}</b>, in ${r.best.y}; over the last four quarters it ${kept}.` : r.margin > 0 ? `Over the last four quarters it kept <b>${usd(r.margin)}</b> of each $100 of sales, more than in any full year on record here.` : `Over the last four quarters it ${kept} on each $100 of sales, and no full year on record here ended with a profit.`));
+    const es = (r.est || []).filter(e => e.profit != null), last = es.at(-1);
+    if (last) { const left = (Date.now() + a.years * WO_YEAR - Date.parse(last.end)) / WO_YEAR, rate = last.profit > 0 && left > 0.5 ? (Math.pow(n.need / last.profit, 1 / left) - 1) * 100 : null;
+      facts.push(`<b>What analysts expect.</b> ${last.n ? `${many(last.n, 'analyst')} on average` : 'On average they'} expect ${words(es.map(e => `${e.profit < 0 ? `a loss of ${inB(-e.profit)}` : inB(e.profit)} for ${e.y}`))}. `
+        + (last.profit >= n.need ? `That is already ${last.profit > n.need * 1.1 ? 'more than' : 'about what'} the price needs by ${end}: it counts on ${last.profit > n.need * 1.1 ? 'that profit not lasting' : 'no growth after that'}.` : rate == null ? 'That would still be short of any profit to grow from.' : `From there to ${inB(n.need)} is <b>${woPc(rate)} a year</b> for the ${Math.round(left)} years left.`)); }
+    const k = woKeep(r), src = k === r.margin ? 'as it does today' : r.best && k === r.best.pct ? `as it did in ${r.best.y}` : 'what the average large company keeps', big = WO.giants.filter(g => g.symbol !== r.symbol && g.sales).sort((p, q) => q.sales - p.sales)[0], s = n.need / k * 100;
+    facts.push(`<b>In sales.</b> Keeping ${usd(k)} of each $100, ${src}, a profit of ${inB(n.need)} takes <b>${inB(s)}</b> of sales a year${s > r.sales * 1.05 ? `: ${inX(s / r.sales)} times today’s ${inB(r.sales)}` : `, and it sells ${inB(r.sales)} today`}.${big && s > big.sales ? ` ${esc(big.name)}, the largest seller among the companies above, sells ${inB(big.sales)}.` : ''}`);
+  } else {
+    h += `<div class="wo-kv num">${tile('$100 of it earns today', usd(r.per100), `${inX(r.pe)} times a year of its companies’ profit`)}${tile('Paid out along the way', `${r.yield.toFixed(1)}%`, r.tracks ? 'a year, by the companies in the index; it counts toward your return' : 'a year in dividends; it counts toward your return')}`
+      + `${tile('Profit has to grow', n.fold < 1.005 ? 'not at all' : `${woPc(n.rate)} a year`, n.fold < 1.005 ? `for ${woPc(a.want)} a year, priced at ${inX(m)} times at the end` : `${inX(n.fold)} times in ${a.years} years, for ${woPc(a.want)} a year`)}${r.tracks && idx ? tile(`The index since ${idx.since}`, `${woPc(idx.rate)} a year`, 'its own level, dividends left out') : ''}</div>`;
+    facts.push(r.tracks ? '<b>It is the market itself.</b> A fund that follows the index holds some of every company in it, so there is no single business to read: what matters is how fast all of their profits grow together, and what buyers pay for them when you sell.' : '<b>Many businesses at once.</b> A fund is priced by the profit of everything it holds, so what matters is how fast those profits grow together, and what buyers pay for them when you sell.');
+    if (r.tracks && idx) facts.push(`<b>Its record.</b> Since ${idx.since} the index’s own level has risen <b>${woPc(idx.rate)} a year</b>, dividends left out. Over so long a stretch that is close to how fast the profits behind it grew.`);
+    const at = 15, v = (Math.pow(Math.pow(1 + (n.rate || 0) / 100, a.years) * at / r.pe, 1 / a.years) - 1) * 100 + (r.yield || 0);
+    if (m > at * 1.1) facts.push(`<b>What it is priced at then.</b> With the same growth, a fund priced at ${at} times profit in ${end} instead of ${inX(m)} would have made you <b>${Math.abs(v) < 0.05 ? 'nothing' : `${v < 0 ? '−' : ''}${woPc(Math.abs(v))} a year`}</b> instead of ${woPc(a.want)}. The table shows the rest.`);
+  }
+  const key = co ? `<span class="cmpl num"><span><i class="wo-kx" style="background:${woCol(r.symbol)}"></i>reported</span>${(r.est || []).some(e => e.profit != null) ? '<span><i class="wo-kx est"></i>analysts expect</span>' : ''}<span><i class="wo-kx path"></i>what the price needs</span></span>` : '';
+  h += `<div class="wo-two"><div>${co ? `<h3 class="wo-h3">Profit by year, and where the price needs it${key}</h3><div class="plot wo-plot tipbox" id="wop-${sym}"></div>` : ''}<ul class="wo-facts"${co ? '' : ' style="margin-top:0"'}>${facts.map(t => `<li>${t}</li>`).join('')}</ul>`
+    + `<div class="rs-acts"><button class="mini" type="button" data-wo-in="${sym}">${ic('search', 13)}Look inside it</button><button class="mini" type="button" data-wo-why="${sym}">${ic('tick', 13)}Your reasons for owning it</button></div></div>`
+    + `<div><h3 class="wo-h3">What you would make instead</h3>${woGrid(r)}</div></div></section>`;
+  return h;
+}
+
+// a company's profit year by year, what analysts expect next, and the path from today to what the price needs
+function woChart(box, r, n) {
+  const W = box.clientWidth, Hh = box.clientHeight; if (W < 220 || Hh < 120) return;
+  const a = WO.asked, at = t => t / WO_YEAR + 1970, t0 = at(Date.now()), t1 = t0 + a.years, col = woCol(r.symbol), f = z => z.toFixed(1), end = woEnd();
+  const bars = [...r.years.filter(y => y.profit != null).map(y => ({ ...y, x: at(Date.parse(y.end)) - .5 })), ...(r.est || []).filter(e => e.profit != null).map(e => ({ ...e, est: 1, x: at(Date.parse(e.end)) - .5 }))];
+  const vals = [...bars.map(b => b.profit), r.profit, n.need], top = Math.max(...vals), low = Math.min(0, ...vals), tk = niceTicks(low, top * 1.1, 4), lo = Math.min(low, tk.ticks[0]), hi = Math.max(top * 1.1, tk.ticks.at(-1));
+  const pl = 50, pr = 22, pt = 20, pb = 24, xa = Math.min(t0 - .8, ...bars.map(b => b.x - .6)), xb = t1 + .25, x = t => pl + (t - xa) / (xb - xa) * (W - pl - pr), y = v => pt + (1 - (v - lo) / (hi - lo)) * (Hh - pt - pb), bw = clamp((x(1) - x(0)) * .62, 5, 40);
+  let g = '';
+  for (const t of tk.ticks) g += `<line class="${t === 0 ? 'zero' : 'grid'}" x1="${pl}" x2="${W - pr}" y1="${f(y(t))}" y2="${f(y(t))}"/><text class="axis num" x="${pl - 8}" y="${f(y(t) + 4)}" text-anchor="end">${woAx(t)}</text>`;
+  let lastX = -99;
+  for (const b of bars) {
+    const y0 = y(Math.max(b.profit, 0)), hgt = Math.max(1.5, Math.abs(y(b.profit) - y(0))), tip = `<span>${b.est ? `${b.y}, as analysts expect` : `${b.y}, reported`}</span><div class="pl"><i>Profit</i><em>${inB(b.profit)}</em>${b.sales ? `<i>Sales</i><em>${inB(b.sales)}</em><i>Kept of each $100</i><em>${inUsd(b.profit / b.sales * 100)}</em>` : ''}</div>`;
+    g += `<g class="col" data-tip="${esc(tip)}"><rect class="hit" x="${f(x(b.x) - bw / 2 - 3)}" y="${pt}" width="${f(bw + 6)}" height="${Hh - pt - pb}"/><rect class="${b.est ? 'est' : 'bar'}" x="${f(x(b.x) - bw / 2)}" y="${f(y0)}" width="${f(bw)}" height="${f(hgt)}" rx="3" ${b.est ? `style="--c:${col}"` : `fill="${col}"`}/></g>`;
+    if (x(b.x) - lastX > 34) { lastX = x(b.x); g += `<text class="axis num" x="${f(x(b.x))}" y="${Hh - 6}" text-anchor="middle">${b.y}</text>`; }
+  }
+  const N = 28, path = Array.from({ length: N + 1 }, (_, i) => { const q = i / N, v = r.profit > 0 ? r.profit * Math.pow(n.need / r.profit, q) : r.profit + (n.need - r.profit) * q; return `${i ? 'L' : 'M'}${f(x(t0 + q * a.years))} ${f(y(v))}`; }).join('');
+  g += `<path class="path" d="${path}"/>`;
+  g += `<g class="col" data-tip="${esc(`<span>Its last four quarters</span><div class="pl"><i>${r.profit >= 0 ? 'Profit' : 'Loss'}</i><em>${inB(Math.abs(r.profit))}</em><i>Sales</i><em>${inB(r.sales)}</em></div>`)}"><circle class="hit" cx="${f(x(t0))}" cy="${f(y(r.profit))}" r="12"/><circle class="mark" cx="${f(x(t0))}" cy="${f(y(r.profit))}" r="5" fill="${col}"/></g>`;
+  g += `<g class="col" data-tip="${esc(`<span>By ${end}</span><div class="pl"><i>Profit the price needs</i><em>${inB(n.need)}</em><i>Against today</i><em>${woAsk(n)}</em></div>`)}"><circle class="hit" cx="${f(x(t1))}" cy="${f(y(n.need))}" r="14"/><circle class="mark" cx="${f(x(t1))}" cy="${f(y(n.need))}" r="5.500" fill="var(--text)"/></g>`;
+  g += `<text class="end num" x="${f(x(t1) - 10)}" y="${f(y(n.need) - 9)}" text-anchor="end">${inB(n.need)}</text><text class="axis num" x="${f(x(t1))}" y="${Hh - 6}" text-anchor="middle">${end}</text>`;
+  const h = `<svg viewBox="0 0 ${W} ${Hh}" role="img" aria-label="${esc(label(r.symbol))}: profit reported for each year, what analysts expect, and the profit its price needs by ${end}">${g}</svg>`;
+  if (box._h !== h) { box._h = h; box.querySelector('svg')?.remove(); box.insertAdjacentHTML('afterbegin', h); tips(box); }
+}
+function woDraw() {
+  if (!WO) return;
+  for (const r of WO.rows) if (r.kind === 'company') { const box = document.getElementById('wop-' + r.symbol); if (box) woChart(box, r, woNeed(r)); }
+}
+
+function renderWorth() {
+  if (view !== 'worth' || !S) return;
+  const d = WO, hide = () => { $('woLineCard').hidden = $('woBigCard').hidden = $('woKnobs').hidden = $('woNote').hidden = true; put($('woList'), ''); put($('woSide'), ''); put($('woTag'), ''); };
+  if (!d) { put($('woSay'), woErr ? `<div class="err">${esc(woErr)}</div>` : '<p>Reading what your holdings earn…</p>'); return hide(); }
+  const rows = d.rows.filter(r => r.kind !== 'other'), out = d.rows.filter(r => r.kind === 'other');
+  if (!rows.length) { put($('woSay'), `<p class="wo-head">${d.rows.length ? 'Nothing you hold has a profit to read.' : 'Nothing held yet.'}</p><p>Once you hold a company or a fund, this page turns its price into the profit the business has to reach, for the return you want from it.</p>`); return hide(); }
+  const a = d.asked, m = woMult(), end = woEnd(), by = Object.fromEntries(rows.map(r => [r.symbol, woNeed(r)])), all = woGroup(rows), mk = d.market, wants = woPc(a.want);
+
+  // the top: what the return you ask turns into, holding by holding
+  const order = [...rows].sort((p, q) => (by[p.symbol].fold ?? 1e9) - (by[q.symbol].fold ?? 1e9));
+  let h = `<p class="wo-head">${all.fold == null ? `For ${wants} a year, what you hold has to turn a loss into ${usd(all.need100)} a year on every $100.` : all.fold < 1.05 ? `For ${wants} a year, the businesses behind your shares only have to keep earning what they earn today.` : `For ${wants} a year, the businesses behind your shares have to earn ${inX(all.fold)} times what they earn today.`}</p>`
+    + `<p>Over years, a share is worth what its business earns. Ask yours for <b>${wants} a year until ${end}</b>, suppose shares are then priced ${a.mult ? `at <b>${inX(m)} times</b> a year of profit` : `as the market is today, at <b>${inX(m)} times</b> a year of profit`}, and each price turns into a profit that has to be there by then. Whether it will be is a judgment. How much it is, is arithmetic:</p>`
+    + `<ul class="wo-asks">${order.map(r => { const n = by[r.symbol], e = woEst(r), co = r.kind === 'company';
+      const main = n.fold == null ? `<b>From a loss to ${inB(n.need)} a year</b>` : n.fold < 1.05 ? `<b>${n.fold < 0.95 ? 'Less than' : 'About what'} it earns today</b>` : `<b>${inX(n.fold)} times today’s profit</b><span> · ${woPc(n.rate)} more every year${co ? `, to ${inB(n.need)}` : ''}</span>`;
+      const sub = co ? (n.fold == null ? `It lost ${inB(-r.profit)} over its last four quarters.` : '') + (e ? ` Analysts expect ${e.profit < 0 ? `a loss of ${inB(-e.profit)}` : inB(e.profit)} for ${e.y}${e.profit >= n.need ? ', already more than that' : ''}.` : '')
+        : r.tracks && d.index ? `Since ${d.index.since} the index’s own level has risen ${woPc(d.index.rate)} a year.` : '';
+      return `<li data-wo="${esc(r.symbol)}" title="See how this is worked out"><span class="nm"><i class="sw" style="background:${woCol(r.symbol)}"></i>${esc(woNm(r))}</span><span class="ask num">${main}${sub ? `<small>${sub.trim()}</small>` : ''}</span></li>`; }).join('')}</ul>`;
+  for (const b of d.bets) { const ms = rows.filter(r => b.members.includes(r.symbol) && r.kind === 'company'); if (ms.length < 2) continue;
+    const cap = ms.reduce((s, r) => s + r.cap, 0), pf = ms.reduce((s, r) => s + r.profit, 0), need = ms.reduce((s, r) => s + by[r.symbol].need, 0), share = ms.reduce((s, r) => s + r.share, 0);
+    h += `<p>Your bet on <b>${esc(b.name)}</b> is ${share.toFixed(0)}% of the portfolio. ${esc(words(ms.map(r => label(r.symbol))))} together cost ${inBig(cap)} and ${pf >= 0 ? `earned ${inBig(pf)}` : `lost ${inBig(-pf)}`} over their last four quarters. This asks <b>${inBig(need)} a year</b> of them by ${end}.</p>`; }
+  put($('woSay'), h);
+  put($('woTag'), 'From each one’s last four reported quarters and today’s prices');
+  put($('woSide'), `<h3>What $100 earns in a year today</h3><ul class="num"><li><b>${all.now100 < 0 ? '−' : ''}${usd(Math.abs(all.now100))}</b><span>what you hold</span></li>${mk.per100 ? `<li><b>${usd(mk.per100)}</b><span>the S&amp;P 500</span></li>` : ''}${mk.ten ? `<li><b>${usd(mk.ten)}</b><span>a 10-year US bond: fixed, and the $100 comes back</span></li>` : ''}</ul>`
+    + `<h3>What it has to earn by ${end}</h3><ul class="num"><li><b>${usd(all.need100)}</b><span>for ${wants} a year, priced at ${inX(m)} times profit</span></li></ul>`
+    + `<h3>The return you ask</h3><ul class="num"><li><b>${wants}</b><span>${a.plan != null && a.plan === a.want ? 'a year, which is what your plan assumes' : a.plan != null ? `a year; your plan assumes ${woPc(a.plan)}` : 'a year'} · <button type="button" data-go="plan">Plan</button></span></li></ul>`);
+
+  // the three figures it all rests on
+  const ws = [...new Set([0, 5, 10, 15, a.plan, a.want].filter(v => v != null))].sort((p, q) => p - q), ys = [...new Set([5, 10, 15, 20, a.years])].sort((p, q) => p - q);
+  const ms = [...new Set([15, 20, 30, 40, ...(a.mult ? [a.mult] : [])])].map(v => ({ v, at: v })); if (mk.pe) ms.push({ v: null, at: mk.pe }); ms.sort((p, q) => p.at - q.at);
+  const btn = (k, v, on, text, sm, title) => `<button type="button" data-wo-k="${k}" data-v="${v ?? ''}" aria-pressed="${on}"${title ? ` title="${esc(title)}"` : ''}>${text}${sm ? `<small>${sm}</small>` : ''}</button>`;
+  $('woKnobs').hidden = false;
+  put($('woKnobs'), `<div class="wo-knob"><span>A return of</span><div class="tabs sm" role="group" aria-label="The return you want a year">${ws.map(v => btn('want', v, v === a.want, `${+v.toFixed(1)}%`, v === a.plan ? 'your plan' : '', v === 0 ? 'The price only has to hold where it is' : '')).join('')}</div><span>a year</span></div>`
+    + `<div class="wo-knob"><span>for</span><div class="tabs sm" role="group" aria-label="Over how many years">${ys.map(v => btn('years', v, v === a.years, v, '')).join('')}</div><span>years</span></div>`
+    + `<div class="wo-knob"><span>with shares then priced at</span><div class="tabs sm" role="group" aria-label="The multiple of profit shares are priced at when the years end">${ms.map(x => btn('mult', x.v, (x.v || null) === (a.mult || null), `${inX(x.at)}×`, x.v == null ? 'the market today' : '', x.v == null ? 'What buyers pay today for a year of profit of the S&P 500 as a whole' : '')).join('')}</div><span>profit</span></div>`);
+
+  // one scale for all of it
+  $('woLineCard').hidden = false;
+  put($('woLineKey'), `<span><i class="wo-k"></i>earns today</span>${rows.some(r => woEst(r)) ? '<span><i class="rl-k after"></i>analysts expect for next year</span>' : ''}<span><i class="rl-k aim"></i>has to earn by ${end}</span>`);
+  if (put($('woLine'), woLineH(rows, by))) tips($('woLine'));
+  $('woLineNote').textContent = `Each line is $100 of that holding at today’s price, and the bar is the profit behind it over the last four reported quarters. $100 that grows ${wants} a year is ${usd(100 * Math.pow(1 + a.want / 100, a.years), 0)} by ${end}; priced at ${inX(m)} times profit, that takes ${usd(100 * Math.pow(1 + a.want / 100, a.years) / m)} of profit a year. The mark is that figure. It stands in the same place for every holding that pays nothing out; one that pays part of its return in dividends needs a little less from its price.`;
+
+  // beside the largest companies there are
+  const big = woBigH(rows, by);
+  $('woBigCard').hidden = !big.any;
+  if (big.any) {
+    for (const b of $('woBigTabs').children) b.setAttribute('aria-pressed', b.dataset.woBig === woBig);
+    put($('woBigSay'), big.say);
+    if (put($('woBig'), big.body)) tips($('woBig'));
+    $('woBigNote').textContent = `The grey bars are ${big.n} of the largest companies there are, with what each ${woBig === 'sales' ? 'sold' : 'earned'} over its last four quarters. A coloured bar is what yours ${woBig === 'sales' ? 'sells' : 'earns'} today, and its dashed outline what the price needs by ${end}.`
+      + (woBig === 'sales' ? ` Sales are worked out at the most each has kept from $100 of sales in a full year or today, and at no less than the ${usd(mk.margin || 15)} the average large company keeps.` : '');
+  }
+
+  // each holding
+  if (put($('woList'), rows.map(r => woCard(r, by[r.symbol])).join(''))) for (const p of $('woList').querySelectorAll('.wo-plot')) p._h = '';
+  woDraw();
+  $('woNote').hidden = false;
+  $('woNote').textContent = 'This is arithmetic, not a forecast. It takes the profit each company reported over its last four quarters and its price today, and works out the profit that would make that price worth paying for the return you chose. It leaves out the cash a company holds and the debt it owes, and the shares it hands out or buys back on the way: more shares mean each one needs more, fewer mean less. A company still growing fast when the years end can stay priced above the market, which the last control lets you try. What analysts expect is the average of their forecasts as Yahoo publishes them, for the fiscal year under way and the one after.'
+    + (out.length ? ` ${words(out.map(r => label(r.symbol)))} ${out.length === 1 ? 'is' : 'are'} left out: nothing it earns can be read from accounts.` : '') + ' None of this is advice.';
+  if (woGo) { const el = document.getElementById('wo-' + woGo); woGo = '';
+    if (el) setTimeout(() => { el.scrollIntoView({ block: 'start', behavior: 'smooth' }); el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 1900); }, 80); }
+}
+$('worth').addEventListener('click', e => {
+  const k = e.target.closest('[data-wo-k]'), tab = e.target.closest('[data-wo-big]'), ins = e.target.closest('[data-wo-in]'), why = e.target.closest('[data-wo-why]'), to = e.target.closest('[data-wo]'), g = e.target.closest('[data-go]');
+  if (k) return woSet(k.dataset.woK, k.dataset.v === '' ? null : +k.dataset.v);
+  if (tab) { woBig = tab.dataset.woBig; return renderWorth(); }
+  if (ins) return inOpen(ins.dataset.woIn);
+  if (why) return rsOpen(why.dataset.woWhy);
+  if (g) return go(g.dataset.go);
+  if (to) woOpen(to.dataset.wo);
+});
+$('inside').addEventListener('click', e => { const b = e.target.closest('[data-worth]'); if (b) woOpen(b.dataset.worth); });
+new ResizeObserver(() => { if (view === 'worth' && WO) woDraw(); }).observe($('worth'));
+
 // ================= learn: what your own holdings can teach you =================
 // LN: what /api/learn sends. facts: figures worked out from your entries. long: the S&P 500 day by day since 1927.
 // seen: lessons you opened. notes: what Claude wrote for you, newest first.
@@ -6761,7 +7075,7 @@ const lnBars = (rows, max) => { const m = max || Math.max(...rows.map(r => r.v),
 const lnHold = (f, key, text, extra = []) => lnBars([...f.pos.filter(p => p[key] != null).map(p => ({ k: esc(label(p.symbol)), v: Math.max(p[key], 0), t: text(p[key]), sw: colors[p.symbol], col: colors[p.symbol] })), ...extra]);
 
 const LN_CH = [['What you own', ['share', 'fraction', 'cap', 'fund', 'overlap']], ['What it is worth', ['paper', 'price', 'pe', 'dividend', 'earnings', 'analysts']],
-  ['Inside a company', ['margins', 'earn', 'expects', 'bank', 'owners', 'ride']],
+  ['Inside a company', ['margins', 'earn', 'expects', 'finish', 'bank', 'owners', 'ride']],
   ['How it moves', ['swing', 'beta', 'together', 'concentration', 'fall', 'currency']], ['How you buy', ['averaging', 'costs', 'benchmark', 'rebalance', 'selling', 'record']],
   ['Time', ['patience', 'corrections', 'bestdays', 'compound', 'single']], ['Reading the market', ['vix', 'rates', 'sectors', 'range', 'cover']]];
 // when your entries first showed each thing, and what is said while they have not
@@ -6774,7 +7088,7 @@ const LN_MET = {
   repeat: ['the first time you bought something again', 'you have not bought the same thing twice yet'], target: ['since you set a target mix', 'you have not set a target mix'],
   sale: ['your first sale', 'you have not sold anything'],
 };
-const LN_PAGE = { overview: 'the Overview', journey: 'Journey', next: 'Next', markets: 'Markets', analysis: 'Analysis', plan: 'Plan', lab: 'the Lab', learn: 'this page', inside: 'Inside', reasons: 'Reasons', ahead: 'Ahead' };
+const LN_PAGE = { worth: 'Worth', overview: 'the Overview', journey: 'Journey', next: 'Next', markets: 'Markets', analysis: 'Analysis', plan: 'Plan', lab: 'the Lab', learn: 'this page', inside: 'Inside', reasons: 'Reasons', ahead: 'Ahead' };
 
 // each lesson: a line for the path (tease), the idea, the same idea in your own figures (you), a caution (mind), where Folio shows it (go), and a question to take further (ask)
 const lin = f => (f.inside?.rows || []).filter(r => r.kind === 'company'), lnInside = '<p>The companies’ own accounts aren’t answering right now. This fills in when they do.</p>';
@@ -6823,6 +7137,16 @@ const LN_L = {
           return x.ps ? `<p>${nm} earns no profit yet, so its price cannot be held against one. Buyers pay <b>${inX(x.ps)} times</b> its yearly sales${a.market.ps ? `, against ${inX(a.market.ps)} for the market` : ''}: the whole price rests on what it may earn later.</p>` : ''; }).join(''); },
     mind: 'The sum uses the market’s own multiple as the yardstick. A company that grows quickly for a long time deserves a higher one, so read the result as “how much has to go right”, not as a target or a verdict.',
     go: ['inside', 'See what each price expects'], ask: 'What would have to go right for the growth my holdings’ prices expect to actually happen?' },
+  finish: {
+    tease: f => { const w = f.worth, r = w?.rows.filter(r => r.fold > 1.05).sort((a, b) => b.fold - a.fold)[0]; return r ? `${p1(w.want, 0)} a year asks ${lshort(r.symbol)} for ${inX(r.fold)} times the profit` : 'Where a return has to come from'; },
+    idea: ['Over a year or two a share’s price can go anywhere. Over ten, a return has only three places to come from: what the business pays out to you, how much its profit grows, and whether buyers pay more or less for each dollar of that profit at the end than they do today.',
+      'The first is small for most companies and the last cannot be counted on, so nearly all of it has to come from profit. That turns any return you hope for into a plain question about the business: <b>how much does it have to be earning by then?</b> Whether it will is a judgment. How much it is, is arithmetic.'],
+    you: f => { const w = f.worth; if (!w) return lnInside;
+      const end = new Date().getFullYear() + w.years, rate = v => p1(v, v < 9.95 ? 1 : 0);
+      return `<p>Take the <b>${p1(w.want, w.want % 1 ? 1 : 0)} a year</b> ${w.plan === w.want ? 'your plan assumes' : 'the Worth page is set to'}, over ${w.years} years, and suppose shares are then priced at <b>${inX(w.mult)} times</b> a year of profit${w.market ? ', as the market is today' : ''}. $100 that grows that fast is ${usd(100 * Math.pow(1 + w.want / 100, w.years), 0)} by ${end}, so it has to be earning about <b>${usd(w.need100)}</b> a year by then. Today each $100 of your holdings earns ${w.now100 > 0 ? `<b>${usd(w.now100)}</b>` : 'nothing'}.</p>`
+        + w.rows.map(r => `<p>${cap1(lsym(r.symbol))} ${r.now100 > 0 ? `earns <b>${usd(r.now100)}</b> on each $100 today, so ${r.fold < 1.05 ? 'it already earns enough: its profit only has to hold' : `its profit has to become <b>${inX(r.fold)} times</b> what it is, ${rate(r.rate)} more every year`}.` : `earns nothing on each $100 today${r.need ? `: it has to go from a loss to <b>${inB(r.need)}</b> a year` : ''}.`}${r.next && r.profit > 0 && r.fold >= 1.05 ? ` Analysts expect about ${inX(r.next / r.profit)} times today’s profit for next year.` : ''}</p>`).join(''); },
+    mind: 'The sum prices every company the same way at the end. One that is still growing fast by then will be priced higher, so it needs less than this says; one whose growth has stopped will be priced lower and needs more. The last control on the Worth page shows how much that changes.',
+    go: ['worth', 'See what each price is counting on'], ask: 'Which of my holdings is asked the most by its price, and what would have to happen in its business for that to come true?' },
   bank: {
     tease: f => { const r = lin(f).filter(r => r.co?.cash != null)[0]; return r ? `${label(r.symbol)}: ${inB(r.co.cash)} in cash, ${inB(r.co.debt || 0)} owed` : 'What a company has, and what it owes'; },
     idea: ['Whether a company makes a profit is one question; whether it can pay its bills is another. <b>Cash</b> is what it has in the bank and can spend tomorrow. <b>Debt</b> is what it has borrowed and must pay back with interest, in good years and bad.', 'A company with more cash than debt can sit out a bad stretch, keep investing and wait. One with heavy debt has to keep earning, or borrow again on whatever terms it is offered. <b>Free cash flow</b> is the cash a business brings in after paying for everything, new factories included. A company can report a profit and still be spending more cash than it takes in, which is common while it is building.'],
@@ -7315,7 +7639,7 @@ $('lnRuleForm').onsubmit = e => { e.preventDefault(); const r = $('lnRule').valu
 // a small "?" on cards elsewhere: the lesson behind the figure, with your numbers, where you are looking
 const LN_AT = { holdCard: 'paper', calCard: 'earnings', rrCard: 'swing', riskCard: 'concentration', corrCard: 'together', ddCard: 'fall', stressCard: 'corrections', secCard: 'sectors', mktCard: 'sectors', goalCard: 'compound', mixCard: 'rebalance',
   mkOddCard: 'swing', mkFearCard: 'vix', mkSecCard: 'sectors', mkCurveCard: 'rates', clockCard: 'price', labCard: 'benchmark', jLotCard: 'averaging', nxBetCard: 'concentration', nxHabitCard: 'averaging', nxRoadCard: 'rebalance',
-  inAllCard: 'earn', inOwnAllCard: 'overlap', inSecAllCard: 'sectors', inMoneyCard: 'margins', inPriceCard: 'expects', inBankCard: 'bank', inOwnCard: 'owners', inRideCard: 'ride', inRepCard: 'earnings', inFitCard: 'together', inTopCard: 'fund', ahTop: 'range', ahRecCard: 'cover', rlWaysCard: 'rebalance', rlMapCard: 'concentration' };
+  inAllCard: 'earn', inOwnAllCard: 'overlap', inSecAllCard: 'sectors', inMoneyCard: 'margins', inPriceCard: 'expects', inBankCard: 'bank', inOwnCard: 'owners', inRideCard: 'ride', inRepCard: 'earnings', inFitCard: 'together', inTopCard: 'fund', ahTop: 'range', ahRecCard: 'cover', rlWaysCard: 'rebalance', rlMapCard: 'concentration', woTop: 'finish', woLineCard: 'earn', woBigCard: 'expects' };
 for (const [card, id] of Object.entries(LN_AT)) $(card)?.querySelector('h2')?.insertAdjacentHTML('beforeend', `<button class="lrn" type="button" data-lrn="${id}" title="What is this? The idea behind it, in your own figures" aria-label="What is this?" aria-expanded="false">${ic('help', 15)}</button>`);
 let lnPopBtn = null;
 function lnPopClose() { $('lnPop').hidden = true; lnPopBtn?.setAttribute('aria-expanded', 'false'); lnPopBtn = null; }
@@ -7719,6 +8043,7 @@ function inPriceDraw(d) {
   } else if (!gain && mk.pe) h += `<p class="in-say" style="margin-top:16px">${nm} lost money over its last four quarters, so there is no profit to hold the price against. Buyers are paying for what it may earn later. To stand at the market’s ${inX(mk.pe)} times profit at today’s price it would have to earn <b>${inBig(co.cap / mk.pe)}</b> a year, which is <b>${inX(co.cap / mk.pe / co.sales)} times</b> everything it sells today.${co.fpe > 0 ? ` Analysts expect a profit next year that would put the price at ${inX(co.fpe)} times it.` : ''}</p>`;
   const t = co.target;
   if (t?.mean) h += `<p class="in-say">${t.n ? many(t.n, 'analyst') : 'Analysts'} who follow it put its price a year from now between ${usd(t.low)} and ${usd(t.high)}, ${usd(t.mean)} on average: ${Math.abs(t.mean / d.price - 1) < 0.02 ? 'where it is today' : `${p1((t.mean / d.price - 1) * 100, 0)} ${t.mean > d.price ? 'above' : 'below'} today`}. The width of that range says how little is known.</p>`;
+  if (d.held) h += `<div class="rs-acts"><button class="mini" type="button" data-worth="${esc(d.symbol)}" title="The profit this price needs for the return you want, set beside its record and the largest companies there are (V)">${ic('tag', 13)}What it takes for the return you want</button></div>`;
   put($('inPrice'), h);
   put($('inPriceNote'), `Worked from the last four reported quarters.${co.yahooPe > 0 && gain && Math.abs(co.yahooPe / co.pe - 1) > 0.05 ? ` Yahoo’s own figure (${inX(co.yahooPe)}), shown on the Overview, counts profit a little differently; such figures always depend on which profit is counted.` : co.yahooPe > 0 && !gain ? ` The Overview shows a P/E of ${inX(co.yahooPe)} from Yahoo, which counts a profit that leaves some costs out; by the company’s own reported accounts it lost money.` : ''}`);
 }
