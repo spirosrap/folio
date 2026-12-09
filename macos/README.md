@@ -1,0 +1,110 @@
+# Folio for Mac
+
+[Folio](https://github.com/spirosrap/folio), the self-hosted portfolio dashboard, as a Mac app: the same dashboard in a window of its own, with its server inside. There is nothing to start by hand and no browser tab to keep open.
+
+![Folio in its Mac window, showing a made-up portfolio](docs/folio-mac.png)
+
+It is the same Folio, not a rewrite. `Upstream/` holds Folio's `server.py`, `index.html` and `icon.svg` exactly as its own repository has them (`Upstream/SOURCE` names the commit, and the build stops if a file differs). The app runs that server as its child and shows that page. Every page, key and figure is Folio's own, so [Folio's README](https://github.com/spirosrap/folio#readme) is the description of what the app does. This repository holds only what a Mac needs around it.
+
+## What the Mac adds
+
+- A window whose frame takes the page's colour, and follows the page's light or dark theme (or the Mac's, while the page is set to follow the system)
+- A **Go** menu with Folio's pages (`⌘1` to `⌘9` for the first nine), built from the page's own tabs, so a new Folio page appears there by itself. Folio's own keys work as everywhere: `O`, `J`, `X` and the rest, `⌘K` or `/` for the search
+- **View** menu: zoom the page (`⌘+`, `⌘-`, `⌘0`), reload it (`⌘R`), full screen
+- Price alerts arrive as Mac notifications. The Mac asks whether Folio may show them when the first alert fires
+- The exports and the journey's picture are saved through a save panel; a broker's screenshot is chosen in an open panel, dropped on the window or pasted
+- Links to news and to a company's site open in your browser
+- The wall display (`F`) fills the screen and keeps it awake
+- **Folio › Show Data Folder** and **Show Log**
+
+Closing the window leaves Folio running in the Dock: it goes on recording the portfolio's value and watching your alerts, as the Linux service does. `⌘Q` quits it and stops its server.
+
+## Install
+
+You need macOS 13 or later and Apple's developer tools (Xcode, or `xcode-select --install` for the command line tools). They build the app, and they bring the Python that Folio's server runs on. Any Python from 3.9 works; the app uses the newest it finds, so a newer one from Homebrew is picked up by itself.
+
+```sh
+git clone https://github.com/spirosrap/folio-macos
+cd folio-macos
+zsh Scripts/install.sh --open
+```
+
+This builds `Folio.app` and puts it in `/Applications`. The app is signed for the Mac that built it, so build it on the Mac that will run it. Then use **+ Trade** to record your first deposit and buy.
+
+## Your data
+
+Everything is kept in `~/Library/Application Support/Folio/`: the ledger `portfolio.json` and, beside it, the same files the Linux version keeps in its `data/` folder (Folio's README lists them). **Folio › Show Data Folder** opens it. Nothing is written inside the app.
+
+To move a ledger over from the Linux version, quit Folio and copy the files from its `data/` folder into that folder. The two are then separate copies: what you record on one computer is not on the other.
+
+Older trading from a broker's statement is brought in as on Linux, with the app's copy of the server:
+
+```sh
+FOLIO_DATA=~/Library/Application\ Support/Folio/portfolio.json \
+  python3 /Applications/Folio.app/Contents/Resources/folio/server.py --import-revolut statement.csv
+```
+
+## Settings
+
+There is no settings window. The few settings are set in Terminal and read when Folio opens:
+
+```sh
+defaults write com.spiros.folio port 8800
+```
+
+| Key | Default | Meaning |
+|---|---|---|
+| `port` | `8791` | The port the server listens on. If another program holds it, Folio takes the next free one |
+| `host` | `127.0.0.1` | Who can reach the server: this Mac only. With `0.0.0.0`, any device that can reach this Mac can open Folio at `http://<this Mac>:8791`, and Folio has no login |
+| `data` | `~/Library/Application Support/Folio/portfolio.json` | Where the ledger is |
+| `python` | the newest Python 3 found | The Python that runs the server |
+| `claude` | `claude`, as your login shell finds it | The Claude Code command |
+| `model` | Folio's own choice | The model Claude Code is asked for |
+| `inspect` | off | `-bool YES` lets Safari's Web Inspector look into the page |
+
+`defaults delete com.spiros.folio <key>` puts a setting back. The environment variables Folio reads on Linux (`FOLIO_PORT`, `FOLIO_HOST`, `FOLIO_DATA`, `FOLIO_CLAUDE`, `FOLIO_CLAUDE_MODEL`) win over these when the app is started with them.
+
+## Claude
+
+Folio's Claude features work as on Linux: through [Claude Code](https://claude.com/claude-code) installed and signed in on this Mac, and only when you press a button that asks. Without it, those buttons say so and the rest of Folio is unaffected.
+
+## How it differs from the Linux version
+
+Folio's files are the same; four things around them are not.
+
+- **Who can reach it.** On Linux the server listens on every network interface unless told otherwise. The Mac app keeps it to this Mac unless `host` is set.
+- **Notifications.** The server announces an alert by running `notify-send`. The app puts a small program of that name in the server's path (`Support/notify-send`), which hands the title and text to the app, and the app shows them.
+- **Stopping.** On Linux systemd keeps the server running. Here the server belongs to the app: `Support/launch.py` starts it and stops it if the app is gone, even after a crash or a force quit.
+- **One nudge to the page.** Folio folds the header's last tabs under **More** when they do not fit, and checks again when the header changes size. It does not check when the tabs lose room to what sits beside them, which at a common window size leaves the last tabs cut off until the page is switched. `Support/bridge.js` asks the page to check then too. This is the only thing the app changes in how the page behaves.
+
+## A new version of Folio
+
+```sh
+sh Scripts/sync_folio.sh        # from ../folio if it is there, else the newest from GitHub
+zsh Scripts/check.sh
+zsh Scripts/install.sh
+```
+
+`sync_folio.sh` copies Folio's three files into `Upstream/` and records their commit. The app's version is Folio's version.
+
+## Checking it
+
+`zsh Scripts/check.sh` opens the built app off the screen on a made-up ledger (`Tests/demo-ledger.json`), opens every page, presses keys, switches the theme and saves an export, and fails if anything goes wrong in the page. It uses the app's own `--drive` mode, which carries out a list of steps in the page and reports each as a line of JSON (`Sources/Folio/Driver.swift` describes the steps). It needs the network, since prices come from Yahoo.
+
+`sh Tests/server.sh dist/Folio.app` checks, without network or screen, that the server starts the way the app starts it and stops when its parent is gone.
+
+## What is where
+
+| | |
+|---|---|
+| `Upstream/` | Folio itself, unchanged |
+| `Sources/Folio/` | The app: `FolioServer` runs the server, `MainWindow` shows the page, `Notifier` shows alerts, `AppDelegate` holds the menus, `Driver` is the checking mode |
+| `Support/` | What goes into the app beside Folio: `launch.py`, `notify-send`, `bridge.js` |
+| `Scripts/` | `build_app.sh`, `install.sh`, `sync_folio.sh`, `check.sh`, `make_icon.swift` |
+| `Tests/` | The steps and the made-up ledger for `check.sh`, and `server.sh` |
+
+The log is `~/Library/Logs/Folio/folio.log`: what the server prints and anything that goes wrong in the page.
+
+## Licence
+
+MIT, as Folio.

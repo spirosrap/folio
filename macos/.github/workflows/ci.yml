@@ -1,0 +1,20 @@
+name: Mac build
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Folio's own files are the ones its repository has
+        run: sh Scripts/sync_folio.sh --check
+      - name: Build the app
+        run: zsh Scripts/build_app.sh
+      - name: The app carries Folio's version
+        run: |
+          want="$(sed -n 's/^version //p' Upstream/SOURCE)"
+          got="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' dist/Folio.app/Contents/Info.plist)"
+          test "$want" = "$got"
+      - name: The server starts, and stops when the app is gone
+        run: sh Tests/server.sh dist/Folio.app

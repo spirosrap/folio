@@ -1,0 +1,349 @@
+{
+ "transactions": [
+  {
+   "id": "demo-001",
+   "type": "deposit",
+   "date": "2026-01-05",
+   "amount": 600.0,
+   "note": "Monthly saving"
+  },
+  {
+   "id": "demo-002",
+   "type": "buy",
+   "date": "2026-01-05",
+   "symbol": "VOO",
+   "name": "Vanguard S&P 500 ETF",
+   "qty": 0.474338,
+   "price": 632.46,
+   "fee": 0,
+   "note": ""
+  },
+  {
+   "id": "demo-003",
+   "type": "buy",
+   "date": "2026-01-05",
+   "symbol": "AAPL",
+   "name": "Apple Inc.",
+   "qty": 1.122502,
+   "price": 267.26,
+   "fee": 0,
+   "note": ""
+  },
+  {
+   "id": "demo-004",
+   "type": "deposit",
+   "date": "2026-02-05",
+   "amount": 600.0,
+   "note": "Monthly saving"
+  },
+  {
+   "id": "demo-005",
+   "type": "buy",
+   "date": "2026-02-05",
+   "symbol": "VOO",
+   "name": "Vanguard S&P 500 ETF",
+   "qty": 0.481464,
+   "price": 623.1,
+   "fee": 0,
+   "note": ""
+  },
+  {
+   "id": "demo-006",
+   "type": "buy",
+   "date": "2026-02-05",
+   "symbol": "MSFT",
+   "name": "Microsoft Corporation",
+   "qty": 0.76206,
+   "price": 393.67,
+   "fee": 0,
+   "note": ""
+  },
+  {
+   "id": "demo-007",
+   "type": "deposit",
+   "date": "2026-03-05",
+   "amount": 600.0,
+   "note": "Monthly saving"
+  },
+  {
+   "id": "demo-008",
+   "type": "buy",
+   "date": "2026-03-05",
+   "symbol": "VOO",
+   "name": "Vanguard S&P 500 ETF",
+   "qty": 0.478614,
+   "price": 626.81,
+   "fee": 0,
+   "note": ""
+  },
+  {
+   "id": "demo-009",
+   "type": "buy",
+   "date": "2026-03-05",
+   "symbol": "KO",
+   "name": "The Coca-Cola Company",
+   "qty": 3.894587,
+   "price": 77.03,
+   "fee": 0,
+   "note": ""
+  },
+  {
+   "id": "demo-010",
+   "type": "deposit",
+   "date": "2026-04-06",
+   "amount": 600.0,
+   "note": "Monthly saving"
+  },
+  {
+   "id": "demo-011",
+   "type": "buy",
+   "date": "2026-04-06",
+   "symbol": "VOO",
+   "name": "Vanguard S&P 500 ETF",
+   "qty": 0.495319,
+   "price": 605.67,
+   "fee": 0,
+   "note": ""
+  },
+  {
+   "id": "demo-012",
+   "type": "buy",
+   "date": "2026-04-06",
+   "symbol": "COST",
+   "name": "Costco Wholesale Corporation",
+   "qty": 0.294536,
+   "price": 1018.55,
+   "fee": 0,
+   "note": ""
+  },
+  {
+   "id": "demo-013",
+   "type": "deposit",
+   "date": "2026-05-05",
+   "amount": 600.0,
+   "note": "Monthly saving"
+  },
+  {
+   "id": "demo-014",
+   "type": "buy",
+   "date": "2026-05-05",
+   "symbol": "VOO",
+   "name": "Vanguard S&P 500 ETF",
+   "qty": 0.450924,
+   "price": 665.3,
+   "fee": 0,
+   "note": ""
+  },
+  {
+   "id": "demo-015",
+   "type": "buy",
+   "date": "2026-05-05",
+   "symbol": "AAPL",
+   "name": "Apple Inc.",
+   "qty": 1.055669,
+   "price": 284.18,
+   "fee": 0,
+   "note": ""
+  },
+  {
+   "id": "demo-016",
+   "type": "deposit",
+   "date": "2026-06-05",
+   "amount": 600.0,
+   "note": "Monthly saving"
+  },
+  {
+   "id": "demo-017",
+   "type": "buy",
+   "date": "2026-06-05",
+   "symbol": "VOO",
+   "name": "Vanguard S&P 500 ETF",
+   "qty": 0.442478,
+   "price": 678.0,
+   "fee": 0,
+   "note": ""
+  },
+  {
+   "id": "demo-018",
+   "type": "buy",
+   "date": "2026-06-05",
+   "symbol": "MSFT",
+   "name": "Microsoft Corporation",
+   "qty": 0.719994,
+   "price": 416.67,
+   "fee": 0,
+   "note": ""
+  },
+  {
+   "id": "demo-034",
+   "type": "dividend",
+   "date": "2026-07-01",
+   "symbol": "KO",
+   "amount": 1.42,
+   "note": ""
+  },
+  {
+   "id": "demo-019",
+   "type": "deposit",
+   "date": "2026-07-06",
+   "amount": 600.0,
+   "note": "Monthly saving"
+  },
+  {
+   "id": "demo-020",
+   "type": "buy",
+   "date": "2026-07-06",
+   "symbol": "VOO",
+   "name": "Vanguard S&P 500 ETF",
+   "qty": 0.434392,
+   "price": 690.62,
+   "fee": 0,
+   "note": ""
+  },
+  {
+   "id": "demo-021",
+   "type": "buy",
+   "date": "2026-07-06",
+   "symbol": "KO",
+   "name": "The Coca-Cola Company",
+   "qty": 3.616201,
+   "price": 82.96,
+   "fee": 0,
+   "note": ""
+  },
+  {
+   "id": "demo-022",
+   "type": "deposit",
+   "date": "2026-08-05",
+   "amount": 600.0,
+   "note": "Monthly saving"
+  },
+  {
+   "id": "demo-023",
+   "type": "buy",
+   "date": "2026-08-05",
+   "symbol": "VOO",
+   "name": "Vanguard S&P 500 ETF",
+   "qty": 0.423968,
+   "price": 707.6,
+   "fee": 0,
+   "note": ""
+  },
+  {
+   "id": "demo-024",
+   "type": "buy",
+   "date": "2026-08-05",
+   "symbol": "COST",
+   "name": "Costco Wholesale Corporation",
+   "qty": 0.318475,
+   "price": 941.99,
+   "fee": 0,
+   "note": ""
+  },
+  {
+   "id": "demo-025",
+   "type": "deposit",
+   "date": "2026-09-08",
+   "amount": 600.0,
+   "note": "Monthly saving"
+  },
+  {
+   "id": "demo-026",
+   "type": "buy",
+   "date": "2026-09-08",
+   "symbol": "VOO",
+   "name": "Vanguard S&P 500 ETF",
+   "qty": 0.426094,
+   "price": 704.07,
+   "fee": 0,
+   "note": ""
+  },
+  {
+   "id": "demo-027",
+   "type": "buy",
+   "date": "2026-09-08",
+   "symbol": "AAPL",
+   "name": "Apple Inc.",
+   "qty": 0.948707,
+   "price": 316.22,
+   "fee": 0,
+   "note": ""
+  },
+  {
+   "id": "demo-035",
+   "type": "dividend",
+   "date": "2026-10-01",
+   "symbol": "KO",
+   "amount": 2.11,
+   "note": ""
+  },
+  {
+   "id": "demo-028",
+   "type": "deposit",
+   "date": "2026-10-05",
+   "amount": 600.0,
+   "note": "Monthly saving"
+  },
+  {
+   "id": "demo-029",
+   "type": "buy",
+   "date": "2026-10-05",
+   "symbol": "VOO",
+   "name": "Vanguard S&P 500 ETF",
+   "qty": 0.421159,
+   "price": 712.32,
+   "fee": 0,
+   "note": ""
+  },
+  {
+   "id": "demo-030",
+   "type": "buy",
+   "date": "2026-10-05",
+   "symbol": "MSFT",
+   "name": "Microsoft Corporation",
+   "qty": 0.571233,
+   "price": 525.18,
+   "fee": 0,
+   "note": ""
+  },
+  {
+   "id": "demo-031",
+   "type": "deposit",
+   "date": "2026-11-05",
+   "amount": 600.0,
+   "note": "Monthly saving"
+  },
+  {
+   "id": "demo-032",
+   "type": "buy",
+   "date": "2026-11-05",
+   "symbol": "VOO",
+   "name": "Vanguard S&P 500 ETF",
+   "qty": 0.445124,
+   "price": 673.97,
+   "fee": 0,
+   "note": ""
+  },
+  {
+   "id": "demo-033",
+   "type": "buy",
+   "date": "2026-11-05",
+   "symbol": "KO",
+   "name": "The Coca-Cola Company",
+   "qty": 3.133814,
+   "price": 95.73,
+   "fee": 0,
+   "note": ""
+  }
+ ],
+ "watchlist": [
+  "GOOGL",
+  "JNJ"
+ ],
+ "alerts": [],
+ "plan": {
+  "monthly": 600,
+  "growth": 7,
+  "years": 20
+ }
+}
