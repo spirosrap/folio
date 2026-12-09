@@ -4,7 +4,13 @@ permissions:
   contents: read
 jobs:
   build:
-    runs-on: macos-latest
+    # On Intel runners. GitHub's Apple-silicon runners have been short of machines (jobs wait fifteen minutes and are
+    # given up unstarted), and the Apple-silicon app is built on the Mac that runs it in any case.
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-26-intel, macos-15-intel]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
       - name: Folio's own files are the ones its repository has
