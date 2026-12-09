@@ -54,7 +54,7 @@ defaults write com.spiros.folio follow "laptop:folio/data"
 
 `laptop` is the other computer as `ssh` knows it, and it must let this Mac in with a key, without asking for a password. `folio/data` is the folder there that holds `portfolio.json`. A folder on this Mac works as well, such as one on a shared disk.
 
-Each time Folio opens, and when it comes to the front again (at most every two minutes), it reads that folder and replaces whatever differs here: the ledger and the files beside it. **Folio › Fetch Ledger Now** does the same when asked, and the line above it says when the last fetch was. The other Folio is only ever read; nothing is sent to it.
+Each time Folio opens, when it comes to the front or is opened again from the Dock, and every five minutes while its window is open, it reads that folder and replaces whatever differs here: the ledger and the files beside it. **Folio › Fetch Ledger Now** does the same when asked, and the line above it says when the last fetch was. The other Folio is only ever read; nothing is sent to it.
 
 So the other Folio is the place to record. An entry recorded on the Mac is replaced at the next fetch. When that happens Folio says so and keeps the ledger as it was in the `backups` folder. If the other computer cannot be reached when Folio opens, it opens with the copy from the last fetch and says so.
 

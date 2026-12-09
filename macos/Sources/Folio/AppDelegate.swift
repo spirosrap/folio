@@ -9,6 +9,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
     private let notifier = Notifier()
     private let follow = Follow(Settings.follow)
     private let following = NSMenuItem(title: "", action: nil, keyEquivalent: "")
+    private var clock: Timer?
     private var main: MainWindow!
     private var driver: Driver?
     private let goMenu = NSMenu(title: "Go")
@@ -69,14 +70,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
         if let follow {
             main.waiting("Fetching the ledger from \(follow.name)")
             fetch(opening: true) { [weak self] _ in self?.server.start() }
+            // A Folio left open keeps looking, so a trade recorded over there shows up here without anyone asking.
+            clock = Timer.scheduledTimer(withTimeInterval: Follow.every, repeats: true) { [weak self] _ in self?.look() }
+            clock?.tolerance = Follow.every / 10
         } else {
             server.start()
         }
     }
 
-    // Coming to the front again is the moment to look whether the followed Folio has something new.
+    // Coming to the front again is a moment to look whether the followed Folio has something new.
     func applicationDidBecomeActive(_ notification: Notification) {
-        if let follow, follow.due, driver == nil { fetch() }
+        if driver == nil { look() }
+    }
+
+    /// Fetches from the followed Folio if it is time, and if the window is there to show what comes.
+    private func look() {
+        guard let follow, follow.due, main.window.isVisible, !main.window.isMiniaturized else { return }
+        fetch()
     }
 
     func applicationWillTerminate(_ notification: Notification) {
@@ -88,6 +98,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
         showMain()
+        look()
         return true
     }
 

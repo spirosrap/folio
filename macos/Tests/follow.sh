@@ -38,6 +38,8 @@ listen = {"js": "window.said = []; new MutationObserver(l => l.forEach(m => m.ad
 there = {"until": "typeof S !== 'undefined' && S && document.querySelectorAll('#rows tr').length > 0", "for": 60}
 told = {"js": "await new Promise(r => setTimeout(r, 1200)); return { entries: S.transactions.length, said: window.said }"}
 json.dump([listen, there, told], open(t + "/open.json", "w"))
+json.dump([listen, there, told, {"js": "return 'change it now'"}, {"wait": 16}, there,
+           {"js": "return { left_open: S.transactions.length }"}], open(t + "/leave.json", "w"))
 json.dump([listen, there, told, {"js": "return 'change it now'"}, {"wait": 6}, {"fetch": True}, there,
            {"js": "return { entries: S.transactions.length, said: [...document.querySelectorAll('#toasts .toast')].map(t => t.textContent) }"},
            {"fetch": True}], open(t + "/stay.json", "w"))
@@ -74,4 +76,13 @@ open_folio "$T/nowhere" "$T/open.json" || fail "Folio did not open without the o
 grep -q 'Could not reach nowhere' "$T/out" && grep -q '"entries":37' "$T/out" || fail "Folio did not say that it could not reach the other one"
 cmp -s "$T/before.json" "$T/here/portfolio.json" || fail "the ledger changed although nothing was fetched"
 
-print "Following works: first fetch, an entry recorded here, a change while open, and the other Folio out of reach."
+# 5. Left open, Folio looks by itself (every five minutes; every six seconds for this check).
+rm -f "$T/out"
+FOLIO_FOLLOW_EVERY=6 open_folio "$T/there" "$T/leave.json" &
+folio=$!
+until grep -q "change it now" "$T/out" 2>/dev/null; do sleep 0.2; kill -0 $folio 2>/dev/null || fail "Folio stopped early"; done
+add "$T/there/portfolio.json" while-left-open
+wait $folio || fail "a step failed while Folio was left open"
+same portfolio.json && grep -q '"left_open":38' "$T/out" || fail "a Folio left open did not fetch by itself"
+
+print "Following works: first fetch, an entry recorded here, a change while open, the other Folio out of reach, and a Folio left open."

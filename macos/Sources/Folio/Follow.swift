@@ -3,9 +3,10 @@ import Foundation
 /// Keeps this Folio's data a copy of another Folio's.
 ///
 /// The other Folio (on Linux, say) is the one trades are recorded in. Its data folder is read each time this app
-/// opens and each time it comes to the front, and what is there replaces what is here: the ledger and the files
-/// beside it. Nothing is ever written to the other Folio. Entries recorded here are therefore replaced at the next
-/// fetch; when that happens the ledger as it was is kept in the backups folder and the app says so.
+/// opens, when it comes to the front or is opened again from the Dock, and every five minutes while its window is
+/// open; what is there replaces what is here: the ledger and the files beside it. Nothing is ever written to the
+/// other Folio. Entries recorded here are therefore replaced at the next fetch; when that happens the ledger as it
+/// was is kept in the backups folder and the app says so.
 final class Follow: @unchecked Sendable {
     struct Outcome {
         var reached = false          // the other Folio's folder was read
@@ -49,10 +50,13 @@ final class Follow: @unchecked Sendable {
         }
     }
 
-    /// Whether it is time to look again: not while a fetch is running, and not within two minutes of the last one.
+    /// How often an open Folio looks by itself, in seconds. (FOLIO_FOLLOW_EVERY shortens it for Tests/follow.sh.)
+    static let every: TimeInterval = max(5, ProcessInfo.processInfo.environment["FOLIO_FOLLOW_EVERY"].flatMap { Double($0) } ?? 300)
+
+    /// Whether it is time to look again: not while a fetch is running, and not right after the last one.
     var due: Bool {
         lock.lock(); defer { lock.unlock() }
-        return !busy && Date().timeIntervalSince(tried) > 120
+        return !busy && Date().timeIntervalSince(tried) > min(120, Follow.every / 2)
     }
 
     /// When the other Folio's data was last fetched, in words: "today at 18:42".
