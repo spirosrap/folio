@@ -10,11 +10,19 @@ import Foundation
 final class Follow: @unchecked Sendable {
     struct Outcome {
         var reached = false          // the other Folio's folder was read
-        var changed: [String] = []   // the files replaced here
+        var arrived: [String] = []   // the files that are new over there since the last fetch
+        var changed: [String] = []   // the files replaced here (also those this Mac's own server had written to)
         var replaced = 0             // entries recorded here that the other ledger did not have
         var kept: URL?               // where the ledger as it was has been kept, when entries were replaced
         var trouble: String?         // why the other Folio could not be read, in words for the screen
+
+        /// What someone did in the other Folio: a trade, a reason, a lesson read, Claude asked.
+        var news: [String] { arrived.filter { !Follow.routine.contains($0) } }
     }
+
+    /// The files both servers write to by themselves all day (the value history, the inbox, each day's priced swings,
+    /// what was last seen of each rule). They are kept in step like the rest, but are no news to anyone.
+    static let routine: Set<String> = ["history.jsonl", "inbox.json", "ahead.json", "rules.json"]
 
     /// The other computer's name, or the folder's, for the screen.
     let name: String
@@ -86,6 +94,7 @@ final class Follow: @unchecked Sendable {
         if let was = try? String(contentsOf: note, encoding: .utf8), was != source { try? files.removeItem(at: stage) }
         Paths.make(stage)
         let before = Follow.entries(stage.appendingPathComponent("portfolio.json"))
+        let had = Follow.contents(of: stage)
 
         // Into a folder of its own first: nothing here is touched until the other ledger has arrived whole.
         var args = ["-a", "--delete", "--timeout=20", "--include=*.json", "--include=*.jsonl", "--exclude=*"]
@@ -101,9 +110,11 @@ final class Follow: @unchecked Sendable {
         }
 
         var out = Outcome(reached: true)
+        let have = Follow.contents(of: stage)
+        out.arrived = have.keys.filter { have[$0] != had[$0] }.sorted()
         let mine = (Follow.entries(Settings.ledger) ?? []).subtracting(before ?? []).subtracting(now)
-        for name in ((try? files.contentsOfDirectory(atPath: stage.path)) ?? []).sorted() where name.hasSuffix(".json") || name.hasSuffix(".jsonl") {
-            guard var bytes = files.contents(atPath: stage.appendingPathComponent(name).path) else { continue }
+        for name in have.keys.sorted() {
+            guard var bytes = have[name] else { continue }
             // The value history is added to line by line; a line caught half-written is left for next time.
             if name.hasSuffix(".jsonl"), let end = bytes.lastIndex(of: 0x0a), end != bytes.count - 1 { bytes = Data(bytes[...end]) }
             let target = folder.appendingPathComponent(name)
@@ -130,9 +141,18 @@ final class Follow: @unchecked Sendable {
             }
         }
         try? source.write(to: note, atomically: true, encoding: .utf8)
-        if !out.changed.isEmpty { Log.shared.write("Fetched from \(source): " + out.changed.joined(separator: ", ")) }
+        if !out.news.isEmpty { Log.shared.write("New from \(source): " + out.news.joined(separator: ", ")) }
         if out.replaced > 0 { Log.shared.write("\(out.replaced) entries recorded here were replaced; the ledger as it was is \(out.kept?.lastPathComponent ?? "")") }
         return out
+    }
+
+    /// Folio's data files in a folder, by name.
+    private static func contents(of folder: URL) -> [String: Data] {
+        var all: [String: Data] = [:]
+        for name in (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? [] where name.hasSuffix(".json") || name.hasSuffix(".jsonl") {
+            all[name] = FileManager.default.contents(atPath: folder.appendingPathComponent(name).path)
+        }
+        return all
     }
 
     /// The ids of a ledger's entries; nil when the file is not a ledger.

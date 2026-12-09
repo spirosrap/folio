@@ -40,9 +40,11 @@ told = {"js": "await new Promise(r => setTimeout(r, 1200)); return { entries: S.
 json.dump([listen, there, told], open(t + "/open.json", "w"))
 json.dump([listen, there, told, {"js": "return 'change it now'"}, {"wait": 16}, there,
            {"js": "return { left_open: S.transactions.length }"}], open(t + "/leave.json", "w"))
-json.dump([listen, there, told, {"js": "return 'change it now'"}, {"wait": 6}, {"fetch": True}, there,
-           {"js": "return { entries: S.transactions.length, said: [...document.querySelectorAll('#toasts .toast')].map(t => t.textContent) }"},
+json.dump([listen, there, told, {"js": "window.sameVisit = true; return 'change it now'"}, {"wait": 6}, {"fetch": True}, there,
+           {"js": "return { entries: S.transactions.length, loaded_afresh: !window.sameVisit, said: [...document.querySelectorAll('#toasts .toast')].map(t => t.textContent) }"},
            {"fetch": True}], open(t + "/stay.json", "w"))
+json.dump([listen, there, told, {"js": "window.sameVisit = true; return 'change it now'"}, {"wait": 6}, {"fetch": True}, {"wait": 2},
+           {"js": "return { same_visit: !!window.sameVisit }"}], open(t + "/own.json", "w"))
 PY
 
 # 1. The first time, everything comes from the other Folio, and only Folio's files.
@@ -67,8 +69,8 @@ until grep -q "change it now" "$T/out" 2>/dev/null; do sleep 0.2; kill -0 $folio
 add "$T/there/portfolio.json" later; echo '{"notes": [1]}' > "$T/there/learn.json"
 wait $folio || fail "a step failed while Folio stayed open"
 same portfolio.json && same learn.json || fail "the change did not arrive"
-grep -q '"entries":37' "$T/out" || fail "the page did not show the change by itself"
-grep -q '"changed":\[\],' "$T/out" || fail "a second fetch right after found something to replace again"
+grep -q '"entries":37' "$T/out" && grep -q '"loaded_afresh":true' "$T/out" || fail "the page did not show the change by itself"
+grep -q '"arrived":\[\],"changed":\[\],' "$T/out" || fail "a second fetch right after found something to replace again"
 
 # 4. When the other Folio cannot be reached, this one opens on what it has and says so.
 cp "$T/here/portfolio.json" "$T/before.json"
@@ -76,7 +78,17 @@ open_folio "$T/nowhere" "$T/open.json" || fail "Folio did not open without the o
 grep -q 'Could not reach nowhere' "$T/out" && grep -q '"entries":37' "$T/out" || fail "Folio did not say that it could not reach the other one"
 cmp -s "$T/before.json" "$T/here/portfolio.json" || fail "the ledger changed although nothing was fetched"
 
-# 5. Left open, Folio looks by itself (every five minutes; every six seconds for this check).
+# 5. What this Mac's own server wrote to a file is put back quietly: the page is not loaded afresh for it.
+rm -f "$T/out"
+open_folio "$T/there" "$T/own.json" &
+folio=$!
+until grep -q "change it now" "$T/out" 2>/dev/null; do sleep 0.2; kill -0 $folio 2>/dev/null || fail "Folio stopped early"; done
+echo '{"notes": ["written here"]}' > "$T/here/learn.json"
+wait $folio || fail "a step failed"
+same learn.json || fail "a file written to here was not put back"
+grep -q '"arrived":\[\]' "$T/out" && grep -q '"same_visit":true' "$T/out" || fail "the page was loaded afresh although nothing was new over there"
+
+# 6. Left open, Folio looks by itself (every five minutes; every six seconds for this check).
 rm -f "$T/out"
 FOLIO_FOLLOW_EVERY=6 open_folio "$T/there" "$T/leave.json" &
 folio=$!
@@ -85,4 +97,4 @@ add "$T/there/portfolio.json" while-left-open
 wait $folio || fail "a step failed while Folio was left open"
 same portfolio.json && grep -q '"left_open":38' "$T/out" || fail "a Folio left open did not fetch by itself"
 
-print "Following works: first fetch, an entry recorded here, a change while open, the other Folio out of reach, and a Folio left open."
+print "Following works: first fetch, an entry recorded here, a change while open, the other Folio out of reach, a file written here, and a Folio left open."

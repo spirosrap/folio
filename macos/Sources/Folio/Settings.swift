@@ -47,7 +47,10 @@ enum Settings {
 
     /// Another Folio's data folder that this one keeps a copy of: "computer:folder" (reached over SSH) or a folder on this Mac.
     static var follow: String? {
-        let s = (env["FOLIO_FOLLOW"] ?? store.string(forKey: "follow") ?? "").trimmingCharacters(in: .whitespaces)
+        // A ledger named in the environment is another Folio (a check, a second portfolio). What the stored setting
+        // follows is meant for this Mac's own ledger and must not replace that one; only FOLIO_FOLLOW speaks for it.
+        let stored = env["FOLIO_DATA"] == nil ? store.string(forKey: "follow") : nil
+        let s = (env["FOLIO_FOLLOW"] ?? stored ?? "").trimmingCharacters(in: .whitespaces)
         return s.isEmpty ? nil : s
     }
 

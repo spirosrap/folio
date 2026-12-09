@@ -58,7 +58,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
             driver?.onFetch = { [weak self] done in
                 guard let self, self.follow != nil else { return done(["following": false]) }
                 self.fetch(asked: true) { out in
-                    done(["reached": out.reached, "changed": out.changed, "replaced": out.replaced, "trouble": out.trouble ?? ""])
+                    done(["reached": out.reached, "arrived": out.arrived, "changed": out.changed, "replaced": out.replaced, "trouble": out.trouble ?? ""])
                 }
             }
             if options.visible { main.show() } else { main.window.orderFrontRegardless() }
@@ -123,12 +123,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
                     self.main.say(out.reached ? trouble : trouble + " " + showing, bad: true)
                 }
                 if out.replaced > 0 { self.replaced(out, by: follow.name) }
-                // The value history and the inbox change all day and the page reads them again by itself.
-                let matters = out.changed.contains { $0 != "history.jsonl" && $0 != "inbox.json" }
-                let news = out.changed.contains("portfolio.json") && out.replaced == 0 ? "Ledger updated from \(follow.name)" : nil
+                // The page is loaded afresh only for what someone did in the other Folio (or for entries replaced here).
+                // What this Mac's own server had written to is put back quietly; the page never showed it differently.
+                let news = out.arrived.contains("portfolio.json") && out.replaced == 0 ? "Ledger updated from \(follow.name)" : nil
                 if opening {
                     if let news { self.main.say(news) }
-                } else if matters {
+                } else if !out.news.isEmpty || out.replaced > 0 {
                     self.main.refresh(saying: news)
                 }
                 then?(out)
