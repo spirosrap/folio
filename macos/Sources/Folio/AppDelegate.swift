@@ -1,12 +1,14 @@
 import AppKit
 
-final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, NSMenuDelegate {
     /// What a second Folio sends before it steps aside: the one already running should come to the front.
     static let showYourself = Notification.Name("com.spiros.folio.show")
 
     private let options: Options
     private let server = FolioServer()
     private let notifier = Notifier()
+    private let follow = Follow(Settings.follow)
+    private let following = NSMenuItem(title: "", action: nil, keyEquivalent: "")
     private var main: MainWindow!
     private var driver: Driver?
     private let goMenu = NSMenu(title: "Go")
@@ -52,11 +54,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
                 self?.server.stop()
                 exit(status)
             }
+            driver?.onFetch = { [weak self] done in
+                guard let self, self.follow != nil else { return done(["following": false]) }
+                self.fetch(asked: true) { out in
+                    done(["reached": out.reached, "changed": out.changed, "replaced": out.replaced, "trouble": out.trouble ?? ""])
+                }
+            }
             if options.visible { main.show() } else { main.window.orderFrontRegardless() }
         } else {
             showMain()
         }
-        server.start()
+
+        // A Folio that follows another one fetches that one's data first, so the server starts on it.
+        if let follow {
+            main.waiting("Fetching the ledger from \(follow.name)")
+            fetch(opening: true) { [weak self] _ in self?.server.start() }
+        } else {
+            server.start()
+        }
+    }
+
+    // Coming to the front again is the moment to look whether the followed Folio has something new.
+    func applicationDidBecomeActive(_ notification: Notification) {
+        if let follow, follow.due, driver == nil { fetch() }
     }
 
     func applicationWillTerminate(_ notification: Notification) {
@@ -78,6 +98,52 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         NSApp.activate(ignoringOtherApps: true)
     }
 
+    // MARK: - Following another Folio
+
+    /// Fetches the followed Folio's data and says what came of it. `opening`: the server is not running yet.
+    /// `asked`: someone chose Fetch Ledger Now, so being unable to reach the other Folio is said too.
+    private func fetch(opening: Bool = false, asked: Bool = false, then: ((Follow.Outcome) -> Void)? = nil) {
+        guard let follow else { return }
+        DispatchQueue.global(qos: .userInitiated).async {
+            let out = follow.fetch()
+            DispatchQueue.main.async {
+                if let trouble = out.trouble, opening || asked {
+                    let showing = follow.fetched.map { "Showing its ledger as fetched \($0)." } ?? "Showing the ledger kept on this Mac."
+                    self.main.say(out.reached ? trouble : trouble + " " + showing, bad: true)
+                }
+                if out.replaced > 0 { self.replaced(out, by: follow.name) }
+                // The value history and the inbox change all day and the page reads them again by itself.
+                let matters = out.changed.contains { $0 != "history.jsonl" && $0 != "inbox.json" }
+                let news = out.changed.contains("portfolio.json") && out.replaced == 0 ? "Ledger updated from \(follow.name)" : nil
+                if opening {
+                    if let news { self.main.say(news) }
+                } else if matters {
+                    self.main.refresh(saying: news)
+                }
+                then?(out)
+            }
+        }
+    }
+
+    /// Entries recorded on this Mac were replaced by the followed ledger: too important for a passing line.
+    private func replaced(_ out: Follow.Outcome, by name: String) {
+        guard driver == nil else { return }
+        let alert = NSAlert()
+        alert.messageText = out.replaced == 1 ? "An entry recorded on this Mac was replaced" : "\(out.replaced) entries recorded on this Mac were replaced"
+        alert.informativeText = "This Folio follows the one on \(name), so that one's ledger has replaced the ledger here. "
+            + "The ledger as it was is kept in the backups folder. Record trades in the Folio on \(name)."
+        alert.addButton(withTitle: "OK")
+        alert.addButton(withTitle: "Show in Finder")
+        alert.beginSheetModal(for: main.window) { answer in
+            if answer == .alertSecondButtonReturn, let kept = out.kept { NSWorkspace.shared.activateFileViewerSelecting([kept]) }
+        }
+    }
+
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        guard let follow else { return }
+        following.title = "Following \(follow.name)" + (follow.fetched.map { ", fetched \($0)" } ?? ", not fetched yet")
+    }
+
     // MARK: - Menus
 
     private func menus() -> NSMenu {
@@ -94,6 +160,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         folio.addItem(.separator())
         folio.addItem(item("Show Data Folder", #selector(showData)))
         folio.addItem(item("Show Log", #selector(showLog)))
+        if follow != nil {
+            folio.addItem(.separator())
+            following.isEnabled = false
+            folio.addItem(following)
+            folio.addItem(item("Fetch Ledger Now", #selector(fetchNow)))
+            folio.delegate = self
+            menuNeedsUpdate(folio)
+        }
         folio.addItem(.separator())
         let services = NSMenuItem(title: "Services", action: nil, keyEquivalent: "")
         services.submenu = NSMenu(title: "Services")
@@ -213,6 +287,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { NSWorkspace.shared.open(Paths.log) }
     }
 
+    @objc private func fetchNow() { fetch(asked: true) }
     @objc private func reload() { main.reload() }
     @objc private func zoomReset() { main.zoom(0) }
     @objc private func zoomIn() { main.zoom(1) }

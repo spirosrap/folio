@@ -1,5 +1,5 @@
-// Runs in Folio's page before its own scripts. It tells the Mac app what the window around the page
-// needs to know, and leaves the page as it is, with one nudge (the tabs, at the end).
+// Runs in Folio's page before its own scripts. It changes nothing in the page: it only
+// tells the Mac app what the window around the page needs to know.
 (() => {
   const tell = (name, body) => { try { webkit.messageHandlers.folio.postMessage({ name, ...body }); } catch {} };
   const root = document.documentElement;
@@ -34,12 +34,5 @@
   // The wall display fills the screen: the app keeps the screen awake meanwhile.
   document.addEventListener('fullscreenchange', () => tell('wall', { on: !!document.fullscreenElement }));
 
-  document.addEventListener('DOMContentLoaded', () => {
-    look(); pages(); tell('ready', {});
-    // The one nudge. The header's tabs fold under "More" when they do not fit, and the page checks that again
-    // when the header changes size. It does not when the tabs lose room to what sits beside them (the market's
-    // status arrives after the page does), which at a common window size leaves the last tabs cut off.
-    const nav = document.getElementById('views');
-    if (nav && typeof fitTabs === 'function') new ResizeObserver(() => requestAnimationFrame(() => fitTabs())).observe(nav);
-  });
+  document.addEventListener('DOMContentLoaded', () => { look(); pages(); tell('ready', {}); });
 })();

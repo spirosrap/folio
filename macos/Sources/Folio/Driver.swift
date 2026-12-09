@@ -14,6 +14,7 @@ import WebKit
 ///     {"shot": "name.png"}                  a picture of the page, into --out
 ///     {"frame": "name.png"}                 a picture of the whole window, title bar included (with --visible)
 ///     {"window": true}                      report the window's colour, look and zoom, and the Go menu
+///     {"fetch": true}                       fetch the followed Folio's data now (as Fetch Ledger Now does) and report
 /// Every line it prints is JSON. It ends with {"done": true, "errors": […]} and status 0, or status 1 if a step failed
 /// or the page reported an error.
 final class Driver {
@@ -23,6 +24,9 @@ final class Driver {
     private var steps: [[String: Any]] = []
     private var errors: [String] = []
     private var started = false
+
+    /// Set by the app: fetches the followed Folio's data and answers with what came of it.
+    var onFetch: ((@escaping ([String: Any]) -> Void) -> Void)?
 
     init(window: MainWindow, steps path: String, out: String?, finish: @escaping (Int32) -> Void) {
         self.window = window
@@ -120,6 +124,12 @@ final class Driver {
                     guard let png = rep.representation(using: .png, properties: [:]) else { throw Problem(text: "No picture for \(name)") }
                     try png.write(to: out.appendingPathComponent(name))
                     say(["step": n, "frame": name, "pixels": [rep.pixelsWide, rep.pixelsHigh]])
+                } else if step["fetch"] != nil {
+                    let came: [String: Any] = await withCheckedContinuation { c in
+                        if let onFetch { onFetch { c.resume(returning: $0) } } else { c.resume(returning: [:]) }
+                    }
+                    say(["step": n, "fetch": came])
+                    try await pause(1.5)
                 } else if step["window"] != nil {
                     let w = window.window
                     let c = w.backgroundColor.usingColorSpace(.sRGB)

@@ -29,6 +29,7 @@ final class MainWindow: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDe
     private var retries = 0
     private var awake: NSObjectProtocol?
     private var saved: [ObjectIdentifier: URL] = [:]
+    private var lines: [(text: String, bad: Bool)] = []   // waiting to be said once the page is there
 
     init(offscreen: Bool = false) {
         let config = WKWebViewConfiguration()
@@ -96,6 +97,43 @@ final class MainWindow: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDe
         window.makeFirstResponder(web)
     }
 
+    // MARK: - Words from the app
+
+    /// Words on the waiting screen, before the server is started.
+    func waiting(_ what: String) {
+        cover.wait(what)
+        cover.isHidden = false
+        cover.alphaValue = 1
+    }
+
+    /// A line said the way the page says things (its own small message at the bottom), now or as soon as the page is there.
+    func say(_ text: String, bad: Bool = false) {
+        if loaded { speak(text, bad) } else { lines.append((text, bad)) }
+    }
+
+    private func speak(_ text: String, _ bad: Bool) {
+        guard let data = try? JSONSerialization.data(withJSONObject: [text]), let list = String(data: data, encoding: .utf8) else { return }
+        web.evaluateJavaScript("typeof toast === 'function' && toast(\(list)[0], \(bad))", completionHandler: nil)
+    }
+
+    /// Loads the page afresh because its data changed underneath it. A form that is open in the page is left alone:
+    /// the page picks the new figures up by itself a little later.
+    func refresh(saying text: String?) {
+        guard loaded else {
+            if let text { lines.append((text, false)) }
+            return
+        }
+        web.evaluateJavaScript("!!document.querySelector('dialog[open]')") { [weak self] open, _ in
+            guard let self else { return }
+            if (open as? Bool) == true {
+                if let text { self.speak(text, false) }
+            } else {
+                if let text { self.lines.append((text, false)) }
+                self.web.reload()
+            }
+        }
+    }
+
     // MARK: - What the server is doing
 
     func follow(_ state: FolioServer.State, retry: @escaping () -> Void) {
@@ -161,6 +199,11 @@ final class MainWindow: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDe
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) { [weak self] in
                 self?.uncover()
                 self?.onReady?()
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.9) { [weak self] in
+                guard let self else { return }
+                for line in self.lines { self.speak(line.text, line.bad) }
+                self.lines.removeAll()
             }
         case "look":
             look(paper: body["paper"] as? String ?? "", chosen: body["chosen"] as? String ?? "")

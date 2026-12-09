@@ -45,6 +45,12 @@ enum Settings {
         return Paths.support.appendingPathComponent("portfolio.json")
     }
 
+    /// Another Folio's data folder that this one keeps a copy of: "computer:folder" (reached over SSH) or a folder on this Mac.
+    static var follow: String? {
+        let s = (env["FOLIO_FOLLOW"] ?? store.string(forKey: "follow") ?? "").trimmingCharacters(in: .whitespaces)
+        return s.isEmpty ? nil : s
+    }
+
     /// A particular Python to run the server with, when the newest one found is not the one wanted.
     static var python: String? {
         (env["FOLIO_PYTHON"] ?? store.string(forKey: "python")).map { ($0 as NSString).expandingTildeInPath }
@@ -92,13 +98,14 @@ enum Shell {
         var out: String
     }
 
-    static func run(_ exe: String, _ args: [String], timeout: TimeInterval = 10) -> Result {
+    /// With `errors`, what the command prints about going wrong is part of `out`.
+    static func run(_ exe: String, _ args: [String], timeout: TimeInterval = 10, errors: Bool = false) -> Result {
         let p = Process()
         p.executableURL = URL(fileURLWithPath: exe)
         p.arguments = args
         let pipe = Pipe()
         p.standardOutput = pipe
-        p.standardError = FileHandle.nullDevice
+        p.standardError = errors ? pipe : FileHandle.nullDevice
         p.standardInput = FileHandle.nullDevice
         do { try p.run() } catch { return Result(status: -1, out: "") }
 

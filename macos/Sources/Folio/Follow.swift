@@ -1,0 +1,147 @@
+import Foundation
+
+/// Keeps this Folio's data a copy of another Folio's.
+///
+/// The other Folio (on Linux, say) is the one trades are recorded in. Its data folder is read each time this app
+/// opens and each time it comes to the front, and what is there replaces what is here: the ledger and the files
+/// beside it. Nothing is ever written to the other Folio. Entries recorded here are therefore replaced at the next
+/// fetch; when that happens the ledger as it was is kept in the backups folder and the app says so.
+final class Follow: @unchecked Sendable {
+    struct Outcome {
+        var reached = false          // the other Folio's folder was read
+        var changed: [String] = []   // the files replaced here
+        var replaced = 0             // entries recorded here that the other ledger did not have
+        var kept: URL?               // where the ledger as it was has been kept, when entries were replaced
+        var trouble: String?         // why the other Folio could not be read, in words for the screen
+    }
+
+    /// The other computer's name, or the folder's, for the screen.
+    let name: String
+
+    private let source: String
+    private let remote: Bool
+    private let from: String        // as rsync wants it
+    private let lock = NSLock()     // one fetch at a time
+    /// What was fetched is kept beside the data, with a note of where it came from; the note's date is when.
+    private var stage: URL { Settings.ledger.deletingLastPathComponent().appendingPathComponent(".following", isDirectory: true) }
+    private var note: URL { stage.appendingPathComponent(".from") }
+    private var busy = false
+    private var tried = Date.distantPast
+
+    init?(_ setting: String?) {
+        guard let s = setting else { return nil }
+        source = s
+        let local = s.hasPrefix("/") || s.hasPrefix("~") || s.hasPrefix(".")
+        if !local, let colon = s.firstIndex(of: ":") {
+            remote = true
+            let host = String(s[..<colon])
+            var folder = String(s[s.index(after: colon)...])
+            while folder.hasSuffix("/") { folder.removeLast() }
+            name = host.split(separator: "@").last.map(String.init) ?? host
+            // The folder is read by the other computer's shell, which takes a space as the end of a word.
+            from = host + ":" + folder.replacingOccurrences(of: " ", with: "\\ ") + "/"
+        } else {
+            remote = false
+            var folder = (s as NSString).expandingTildeInPath
+            while folder.count > 1, folder.hasSuffix("/") { folder.removeLast() }
+            name = (folder as NSString).lastPathComponent
+            from = folder + "/"
+        }
+    }
+
+    /// Whether it is time to look again: not while a fetch is running, and not within two minutes of the last one.
+    var due: Bool {
+        lock.lock(); defer { lock.unlock() }
+        return !busy && Date().timeIntervalSince(tried) > 120
+    }
+
+    /// When the other Folio's data was last fetched, in words: "today at 18:42".
+    var fetched: String? {
+        guard (try? String(contentsOf: note, encoding: .utf8)) == source,
+              let at = (try? FileManager.default.attributesOfItem(atPath: note.path))?[.modificationDate] as? Date else { return nil }
+        let f = DateFormatter()
+        f.dateStyle = .medium
+        f.timeStyle = .short
+        f.doesRelativeDateFormatting = true
+        return f.string(from: at).replacingOccurrences(of: "Today", with: "today").replacingOccurrences(of: "Yesterday", with: "yesterday")
+    }
+
+    /// Reads the other Folio's folder and replaces what differs here. Takes as long as the network does: not for the main thread.
+    func fetch() -> Outcome {
+        lock.lock()
+        if busy { lock.unlock(); return Outcome() }
+        busy = true
+        tried = Date()
+        lock.unlock()
+        defer { lock.lock(); busy = false; lock.unlock() }
+
+        let files = FileManager.default
+        let folder = Settings.ledger.deletingLastPathComponent()
+        let stage = self.stage
+        // What was fetched from somewhere else says nothing about this source.
+        if let was = try? String(contentsOf: note, encoding: .utf8), was != source { try? files.removeItem(at: stage) }
+        Paths.make(stage)
+        let before = Follow.entries(stage.appendingPathComponent("portfolio.json"))
+
+        // Into a folder of its own first: nothing here is touched until the other ledger has arrived whole.
+        var args = ["-a", "--delete", "--timeout=20", "--include=*.json", "--include=*.jsonl", "--exclude=*"]
+        if remote { args += ["-e", "ssh -o BatchMode=yes -o ConnectTimeout=5"] }
+        let r = Shell.run("/usr/bin/rsync", args + [from, stage.path + "/"], timeout: 90, errors: true)
+        guard r.status == 0 else {
+            Log.shared.write("Could not fetch from \(source): " + r.out.trimmingCharacters(in: .whitespacesAndNewlines))
+            return Outcome(trouble: "Could not reach \(name).")
+        }
+        guard let now = Follow.entries(stage.appendingPathComponent("portfolio.json")) else {
+            Log.shared.write("No ledger (portfolio.json) in \(source)")
+            return Outcome(trouble: "There is no Folio ledger in the folder set for \(name).")
+        }
+
+        var out = Outcome(reached: true)
+        let mine = (Follow.entries(Settings.ledger) ?? []).subtracting(before ?? []).subtracting(now)
+        for name in ((try? files.contentsOfDirectory(atPath: stage.path)) ?? []).sorted() where name.hasSuffix(".json") || name.hasSuffix(".jsonl") {
+            guard var bytes = files.contents(atPath: stage.appendingPathComponent(name).path) else { continue }
+            // The value history is added to line by line; a line caught half-written is left for next time.
+            if name.hasSuffix(".jsonl"), let end = bytes.lastIndex(of: 0x0a), end != bytes.count - 1 { bytes = Data(bytes[...end]) }
+            let target = folder.appendingPathComponent(name)
+            if files.contents(atPath: target.path) == bytes { continue }
+            if name == "portfolio.json", !mine.isEmpty {
+                let backups = folder.appendingPathComponent("backups", isDirectory: true)
+                Paths.make(backups)
+                let stamp = DateFormatter()
+                stamp.dateFormat = "yyyyMMdd-HHmmss"
+                let keep = backups.appendingPathComponent("replaced-\(stamp.string(from: Date())).json")
+                guard (try? files.copyItem(at: target, to: keep)) != nil else {
+                    Log.shared.write("Entries recorded here could not be kept in backups, so the ledger was left as it is.")
+                    out.trouble = "Entries recorded on this Mac could not be put aside, so its ledger was left as it is."
+                    continue
+                }
+                out.replaced = mine.count
+                out.kept = keep
+            }
+            do {
+                try bytes.write(to: target, options: .atomic)
+                out.changed.append(name)
+            } catch {
+                Log.shared.write("Could not replace \(name): \(error.localizedDescription)")
+            }
+        }
+        try? source.write(to: note, atomically: true, encoding: .utf8)
+        if !out.changed.isEmpty { Log.shared.write("Fetched from \(source): " + out.changed.joined(separator: ", ")) }
+        if out.replaced > 0 { Log.shared.write("\(out.replaced) entries recorded here were replaced; the ledger as it was is \(out.kept?.lastPathComponent ?? "")") }
+        return out
+    }
+
+    /// The ids of a ledger's entries; nil when the file is not a ledger.
+    private static func entries(_ file: URL) -> Set<String>? {
+        guard let data = FileManager.default.contents(atPath: file.path) else { return nil }
+        if let doc = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
+            guard let list = doc["transactions"] as? [[String: Any]] else { return nil }
+            return Set(list.compactMap { $0["id"] as? String })
+        }
+        // Python writes numbers that strict JSON has no word for (NaN); read the ids as text then.
+        guard let text = String(data: data, encoding: .utf8), text.contains("\"transactions\""),
+              let ids = try? NSRegularExpression(pattern: "\"id\"\\s*:\\s*\"([^\"]+)\"") else { return nil }
+        let all = ids.matches(in: text, range: NSRange(text.startIndex..., in: text))
+        return Set(all.compactMap { Range($0.range(at: 1), in: text).map { String(text[$0]) } })
+    }
+}

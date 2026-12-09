@@ -35,7 +35,7 @@ This builds `Folio.app` and puts it in `/Applications`. The app is signed for th
 
 Everything is kept in `~/Library/Application Support/Folio/`: the ledger `portfolio.json` and, beside it, the same files the Linux version keeps in its `data/` folder (Folio's README lists them). **Folio › Show Data Folder** opens it. Nothing is written inside the app.
 
-To move a ledger over from the Linux version, quit Folio and copy the files from its `data/` folder into that folder. The two are then separate copies: what you record on one computer is not on the other.
+To move a ledger over from the Linux version, quit Folio and copy the files from its `data/` folder into that folder. The two are then separate copies: what you record on one computer is not on the other, unless this Folio follows the other one (below).
 
 Older trading from a broker's statement is brought in as on Linux, with the app's copy of the server:
 
@@ -43,6 +43,22 @@ Older trading from a broker's statement is brought in as on Linux, with the app'
 FOLIO_DATA=~/Library/Application\ Support/Folio/portfolio.json \
   python3 /Applications/Folio.app/Contents/Resources/folio/server.py --import-revolut statement.csv
 ```
+
+## Following another Folio
+
+If you record your trades in a Folio on another computer (the Linux one, say), the Mac app can keep a copy of that one's data, so that both show the same portfolio:
+
+```sh
+defaults write com.spiros.folio follow "laptop:folio/data"
+```
+
+`laptop` is the other computer as `ssh` knows it, and it must let this Mac in with a key, without asking for a password. `folio/data` is the folder there that holds `portfolio.json`. A folder on this Mac works as well, such as one on a shared disk.
+
+Each time Folio opens, and when it comes to the front again (at most every two minutes), it reads that folder and replaces whatever differs here: the ledger and the files beside it. **Folio › Fetch Ledger Now** does the same when asked, and the line above it says when the last fetch was. The other Folio is only ever read; nothing is sent to it.
+
+So the other Folio is the place to record. An entry recorded on the Mac is replaced at the next fetch. When that happens Folio says so and keeps the ledger as it was in the `backups` folder. If the other computer cannot be reached when Folio opens, it opens with the copy from the last fetch and says so.
+
+`defaults delete com.spiros.folio follow` stops following and leaves the data as it is.
 
 ## Settings
 
@@ -57,12 +73,13 @@ defaults write com.spiros.folio port 8800
 | `port` | `8791` | The port the server listens on. If another program holds it, Folio takes the next free one |
 | `host` | `127.0.0.1` | Who can reach the server: this Mac only. With `0.0.0.0`, any device that can reach this Mac can open Folio at `http://<this Mac>:8791`, and Folio has no login |
 | `data` | `~/Library/Application Support/Folio/portfolio.json` | Where the ledger is |
+| `follow` | none | Another Folio's data folder to keep a copy of (see above) |
 | `python` | the newest Python 3 found | The Python that runs the server |
 | `claude` | `claude`, as your login shell finds it | The Claude Code command |
 | `model` | Folio's own choice | The model Claude Code is asked for |
 | `inspect` | off | `-bool YES` lets Safari's Web Inspector look into the page |
 
-`defaults delete com.spiros.folio <key>` puts a setting back. The environment variables Folio reads on Linux (`FOLIO_PORT`, `FOLIO_HOST`, `FOLIO_DATA`, `FOLIO_CLAUDE`, `FOLIO_CLAUDE_MODEL`) win over these when the app is started with them.
+`defaults delete com.spiros.folio <key>` puts a setting back. The environment variables Folio reads on Linux (`FOLIO_PORT`, `FOLIO_HOST`, `FOLIO_DATA`, `FOLIO_CLAUDE`, `FOLIO_CLAUDE_MODEL`) win over these when the app is started with them, as does `FOLIO_FOLLOW`.
 
 ## Claude
 
@@ -70,12 +87,13 @@ Folio's Claude features work as on Linux: through [Claude Code](https://claude.c
 
 ## How it differs from the Linux version
 
-Folio's files are the same; four things around them are not.
+Folio's files are the same; three things around them are not.
 
 - **Who can reach it.** On Linux the server listens on every network interface unless told otherwise. The Mac app keeps it to this Mac unless `host` is set.
 - **Notifications.** The server announces an alert by running `notify-send`. The app puts a small program of that name in the server's path (`Support/notify-send`), which hands the title and text to the app, and the app shows them.
 - **Stopping.** On Linux systemd keeps the server running. Here the server belongs to the app: `Support/launch.py` starts it and stops it if the app is gone, even after a crash or a force quit.
-- **One nudge to the page.** Folio folds the header's last tabs under **More** when they do not fit, and checks again when the header changes size. It does not check when the tabs lose room to what sits beside them, which at a common window size leaves the last tabs cut off until the page is switched. `Support/bridge.js` asks the page to check then too. This is the only thing the app changes in how the page behaves.
+
+The page itself is not changed in any way: `Support/bridge.js` only tells the app what the window needs to know (the page's colours, its list of pages, when the wall display is on).
 
 ## A new version of Folio
 
@@ -93,15 +111,17 @@ zsh Scripts/install.sh
 
 `sh Tests/server.sh dist/Folio.app` checks, without network or screen, that the server starts the way the app starts it and stops when its parent is gone.
 
+`zsh Tests/follow.sh` checks following another Folio, with made-up ledgers in a temporary folder.
+
 ## What is where
 
 | | |
 |---|---|
 | `Upstream/` | Folio itself, unchanged |
-| `Sources/Folio/` | The app: `FolioServer` runs the server, `MainWindow` shows the page, `Notifier` shows alerts, `AppDelegate` holds the menus, `Driver` is the checking mode |
+| `Sources/Folio/` | The app: `FolioServer` runs the server, `MainWindow` shows the page, `Notifier` shows alerts, `Follow` keeps a copy of another Folio's data, `AppDelegate` holds the menus, `Driver` is the checking mode |
 | `Support/` | What goes into the app beside Folio: `launch.py`, `notify-send`, `bridge.js` |
 | `Scripts/` | `build_app.sh`, `install.sh`, `sync_folio.sh`, `check.sh`, `make_icon.swift` |
-| `Tests/` | The steps and the made-up ledger for `check.sh`, and `server.sh` |
+| `Tests/` | The steps and the made-up ledger for `check.sh`, `server.sh` and `follow.sh` |
 
 The log is `~/Library/Logs/Folio/folio.log`: what the server prints and anything that goes wrong in the page.
 
