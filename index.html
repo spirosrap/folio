@@ -3764,6 +3764,7 @@ function fitTabs() {
   if (!gone.length && !$('vmenu').hidden) vMenu(false);
 }
 new ResizeObserver(() => { if (!$('vmenu').hidden) vMenu(false); fitTabs(); }).observe(document.querySelector('header'));
+new ResizeObserver(() => requestAnimationFrame(fitTabs)).observe($('views'));  // the tabs also lose room when what sits beside them grows (the market's status arrives after the page)
 $('views').onclick = e => { if (e.target.closest('#vmore')) return vMenu(); const v = e.target.dataset.view; if (v) go(v); };
 $('vmenu').onclick = e => { const v = e.target.dataset.view; if (v) { vMenu(false); go(v); } };
 document.addEventListener('pointerdown', e => { if (!$('vmenu').hidden && !e.target.closest('#vmenu, #vmore')) vMenu(false); });
