@@ -2,6 +2,18 @@
 
 A small self-hosted dashboard for a stock portfolio. You record your buys and sells; Folio shows what the portfolio is worth right now, tick by tick.
 
+## Screenshots
+
+All three views show the same sample portfolio. Select an image to see it full size.
+
+![Folio in dark mode showing one year of portfolio value and how much each holding contributed to the change](docs/screenshots/overview.png)
+
+| Stock chart | Journey |
+| --- | --- |
+| ![Three months of Apple candlesticks with trading volume and 50-day and 200-day moving averages](docs/screenshots/stock.png) | ![Stacked chart showing how the holdings and cash changed over time, with a dashed line for total deposits](docs/screenshots/journey.png) |
+
+## Features
+
 - Live prices from Yahoo Finance's trade stream, including pre-market and after hours
 - Portfolio and per-stock charts (1D, 1W, 1M, 3M, 1Y, 5Y), as a line or as candles with volume, with your buys and sells marked, optional 50-day and 200-day moving averages, and drag-to-measure between any two moments
 - Compare view: your portfolio, each holding and the S&P 500 in percent on one chart
