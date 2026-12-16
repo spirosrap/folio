@@ -116,6 +116,16 @@ td.fl-up { animation: flup .8s ease-out; } td.fl-down { animation: fldn .8s ease
 .tile .v { font-size: 19px; font-weight: 620; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; letter-spacing: -.01em; }
 .tile .s { font-size: 12px; margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
+#tiles .tile { align-content: center; }
+#tiles .return-pct { font-size: 13px; font-weight: 550; }
+#tiles .adjusted-return { margin-top: 3px; font-size: 13px; font-weight: 550; }
+#tiles .adjusted-return .k { font-weight: 400; }
+#tiles:has(.adjusted-return) .s, #tiles .tile:has(.adjusted-return) :is(.v, .k) { white-space: normal; }
+#tiles .pv, #tiles .return-pct { white-space: nowrap; }
+@media (min-width: 861px) {
+  #tiles:has(.adjusted-return) { grid-template-columns: minmax(202px, 1fr) repeat(4, minmax(0, 1fr)); }
+}
+
 /* ---- chart card ---- */
 .chart-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px 16px; flex-wrap: wrap; margin-bottom: 10px; }
 .chart-tools { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
@@ -2902,26 +2912,39 @@ async function loadEuroHistory() {
 const euroRate = date => euroHistory && (date >= euroHistory.today ? fx() : euroHistory.rates[date]);
 const cashFlow = t => t.type === 'deposit' ? t.amount : t.type === 'withdraw' ? -t.amount : 0;
 
-function totalReturnTile() {
-  const eur = cur === 'EUR', spot = eur ? fx() : 1;
-  let paid = S.deposited;
-  if (eur) {
-    paid = 0;
-    for (const t of S.transactions) {
-      const flow = cashFlow(t);
-      if (flow) paid += flow / euroRate(t.date);
-    }
-    if (!(spot > 0) || !Number.isFinite(paid)) {
-      return ['Total return', '—', euroLoading ? 'Loading EUR rates…' : 'EUR rates unavailable',
-        'Folio needs the current EUR/USD rate and the rate for each deposit and withdrawal.'];
-    }
+// Compare today's euro value with the euro equivalent of each cash flow on its own date.
+function adjustedEuroReturn(spot) {
+  if (!(spot > 0)) return null;
+  let paid = 0;
+  for (const t of S.transactions) {
+    const flow = cashFlow(t);
+    if (!flow) continue;
+    const rate = euroRate(t.date);
+    if (!(rate > 0)) return null;
+    paid += flow / rate;
   }
-  const ret = S.total / spot - paid;
-  const amount = sign(ret) + money(Math.abs(ret), 2, eur ? 'EUR' : 'USD');
-  const tip = eur ? 'Estimated in euros. Today’s portfolio value uses the live rate. Each deposit and withdrawal uses the rate on its own date.'
-    : 'Portfolio value minus deposits plus withdrawals, including gains on holdings, sales, dividends and currency changes.';
-  return ['Total return', `<span class="pv ${cls(ret)}">${amount}</span>`,
-    paid > 0.005 ? `<span class="${cls(ret)}">${arrow(ret)} ${pct(ret / paid * 100)}</span> <span class="flat">of deposits</span>` : '<span class="flat">gains, sells and dividends</span>', tip];
+  return { gain: S.total / spot - paid, paid };
+}
+
+function totalReturnTile() {
+  const gain = S.total - S.deposited;
+  const amount = `<span class="pv ${cls(gain)}">${sgn(gain)}</span>`;
+  const percent = S.deposited > 0.005 ? pct(gain / S.deposited * 100) : '';
+  if (cur !== 'EUR') {
+    return ['Total return', amount,
+      percent ? `<span class="${cls(gain)}">${arrow(gain)} ${percent}</span> <span class="flat">of deposits</span>` : '<span class="flat">gains, sells and dividends</span>',
+      'Portfolio value minus deposits plus withdrawals, including gains on holdings, sales, dividends and currency changes.'];
+  }
+  const adj = adjustedEuroReturn(fx());
+  let detail = euroLoading ? 'Loading EUR rates…' : 'EUR rates unavailable';
+  if (adj) {
+    const value = sign(adj.gain) + money(Math.abs(adj.gain), 2, 'EUR');
+    const rate = adj.paid > 0.005 ? ` (${pct(adj.gain / adj.paid * 100)})` : '';
+    detail = `<span class="${cls(adj.gain)}"><span class="pv">${value}</span>${rate}</span>`;
+  }
+  return ['Total return', amount + (percent ? ` <span class="return-pct ${cls(gain)}">(${percent})</span>` : ''),
+    `<div class="adjusted-return"><div class="k">Currency-adjusted return</div>${detail}</div>`,
+    'Total return shows your dollar gain or loss at today’s rate. The percentage uses net dollar deposits. Currency-adjusted return values each deposit and withdrawal at the rate on its date.'];
 }
 
 function clockText() {
@@ -4968,15 +4991,16 @@ function renderJourney(light) {
   put($('jTitle'), since < 1 ? 'Day one' : `${many(since, 'day')} in`);
   let text = cur === 'EUR' && !JN.eur ? 'Showing dollars until EUR rates are available. ' : '';
   text += `You started on <b>${jLong(0)}</b> with <b class="pv">${jMoney(JN.flow[0])}</b>${firstBuys.length ? ', buying ' + esc(words(firstBuys)) : ''}. `;
-  if (since >= 1) text += `Since then you have put in <b class="pv">${jMoney(put$)}</b> over ${many(deps, 'deposit')}${lots.length ? ` and made ${many(lots.length, 'purchase')}` : ''}. `;
-  text += `It is worth <b class="pv">${jMoney(JN.v[n])}</b> now: <b class="${cls(res)}"><span class="pv">${jSigned(res)}</span>${put$ > 0 ? ` (${pct(res / put$ * 100, 1)})` : ''}</b> on the money you put in. `;
+  if (JN.eur) text += `Your net deposits were worth about <b class="pv">${jMoney(put$)}</b> at the exchange rates on each deposit and withdrawal date. `;
+  else if (since >= 1) text += `Since then you have put in <b class="pv">${jMoney(put$)}</b> over ${many(deps, 'deposit')}${lots.length ? ` and made ${many(lots.length, 'purchase')}` : ''}. `;
+  text += `Your portfolio is worth <b class="pv">${jMoney(JN.v[n])}</b> now, a ${JN.eur ? 'currency-adjusted ' : ''}return of <b class="${cls(res)}"><span class="pv">${jSigned(res)}</span>${put$ > 0 ? ` (${pct(res / put$ * 100, 1)})` : ''}</b>. `;
   if (same != null && since >= 1) text += `The same money in the ${esc(JN.bench)} on the same days would be worth <b class="pv">${jMoney(same)}</b>. `;
   if (best && lots.length > 1) text += `Your best purchase so far is ${esc(best.symbol)} on ${jDate(best.i)} (<span class="${cls(best.r)}">${pct(best.r, 1)}</span>)`
     + (byStock.length > 1 && byStock[0].pl < -0.5 ? `; ${esc(byStock[0].s)} has cost you the most (<span class="pv down">${jSigned(byStock[0].pl)}</span>).` : '.');
   put($('jText'), text);
   const st = (k, v, s) => `<div class="st"><div class="k">${k}</div><div class="v num">${v}</div>${s ? `<div class="s num">${s}</div>` : ''}</div>`;
   const moved = JN.pl.filter(x => Math.abs(x) >= 0.005), ups = moved.filter(x => x > 0).length, ahead = lots.filter(l => l.r > 0).length;
-  put($('jStats'), st('Put in', `<span class="pv">${jMoney(put$)}</span>`, many(deps, 'deposit'))
+  put($('jStats'), st(JN.eur ? 'Net deposits in EUR' : 'Put in', `<span class="pv">${jMoney(put$)}</span>`, many(deps, 'deposit'))
     + st('Worth now', `<span class="pv">${jMoney(JN.v[n])}</span>`, `<span class="${cls(res)}">${arrow(res)} <span class="pv">${jSigned(res)}</span></span>`)
     + st('Growth, day by day', `<span class="${cls(JN.g[n] - 1)}">${pct((JN.g[n] - 1) * 100, 1)}</span>`, 'deposits left out')
     + st(`Same money in the ${esc(JN.bench)}`, same == null ? '—' : `<span class="pv">${jMoney(same)}</span>`, same == null || !put$ ? '' : `<span class="${cls(same - put$)}">${pct((same / put$ - 1) * 100, 1)}</span>`)
@@ -6201,7 +6225,7 @@ function snapSvg(amounts) {
     <g transform="translate(64 52) scale(.3125)"><rect width="128" height="128" rx="28" fill="${c('surface-2')}"/><path d="M22 86 46 62l18 14 42-42" fill="none" stroke="${c('accent')}" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/><circle cx="106" cy="34" r="9" fill="${c('text')}"/></g>
     ${T(116, 80, 'Folio', `font-size="24" font-weight="650" fill="${c('text')}"`)}
     ${T(W - 64, 80, `${dl(0)} – ${dl(n)}`, `font-size="20" fill="${c('text-3')}" text-anchor="end"`)}
-    ${T(64, 150, since < 1 ? 'DAY ONE' : `${since} ${since === 1 ? 'DAY' : 'DAYS'} IN`, `font-size="18" font-weight="600" letter-spacing="1.5" fill="${c('text-3')}"`)}
+    ${T(64, 150, (since < 1 ? 'DAY ONE' : `${since} ${since === 1 ? 'DAY' : 'DAYS'} IN`) + (JN.eur ? ' · CURRENCY-ADJUSTED (EUR)' : ''), `font-size="18" font-weight="600" letter-spacing="1.5" fill="${c('text-3')}"`)}
     ${amounts ? T(64, 232, jMoney(JN.v[n]), `font-size="84" font-weight="680" letter-spacing="-2" fill="${c('text')}"`) + T(64, 282, `${jSigned(res)} (${pct(rp, 1)}) on ${jMoney(put$)} put in`, `font-size="26" font-weight="550" fill="${tone}"`)
       : T(64, 236, pct(rp, 1), `font-size="92" font-weight="680" letter-spacing="-2" fill="${tone}"`) + T(64, 282, 'on the money put in', `font-size="26" fill="${c('text-2')}"`)}
     ${n ? `<path d="${rib}" fill="${c('up')}" opacity=".22" clip-path="url(#u)"/><path d="${rib}" fill="${c('down')}" opacity=".22" clip-path="url(#d)"/>` : ''}
@@ -7388,7 +7412,7 @@ const LN_L = {
     idea: ['Anything priced in another currency has two prices moving at once: its own, and the exchange rate. If you live on euros and hold dollar shares, a weaker dollar takes from your result even while the shares stand still, and a stronger one adds to it.', 'A fund listed in euros that holds US companies doesn’t remove this. The dollar is still inside it.'],
     you: f => { const x = f.fx; if (!x || !(x.put > 0) || !(f.deposited > 0)) return ''; const mv = (x.start / x.now - 1) * 100, us = (f.total / f.deposited - 1) * 100, eu = (x.worth / x.put - 1) * 100, nat = f.pos.find(p => p.native);
       return `<p>On the day of your first entry a euro cost $${x.start.toFixed(3)}; now it costs $${x.now.toFixed(3)}. The dollar has ${mv >= 0 ? 'gained' : 'lost'} <b>${p1(mv)}</b> against the euro since then, which ${mv >= 0 ? 'helps' : 'hurts'} anyone who lives on euros and holds dollar shares.</p>
-        <p>In dollars you put in <b class="pv">${dollars(f.deposited, 0)}</b> and have <b class="pv">${dollars(f.total, 0)}</b>: ${pct(us, 1)}. Counted in euros at each day’s rate, you put in <b class="pv">${money(x.put, 0, 'EUR')}</b> and have <b class="pv">${money(x.worth, 0, 'EUR')}</b>: <b>${pct(eu, 1)}</b>.</p>`
+        <p>In dollars you put in <b class="pv">${dollars(f.deposited, 0)}</b> and have <b class="pv">${dollars(f.total, 0)}</b>: ${pct(us, 1)}. At each day’s rate your net deposits were worth about <b class="pv">${money(x.put, 0, 'EUR')}</b>. Today you have <b class="pv">${money(x.worth, 0, 'EUR')}</b>, a currency-adjusted return of <b>${pct(eu, 1)}</b>.</p>`
         + (nat ? `<p>${cap1(lnm(nat))} is priced in ${curWord(nat.native)}, yet the companies inside it earn and trade in dollars, so it carries the same exchange rate.</p>` : ''); },
     mind: 'Exchange rates wander for years in either direction. Over a long time they have mattered much less than what the companies themselves did.',
     go: ['overview', 'Switch dollars and euros with C'], ask: 'How has the dollar’s move against the euro changed my result so far?' },
