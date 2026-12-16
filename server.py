@@ -34,7 +34,7 @@ try:
 except Exception:  # no time zone database on this system
     NY = timezone(timedelta(hours=-5))
 
-VERSION = "17.0"
+VERSION = "17.1"
 ROOT = Path(__file__).resolve().parent
 DATA = Path(os.environ.get("FOLIO_DATA", ROOT / "data" / "portfolio.json"))
 PORT = int(os.environ.get("FOLIO_PORT", "8791"))
@@ -236,6 +236,43 @@ def rate_on(cur, date):
         if i >= 0:
             return rows[i][1]
     return yahoo(pair, "1d")["price"]
+
+
+def euro_history():
+    """USD per euro for completed days. Carry the previous close across weekends and holidays.
+
+    The page loads this separately, so a slow currency feed never holds up the portfolio.
+    Today's entries use the live quote alongside the current portfolio value.
+    """
+    today = time.strftime("%Y-%m-%d")
+    rows = daily("EURUSD=X")["rows"]
+    rates = {d: price for d, price, _ in rows if d < today and math.isfinite(price) and price > 0}
+    if not rates:
+        raise Bad("No past EUR/USD rates available.")
+    first = min(rates)
+    day = datetime.strptime(first, "%Y-%m-%d")
+    end = datetime.strptime(today, "%Y-%m-%d")
+    last = rates[first]
+    while day < end:
+        last = rates.setdefault(day.strftime("%Y-%m-%d"), last)
+        day += timedelta(days=1)
+    return {"today": today, "rates": rates}
+
+
+def euro_basis(txs, spot):
+    """Net deposits in euros at each cash flow's own rate, and the first day's rate for Learn."""
+    history = euro_history()
+
+    def rate(day):
+        if day >= history["today"]:
+            return spot
+        if day not in history["rates"]:
+            raise Bad(f"No EUR/USD history for {day}.")
+        return history["rates"][day]
+
+    put = math.fsum((t["amount"] if t["type"] == "deposit" else -t["amount"]) / rate(t["date"])
+                    for t in txs if t["type"] in ("deposit", "withdraw"))
+    return put, rate(txs[0]["date"]) if txs else spot
 
 
 def yahoo(symbol, rng):
@@ -3508,8 +3545,8 @@ def _learn_facts(doc):
     fx, costs = None, []
     try:
         eur = yahoo("EURUSD=X", "1d")["price"]
-        flows = [(t["date"], t["amount"] if t["type"] == "deposit" else -t["amount"]) for t in txs if t["type"] in ("deposit", "withdraw")]
-        fx = {"cur": "EUR", "now": eur, "start": rate_on("EUR", txs[0]["date"]) if txs else eur, "put": sum(a / rate_on("EUR", d) for d, a in flows), "worth": total / eur}
+        put_eur, start = euro_basis(txs, eur)
+        fx = {"cur": "EUR", "now": eur, "start": start, "put": put_eur, "worth": total / eur}
     except Exception:
         pass
     for t in buys:
@@ -6836,6 +6873,8 @@ class Handler(BaseHTTPRequestHandler):
                     return self.send(200, history(arg("range", "1d"), arg("symbol").strip().upper() or None, arg("compare") == "1", arg("avg") == "1"))
                 if u.path == "/api/market":
                     return self.send(200, market())
+                if u.path == "/api/eur":
+                    return self.send(200, euro_history())
                 if u.path == "/api/news":
                     return self.send(200, news())
                 if u.path == "/api/insights":

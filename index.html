@@ -2722,7 +2722,7 @@ const dollars = (n, d = 2) => money(n, d, 'USD');
 const plain = (n, d = 2) => n.toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
 const compact = n => new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 2 }).format(n);
 const fx = () => M.find(m => m.symbol === 'EURUSD=X')?.price;  // dollars per euro
-const usd = (n, d = 2) => cur === 'EUR' && fx() ? money(n / fx(), d, 'EUR') : dollars(n, d);  // every displayed amount goes through here
+const usd = (n, d = 2) => cur === 'EUR' && fx() ? money(n / fx(), d, 'EUR') : dollars(n, d);
 const sign = n => n > 0.004 ? '+' : n < -0.004 ? '−' : '';
 const sgn = n => sign(n) + usd(Math.abs(n));
 const pct = (n, d = 2) => sign(n) + Math.abs(n).toFixed(d) + '%';
@@ -2887,6 +2887,43 @@ function sparkSvg(v, prev, w = 84) {
 }
 
 const alertText = a => a.op === 'move' ? (a.fired ? `moved ${pct(a.firedPct, 1)} today` : `moves ${a.pct}% in a day`) : `${a.op === 'above' ? 'rose above' : 'fell below'} ${dollars(a.price)}`;
+
+// Keep dated rates separate from the live quote. Reuse them when the ledger changes or a tick arrives.
+let euroHistory = null, euroLoading = false, euroRefresh = 0;
+async function loadEuroHistory() {
+  euroLoading = true;
+  try {
+    euroHistory = await api('/api/eur');
+    euroRefresh = Date.now() + 3600000;
+  } catch { euroRefresh = Date.now() + 60000; }
+  euroLoading = false;
+  if (cur === 'EUR' && S) { render(); renderPages(); }
+}
+const euroRate = date => euroHistory && (date >= euroHistory.today ? fx() : euroHistory.rates[date]);
+const cashFlow = t => t.type === 'deposit' ? t.amount : t.type === 'withdraw' ? -t.amount : 0;
+
+function totalReturnTile() {
+  const eur = cur === 'EUR', spot = eur ? fx() : 1;
+  let paid = S.deposited;
+  if (eur) {
+    paid = 0;
+    for (const t of S.transactions) {
+      const flow = cashFlow(t);
+      if (flow) paid += flow / euroRate(t.date);
+    }
+    if (!(spot > 0) || !Number.isFinite(paid)) {
+      return ['Total return', '—', euroLoading ? 'Loading EUR rates…' : 'EUR rates unavailable',
+        'Folio needs the current EUR/USD rate and the rate for each deposit and withdrawal.'];
+    }
+  }
+  const ret = S.total / spot - paid;
+  const amount = sign(ret) + money(Math.abs(ret), 2, eur ? 'EUR' : 'USD');
+  const tip = eur ? 'Estimated in euros. Today’s portfolio value uses the live rate. Each deposit and withdrawal uses the rate on its own date.'
+    : 'Portfolio value minus deposits plus withdrawals, including gains on holdings, sales, dividends and currency changes.';
+  return ['Total return', `<span class="pv ${cls(ret)}">${amount}</span>`,
+    paid > 0.005 ? `<span class="${cls(ret)}">${arrow(ret)} ${pct(ret / paid * 100)}</span> <span class="flat">of deposits</span>` : '<span class="flat">gains, sells and dividends</span>', tip];
+}
+
 function clockText() {
   const c = S.clock || {}, now = Date.now() / 1000;
   const span = s => s < 3600 ? `${Math.max(1, Math.round(s / 60))} min` : `${Math.floor(s / 3600)} h ${Math.floor(s % 3600 / 60)} min`;
@@ -2896,6 +2933,7 @@ function clockText() {
 }
 
 function render() {
+  if (cur === 'EUR' && !euroLoading && Date.now() >= euroRefresh) loadEuroHistory();
   assignColors();
   document.title = hide ? 'Folio' : `${usd(S.total)} · Folio`;
   $('chartCard').classList.toggle('pf', !sel);
@@ -2916,11 +2954,11 @@ function render() {
   $('market').innerHTML = `<i class="dot ${live ? 'live' : S.market}"></i><span>${live ? 'Live · ' : ''}${mk}${ck ? `<span class="more"> · ${early.length ? 'US ' : ''}${ck}</span>` : ''}</span>`;
   $('market').title = S.asOf ? 'Last trade in your holdings: ' + new Date(S.asOf * 1000).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '';
 
-  const ret = S.total - S.deposited, booked = S.realized + S.dividends, pk = I?.peak;
+  const booked = S.realized + S.dividends, pk = I?.peak;
   const dd = pk?.now ? Math.min(0, (S.total / pk.now - 1) * 100) : null;
   const pp = S.positions.map(paper), gPl = pp.reduce((a, g) => a + g.pl, 0), gBase = pp.reduce((a, g) => a + g.base, 0), gRate = S.pl - gPl;
   $('tiles').innerHTML = [
-    ['Total return', `<span class="pv ${cls(ret)}">${sgn(ret)}</span>`, S.deposited > 0.005 ? `<span class="${cls(ret)}">${arrow(ret)} ${pct(ret / S.deposited * 100)}</span> <span class="flat">of deposits</span>` : '<span class="flat">gains, sells and dividends</span>', 'Everything you have made or lost: the portfolio’s value minus what you put in (deposits less withdrawals), and that as a share of what you put in. It adds up the gain on what you hold (the Return column below), what sales and dividends have settled, and what the exchange rate has done to holdings priced in another currency.'],
+    totalReturnTile(),
     ['Invested', `<span class="pv">${usd(S.invested)}</span>`, S.positions.length ? `<span class="${cls(gPl)}">${arrow(gPl)} ${pct(gBase ? gPl / gBase * 100 : 0)} · <span class="pv">${sgn(gPl)}</span></span>` : `<span class="flat pv">cost ${usd(S.cost)}</span>`, `What your holdings are worth now, and the gain or loss on them against the ${dollars(S.cost)} they cost. This is the figure a broker’s app shows for the account: a sale is set against the oldest shares you bought, and a holding priced in another currency is measured in that currency.${Math.abs(gRate) >= 0.005 ? ` The exchange rate since you bought has ${gRate < 0 ? 'taken' : 'added'} a further ${dollars(Math.abs(gRate))}.` : ''}`],
     ['Cash', `<span class="pv">${usd(S.cash)}</span>`, `<span class="flat">${S.total ? (S.cash / S.total * 100).toFixed(1) : '0.0'}% of portfolio</span>`, ''],
     ['Realised', `<span class="pv ${cls(booked)}">${sgn(booked)}</span>`, `<span class="flat">${S.dividends > 0.004 ? `incl. <span class="pv">${usd(S.dividends)}</span> dividends` : 'sells and dividends'}</span>`, 'Profit already banked: gains on shares you sold, plus dividends received.'],
@@ -3016,14 +3054,16 @@ function render() {
   $('alloc').innerHTML = parts.map(([n, v, c]) => `<i style="flex:${v / sum};background:${c}" title="${esc(n)} ${(v / sum * 100).toFixed(1)}%"></i>`).join('');
   $('legend').innerHTML = parts.map(([n, v, c]) => `<li><i class="sw" style="background:${c}"></i><span class="n">${esc(n)}</span><span class="pv">${usd(v)}</span><b>${(v / sum * 100).toFixed(1)}%</b></li>`).join('');
 
-  const akey = cur + JSON.stringify(S.transactions);
+  const akey = cur + (cur === 'EUR' ? [euroRefresh, fx()].join('/') : '') + JSON.stringify(S.transactions);
   if ($('acts').dataset.key !== akey) { $('acts').dataset.key = akey; $('acts').innerHTML = S.transactions.map(x => {
     const stock = x.type === 'buy' || x.type === 'sell';
     const what = stock ? `<b>${x.type === 'buy' ? 'Bought' : 'Sold'} <span class="pv">${qty(x.qty)}</span> ${esc(x.symbol)}</b> at ${x.native ? `<span title="${dollars(x.price)} at that day’s rate">${money(x.native.price, 2, x.native.currency)}</span>` : usd(x.price)}`
       : x.type === 'dividend' ? `<b>Dividend</b> from ${esc(x.symbol)}` : `<b>${x.type === 'deposit' ? 'Deposited' : 'Withdrew'}</b>`;
     const amt = stock ? x.qty * x.price + (x.type === 'buy' ? 1 : -1) * (x.fee || 0) : x.amount;
+    const dated = cur === 'EUR' && cashFlow(x), rate = dated && euroRate(x.date);
+    const shown = !dated ? usd(amt) : rate > 0 ? money(amt / rate, 2, 'EUR') : '—';
     const d = new Date(x.date + 'T12:00').toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' });
-    return `<li><div class="w">${what}<span class="sub">${d}${x.note ? ' · ' + esc(x.note) : ''}</span></div><span class="pv">${usd(amt)}</span><button class="x" data-edit="${esc(x.id)}" aria-label="Edit entry" title="Edit entry">${ic('pencil', 14)}</button><button class="x del" data-del="${esc(x.id)}" aria-label="Remove entry" title="Remove entry">${ic('x', 14)}</button></li>`;
+    return `<li><div class="w">${what}<span class="sub">${d}${x.note ? ' · ' + esc(x.note) : ''}</span></div><span class="pv">${shown}</span><button class="x" data-edit="${esc(x.id)}" aria-label="Edit entry" title="Edit entry">${ic('pencil', 14)}</button><button class="x del" data-del="${esc(x.id)}" aria-label="Remove entry" title="Remove entry">${ic('x', 14)}</button></li>`;
   }).join('') || '<li class="flat">Nothing recorded yet.</li>'; }
   renderSince(); if (view === 'overview') { renderNextCard(); renderLearnCard(); }
   fitTable(); railMore();
@@ -3091,7 +3131,17 @@ function renderPop() {
 }
 $('pop').onclick = e => { const b = e.target.closest('[data-pop]'); if (b) select(b.dataset.pop); };
 $('strip').onclick = e => { const b = e.target.closest('[data-ix]'); if (b) select(b.dataset.ix); };
-async function loadMarket() { try { M = await api('/api/market'); for (const m of M) if (ticks[m.symbol]) m.price = ticks[m.symbol].price; renderStrip(); renderPop(); if (S) { connect(); render(); if (cur === 'EUR') drawChart(); } } catch {} }
+async function loadMarket() {
+  try {
+    M = await api('/api/market');
+    for (const m of M) if (ticks[m.symbol]) m.price = ticks[m.symbol].price;
+    renderStrip(); renderPop();
+    if (S) {
+      connect(); render();
+      if (cur === 'EUR') { drawChart(); if (view === 'journey') renderJourney(); }
+    }
+  } catch {}
+}
 
 // ---- news ----
 const ago = t => { const m = Math.max(0, (Date.now() / 1000 - t) / 60);
@@ -4777,7 +4827,7 @@ $('inForm').onchange = async e => { const k = e.target.dataset.n; if (!k) return
 
 // ================= journey: your investment, day by day =================
 // JN: every trading day since the first entry (value, money put in, holdings, entries), and each purchase.
-let JN = null, jAt = null, jBusy = false, jLoadAt = 0, jDrawAt = 0, jTimer = null, jGeo = null;
+let jUSD = null, JN = null, jAt = null, jBusy = false, jLoadAt = 0, jDrawAt = 0, jTimer = null, jGeo = null;
 let jMode = store.get('jmode', 'result'), jSort = store.get('jsort', 'date:1').split(':');
 const jLast = () => JN.days.length - 1, jIdx = () => jAt == null ? jLast() : Math.min(jAt, jLast());
 const jDate = (i, o = { month: 'short', day: 'numeric' }) => new Date(JN.days[i] + 'T12:00').toLocaleDateString([], o);
@@ -4792,14 +4842,38 @@ async function loadJourney(force) {
   jBusy = true;
   try {
     const j = await api('/api/journey'), keep = JN?.days.length && jAt != null ? JN.days[jAt] : null;
-    JN = j; jLoadAt = Date.now();
+    jUSD = JN = j; jLoadAt = Date.now();
     jAt = keep && j.days.includes(keep) && j.days.indexOf(keep) < j.days.length - 1 ? j.days.indexOf(keep) : null;  // the chosen day stays chosen; otherwise follow the latest
   } catch (e) { if (!JN) JN = { days: [], error: e.message }; }
   jBusy = false; renderJourney();
 }
 
-// the last day is "now": it follows live prices, so the page agrees with the overview
+const jMoney = (x, d = 2) => money(x, d, JN.eur ? 'EUR' : 'USD');
+const jSigned = x => sign(x) + jMoney(Math.abs(x));
+
+// Convert a fresh view of the dollar series. A weekend deposit belongs to the next trading day
+// on the chart, but its rate is the one on the entry itself. Only the latest value follows ticks.
+function euroJourney(j) {
+  const spot = fx(), rates = j.days.map(euroRate);
+  rates[rates.length - 1] = spot;
+  if (rates.some(r => !(r > 0)) || j.events.some(e => !(euroRate(e.date) > 0))) return null;
+  const atClose = (x, i) => x == null ? null : x / rates[i];
+  const flow = j.days.map(() => 0);
+  const events = j.events.map(e => {
+    const r = euroRate(e.date);
+    flow[e.i] += cashFlow(e) / r;
+    return { ...e, amount: e.amount == null ? null : e.amount / r, price: e.price == null ? null : e.price / r, fee: e.fee && e.fee / r };
+  });
+  let paid = 0;
+  return { ...j, eur: true, events, flow, in: flow.map(a => paid += a),
+    v: j.v.map(atClose), cash: j.cash.map(atClose), same: j.same.map(atClose), sp: j.sp.map(atClose),
+    hold: j.hold.map(h => ({ ...h, p: h.p.map(atClose) })),
+    lots: j.lots.map(l => ({ ...l, price: l.price / euroRate(l.date), fee: l.fee / euroRate(l.date), now: l.now && l.now / spot })) };
+}
+
+// The last day follows live prices. Always start from dollars so repeated refreshes never convert twice.
 function jSync() {
+  JN = jUSD;
   const n = jLast(), ok = S.positions.every(p => { const h = JN.hold.find(h => h.symbol === p.symbol); return h && Math.abs(h.q[n] - p.qty) < 1e-6; })
     && JN.hold.every(h => !h.q[n] || held(h.symbol));
   if (ok && !S.stale?.length) {
@@ -4807,6 +4881,7 @@ function jSync() {
     JN.cash[n] = S.cash; JN.v[n] = S.total;
     for (const l of JN.lots) l.now = JN.hold.find(h => h.symbol === l.symbol).p[n];
   }
+  if (cur === 'EUR') JN = euroJourney(jUSD) || jUSD;
   // each day's own result, with money put in or taken out left aside
   const pl = [], pc = [], g = [];
   for (let i = 0; i <= n; i++) {
@@ -4821,33 +4896,33 @@ function jSync() {
 function jMoments() {
   const out = [], n = jLast(), add = (i, icon, tone, head, text) => out.push({ i, icon, tone, head, text });
   const first = JN.events.filter(e => e.i === 0 && e.type === 'buy').map(e => e.symbol), seen = new Set(first);
-  add(0, 'flag', 'accent', 'The first day', `You put in <span class="pv">${usd(JN.flow[0])}</span>${first.length ? ' and bought ' + esc(words([...new Set(first)])) : ''}.`);
+  add(0, 'flag', 'accent', 'The first day', `You put in <span class="pv">${jMoney(JN.flow[0])}</span>${first.length ? ' and bought ' + esc(words([...new Set(first)])) : ''}.`);
   let sold = false, paid = false;
   for (const e of JN.events) {
-    if (e.type === 'buy' && !seen.has(e.symbol)) { seen.add(e.symbol); add(e.i, 'plus', 'accent', `${esc(e.symbol)} joins`, `Your first ${esc(e.symbol)}: <span class="pv">${qty(e.qty)}</span> at ${usd(e.price)}.`); }
-    if (e.type === 'sell' && !sold) { sold = true; add(e.i, 'coin', 'neutral', 'Your first sale', `<span class="pv">${qty(e.qty)}</span> ${esc(e.symbol)} at ${usd(e.price)}.`); }
-    if (e.type === 'dividend' && !paid) { paid = true; add(e.i, 'coin', 'up', 'Your first dividend', `<span class="pv">${usd(e.amount)}</span> from ${esc(e.symbol)}.`); }
+    if (e.type === 'buy' && !seen.has(e.symbol)) { seen.add(e.symbol); add(e.i, 'plus', 'accent', `${esc(e.symbol)} joins`, `Your first ${esc(e.symbol)}: <span class="pv">${qty(e.qty)}</span> at ${jMoney(e.price)}.`); }
+    if (e.type === 'sell' && !sold) { sold = true; add(e.i, 'coin', 'neutral', 'Your first sale', `<span class="pv">${qty(e.qty)}</span> ${esc(e.symbol)} at ${jMoney(e.price)}.`); }
+    if (e.type === 'dividend' && !paid) { paid = true; add(e.i, 'coin', 'up', 'Your first dividend', `<span class="pv">${jMoney(e.amount)}</span> from ${esc(e.symbol)}.`); }
   }
   let top = JN.v[0];
   for (let i = 1; i <= n; i++) if (JN.v[i] > top) {
     const r = rungs(top, JN.v[i]).at(-1); top = JN.v[i];
-    if (r) add(i, 'trend', 'up', `Passed <span class="pv">${usd(r, 0)}</span>`, `Worth <span class="pv">${usd(JN.v[i])}</span> at the close${JN.flow[i] > 0 ? ', with the money you added that day' : ''}.`);
+    if (r) add(i, 'trend', 'up', `Passed <span class="pv">${jMoney(r, 0)}</span>`, `Worth <span class="pv">${jMoney(JN.v[i])}</span> at the close${JN.flow[i] > 0 ? ', with the money you added that day' : ''}.`);
   }
   if (n >= 5) {
     const res = JN.v.map((v, i) => v - JN.in[i]), at = f => res.indexOf(f(...res)), hiR = at(Math.max), loR = at(Math.min);
-    if (res[hiR] > 0.5) add(hiR, 'trend', 'up', 'Furthest ahead', `<span class="pv">${sgn(res[hiR])}</span> on the <span class="pv">${usd(JN.in[hiR], 0)}</span> you had put in.`);
-    if (res[loR] < -0.5) add(loR, 'fall', 'down', 'Furthest behind', `<span class="pv">${sgn(res[loR])}</span> on the <span class="pv">${usd(JN.in[loR], 0)}</span> you had put in.`);
+    if (res[hiR] > 0.5) add(hiR, 'trend', 'up', 'Furthest ahead', `<span class="pv">${jSigned(res[hiR])}</span> on the <span class="pv">${jMoney(JN.in[hiR], 0)}</span> you had put in.`);
+    if (res[loR] < -0.5) add(loR, 'fall', 'down', 'Furthest behind', `<span class="pv">${jSigned(res[loR])}</span> on the <span class="pv">${jMoney(JN.in[loR], 0)}</span> you had put in.`);
     const days = JN.pc.map((p, i) => i).slice(1), best = days.reduce((a, b) => JN.pc[b] > JN.pc[a] ? b : a), worst = days.reduce((a, b) => JN.pc[b] < JN.pc[a] ? b : a);
-    if (JN.pc[best] > 0) add(best, 'pulse', 'up', 'Best day', `${pct(JN.pc[best])}, <span class="pv">${sgn(JN.pl[best])}</span>.`);
-    if (JN.pc[worst] < 0) add(worst, 'pulse', 'down', 'Worst day', `${pct(JN.pc[worst])}, <span class="pv">${sgn(JN.pl[worst])}</span>.`);
+    if (JN.pc[best] > 0) add(best, 'pulse', 'up', 'Best day', `${pct(JN.pc[best])}, <span class="pv">${jSigned(JN.pl[best])}</span>.`);
+    if (JN.pc[worst] < 0) add(worst, 'pulse', 'down', 'Worst day', `${pct(JN.pc[worst])}, <span class="pv">${jSigned(JN.pl[worst])}</span>.`);
     const hiV = JN.v.indexOf(Math.max(...JN.v));
-    if (hiV < n) add(hiV, 'star', 'warn', 'Highest value', `<span class="pv">${usd(JN.v[hiV])}</span> at the close.`);
+    if (hiV < n) add(hiV, 'star', 'warn', 'Highest value', `<span class="pv">${jMoney(JN.v[hiV])}</span> at the close.`);
   }
   const t0 = new Date(JN.days[0] + 'T12:00');
   for (const [name, mk] of [['100 days in', d => d.setDate(d.getDate() + 100)], ['Six months in', d => d.setMonth(d.getMonth() + 6)], ['One year in', d => d.setFullYear(d.getFullYear() + 1)], ['Two years in', d => d.setFullYear(d.getFullYear() + 2)], ['Five years in', d => d.setFullYear(d.getFullYear() + 5)]]) {
     const d = new Date(t0); mk(d);
     const key = d.toLocaleDateString('en-CA'), i = JN.days.findIndex(x => x >= key);
-    if (i > 0) add(i, 'cal', 'neutral', name, `Worth <span class="pv">${usd(JN.v[i])}</span>, with <span class="pv">${usd(JN.in[i], 0)}</span> put in.`);
+    if (i > 0) add(i, 'cal', 'neutral', name, `Worth <span class="pv">${jMoney(JN.v[i])}</span>, with <span class="pv">${jMoney(JN.in[i], 0)}</span> put in.`);
   }
   return out.sort((a, b) => a.i - b.i);
 }
@@ -4877,7 +4952,7 @@ function jPlay(on) {
 function renderJourney(light) {
   if (!S || !JN) return;
   if (light && (jTimer || performance.now() - jDrawAt < 2000)) return;
-  if (jGeo && JN.days.length && $('jPlot').matches(':hover')) return;  // not while the pointer is on the chart
+  if (jGeo && JN.days.length && $('jPlot').matches(':hover') && !!JN.eur === (cur === 'EUR')) return;
   const none = !JN.days.length;
   $('journey').classList.toggle('none', none);
   if (none) return put($('jText'), JN.error ? esc(JN.error) : 'Record your first deposit or buy with <b>+ Trade</b>. Your journey starts on that day, and this page fills in from there.');
@@ -4887,21 +4962,24 @@ function renderJourney(light) {
   const lots = jLots(), deps = JN.flow.filter(f => f > 0).length;
   const firstBuys = [...new Set(JN.events.filter(e => e.i === 0 && e.type === 'buy').map(e => e.symbol))];
   const best = lots.length ? lots.reduce((a, b) => b.r > a.r ? b : a) : null;
-  const byStock = S.positions.map(p => ({ s: p.symbol, pl: p.pl })).sort((a, b) => a.pl - b.pl);
+  const byStock = S.positions.map(p => ({ s: p.symbol, pl: JN.eur
+    ? lots.filter(l => l.symbol === p.symbol).reduce((sum, l) => sum + l.left * (p.price / fx() - l.paid), 0)
+    : p.pl })).sort((a, b) => a.pl - b.pl);
   put($('jTitle'), since < 1 ? 'Day one' : `${many(since, 'day')} in`);
-  let text = `You started on <b>${jLong(0)}</b> with <b class="pv">${usd(JN.flow[0])}</b>${firstBuys.length ? ', buying ' + esc(words(firstBuys)) : ''}. `;
-  if (since >= 1) text += `Since then you have put in <b class="pv">${usd(put$)}</b> over ${many(deps, 'deposit')}${lots.length ? ` and made ${many(lots.length, 'purchase')}` : ''}. `;
-  text += `It is worth <b class="pv">${usd(JN.v[n])}</b> now: <b class="${cls(res)}"><span class="pv">${sgn(res)}</span>${put$ > 0 ? ` (${pct(res / put$ * 100, 1)})` : ''}</b> on the money you put in. `;
-  if (same != null && since >= 1) text += `The same money in the ${esc(JN.bench)} on the same days would be worth <b class="pv">${usd(same)}</b>. `;
+  let text = cur === 'EUR' && !JN.eur ? 'Showing dollars until EUR rates are available. ' : '';
+  text += `You started on <b>${jLong(0)}</b> with <b class="pv">${jMoney(JN.flow[0])}</b>${firstBuys.length ? ', buying ' + esc(words(firstBuys)) : ''}. `;
+  if (since >= 1) text += `Since then you have put in <b class="pv">${jMoney(put$)}</b> over ${many(deps, 'deposit')}${lots.length ? ` and made ${many(lots.length, 'purchase')}` : ''}. `;
+  text += `It is worth <b class="pv">${jMoney(JN.v[n])}</b> now: <b class="${cls(res)}"><span class="pv">${jSigned(res)}</span>${put$ > 0 ? ` (${pct(res / put$ * 100, 1)})` : ''}</b> on the money you put in. `;
+  if (same != null && since >= 1) text += `The same money in the ${esc(JN.bench)} on the same days would be worth <b class="pv">${jMoney(same)}</b>. `;
   if (best && lots.length > 1) text += `Your best purchase so far is ${esc(best.symbol)} on ${jDate(best.i)} (<span class="${cls(best.r)}">${pct(best.r, 1)}</span>)`
-    + (byStock.length > 1 && byStock[0].pl < -0.5 ? `; ${esc(byStock[0].s)} has cost you the most (<span class="pv down">${sgn(byStock[0].pl)}</span>).` : '.');
+    + (byStock.length > 1 && byStock[0].pl < -0.5 ? `; ${esc(byStock[0].s)} has cost you the most (<span class="pv down">${jSigned(byStock[0].pl)}</span>).` : '.');
   put($('jText'), text);
   const st = (k, v, s) => `<div class="st"><div class="k">${k}</div><div class="v num">${v}</div>${s ? `<div class="s num">${s}</div>` : ''}</div>`;
   const moved = JN.pl.filter(x => Math.abs(x) >= 0.005), ups = moved.filter(x => x > 0).length, ahead = lots.filter(l => l.r > 0).length;
-  put($('jStats'), st('Put in', `<span class="pv">${usd(put$)}</span>`, many(deps, 'deposit'))
-    + st('Worth now', `<span class="pv">${usd(JN.v[n])}</span>`, `<span class="${cls(res)}">${arrow(res)} <span class="pv">${sgn(res)}</span></span>`)
+  put($('jStats'), st('Put in', `<span class="pv">${jMoney(put$)}</span>`, many(deps, 'deposit'))
+    + st('Worth now', `<span class="pv">${jMoney(JN.v[n])}</span>`, `<span class="${cls(res)}">${arrow(res)} <span class="pv">${jSigned(res)}</span></span>`)
     + st('Growth, day by day', `<span class="${cls(JN.g[n] - 1)}">${pct((JN.g[n] - 1) * 100, 1)}</span>`, 'deposits left out')
-    + st(`Same money in the ${esc(JN.bench)}`, same == null ? '—' : `<span class="pv">${usd(same)}</span>`, same == null || !put$ ? '' : `<span class="${cls(same - put$)}">${pct((same / put$ - 1) * 100, 1)}</span>`)
+    + st(`Same money in the ${esc(JN.bench)}`, same == null ? '—' : `<span class="pv">${jMoney(same)}</span>`, same == null || !put$ ? '' : `<span class="${cls(same - put$)}">${pct((same / put$ - 1) * 100, 1)}</span>`)
     + st('Days up', moved.length ? `${ups} of ${moved.length}` : '—', moved.length ? `${Math.round(ups / moved.length * 100)}% of trading days` : '')
     + st('Purchases ahead', lots.length ? `${ahead} of ${lots.length}` : '—', lots.length ? 'worth more than you paid' : ''));
 
@@ -4918,10 +4996,10 @@ function renderJourney(light) {
 function drawJourney() {
   const box = $('jPlot'), W = box.clientWidth, Hh = box.clientHeight;
   if (W < 80 || Hh < 80 || !JN?.days.length) return;
-  const eur = cur === 'EUR' && fx(), k = eur ? 1 / eur : 1, fmt = (x, d = 0) => money(x, d, eur ? 'EUR' : 'USD');
+  const fmt = (x, d = 0) => jMoney(x, d);
   const n = jLast(), pl = 4, pr = 62, pt = 16, pb = 22, made = jMode === 'made';
-  const v = JN.v.map(x => x * k), inn = JN.in.map(x => x * k);
-  const layers = made ? [...JN.hold.map(h => ({ name: h.symbol, col: colors[h.symbol] || 'var(--neutral)', v: h.q.map((q, i) => q * (h.p[i] || 0) * k) })), { name: 'Cash', col: 'var(--neutral)', v: JN.cash.map(c => Math.max(0, c) * k) }].filter(l => l.v.some(x => x > 0.005)) : [];
+  const v = JN.v, inn = JN.in;
+  const layers = made ? [...JN.hold.map(h => ({ name: h.symbol, col: colors[h.symbol] || 'var(--neutral)', v: h.q.map((q, i) => q * (h.p[i] || 0)) })), { name: 'Cash', col: 'var(--neutral)', v: JN.cash.map(c => Math.max(0, c)) }].filter(l => l.v.some(x => x > 0.005)) : [];
   let lo = made ? 0 : Math.min(...v, ...inn), hi = Math.max(...v, ...inn);
   const pad = (hi - lo || hi * 0.02 || 1) * 0.1; hi += pad; if (!made) lo = Math.max(0, lo - pad);
   const x = i => pl + (n ? i / n : .5) * (W - pl - pr), y = val => pt + (hi - val) / (hi - lo) * (Hh - pt - pb), f = z => z.toFixed(1);
@@ -4969,7 +5047,7 @@ function drawJourney() {
     if (down) { hov.style.display = 'none'; tip.style.display = 'none'; return jSet(i); }
     hov.style.display = ''; hov.querySelector('line').setAttribute('x1', x(i)); hov.querySelector('line').setAttribute('x2', x(i));
     const res = JN.v[i] - JN.in[i];
-    tip.innerHTML = `<b class="pv">${usd(JN.v[i])}</b><span>${jDate(i, { weekday: 'short', month: 'short', day: 'numeric' })} · </span><span class="${cls(res)} pv">${sgn(res)}</span>`;
+    tip.innerHTML = `<b class="pv">${jMoney(JN.v[i])}</b><span>${jDate(i, { weekday: 'short', month: 'short', day: 'numeric' })} · </span><span class="${cls(res)} pv">${jSigned(res)}</span>`;
     tip.style.display = 'block'; tip.style.left = clamp(x(i), 90, Math.max(90, W - 90)) + 'px';
   };
   svg.onpointerup = svg.onpointercancel = () => { down = false; };
@@ -4987,10 +5065,10 @@ function jLegend() {
   if (!JN?.days.length) return;
   const i = jIdx(), band = c => `<i class="key band" style="background:color-mix(in srgb, var(--${c}) 34%, transparent)"></i>`;
   put($('jKey'), jMode === 'made'
-    ? JN.hold.filter(h => h.q.some(q => q > 0)).map(h => `<span><i class="sw" style="background:${colors[h.symbol] || 'var(--neutral)'}"></i>${esc(h.symbol)} <b class="pv">${usd(h.q[i] * (h.p[i] || 0), 0)}</b></span>`).join('')
-      + (JN.cash.some(c => c > 0.005) ? `<span><i class="sw" style="background:var(--neutral)"></i>Cash <b class="pv">${usd(Math.max(0, JN.cash[i]), 0)}</b></span>` : '')
-      + `<span><i class="key dashed" style="border-color:var(--text)"></i>Money you put in <b class="pv">${usd(JN.in[i], 0)}</b></span>`
-    : `<span><i class="key" style="border-color:var(--text)"></i>Portfolio value <b class="pv">${usd(JN.v[i], 0)}</b></span><span><i class="key" style="border-color:var(--text-3)"></i>Money you put in <b class="pv">${usd(JN.in[i], 0)}</b></span><span>${band('up')}Ahead</span><span>${band('down')}Behind</span>`);
+    ? JN.hold.filter(h => h.q.some(q => q > 0)).map(h => `<span><i class="sw" style="background:${colors[h.symbol] || 'var(--neutral)'}"></i>${esc(h.symbol)} <b class="pv">${jMoney(h.q[i] * (h.p[i] || 0), 0)}</b></span>`).join('')
+      + (JN.cash.some(c => c > 0.005) ? `<span><i class="sw" style="background:var(--neutral)"></i>Cash <b class="pv">${jMoney(Math.max(0, JN.cash[i]), 0)}</b></span>` : '')
+      + `<span><i class="key dashed" style="border-color:var(--text)"></i>Money you put in <b class="pv">${jMoney(JN.in[i], 0)}</b></span>`
+    : `<span><i class="key" style="border-color:var(--text)"></i>Portfolio value <b class="pv">${jMoney(JN.v[i], 0)}</b></span><span><i class="key" style="border-color:var(--text-3)"></i>Money you put in <b class="pv">${jMoney(JN.in[i], 0)}</b></span><span>${band('up')}Ahead</span><span>${band('down')}Behind</span>`);
 }
 
 // ---- the chosen day ----
@@ -5001,14 +5079,14 @@ function renderJDay() {
   const rows = JN.hold.map(h => ({ s: h.symbol, q: h.q[i], p: h.p[i] || 0, val: h.q[i] * (h.p[i] || 0) })).filter(r => r.q > 0);
   if (JN.cash[i] >= 0.5) rows.push({ s: 'Cash', val: JN.cash[i] });
   const st = (k, val, s) => `<div class="st"><div class="k">${k}</div><div class="v num">${val}</div>${s ? `<div class="s num">${s}</div>` : ''}</div>`;
-  const evs = JN.events.filter(e => e.i === i), line = e => e.type === 'buy' ? `Bought <span class="pv">${qty(e.qty)}</span> <b>${esc(e.symbol)}</b> at ${usd(e.price)}` : e.type === 'sell' ? `Sold <span class="pv">${qty(e.qty)}</span> <b>${esc(e.symbol)}</b> at ${usd(e.price)}`
-    : e.type === 'deposit' ? `Put in <b class="pv">${usd(e.amount)}</b>` : e.type === 'withdraw' ? `Took out <b class="pv">${usd(e.amount)}</b>` : `Dividend from <b>${esc(e.symbol)}</b>: <span class="pv">${usd(e.amount)}</span>`;
+  const evs = JN.events.filter(e => e.i === i), line = e => e.type === 'buy' ? `Bought <span class="pv">${qty(e.qty)}</span> <b>${esc(e.symbol)}</b> at ${jMoney(e.price)}` : e.type === 'sell' ? `Sold <span class="pv">${qty(e.qty)}</span> <b>${esc(e.symbol)}</b> at ${jMoney(e.price)}`
+    : e.type === 'deposit' ? `Put in <b class="pv">${jMoney(e.amount)}</b>` : e.type === 'withdraw' ? `Took out <b class="pv">${jMoney(e.amount)}</b>` : `Dividend from <b>${esc(e.symbol)}</b>: <span class="pv">${jMoney(e.amount)}</span>`;
   const icon = { buy: 'plus', sell: 'coin', deposit: 'download', withdraw: 'redo', dividend: 'coin' };
   $('jDay').innerHTML = `<div class="jd-top"><b>${i === n && jAt == null ? 'Now' : jDate(i, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })}</b><span class="tag">${i === n && jAt == null ? jDate(i, { month: 'short', day: 'numeric' }) + ' · ' : ''}day ${dayNo}</span></div>
-    <div class="jd-v num pv">${usd(v)}</div>
-    <div class="jd-r num"><span class="delta ${cls(res)}"><span class="${cls(res)}">${arrow(res)} <span class="pv">${sgn(res)}</span>${inn > 0 ? ` (${pct(res / inn * 100)})` : ''}</span><small>on the money put in</small></span></div>
-    <div class="kv jd-kv">${st('Put in by then', `<span class="pv">${usd(inn)}</span>`, JN.flow[i] ? `<span class="pv">${sgn(JN.flow[i])}</span> that day` : '')}${st(i === n && jAt == null ? 'Latest day' : 'That day', `<span class="${cls(JN.pl[i])}">${pct(JN.pc[i])}</span>`, `<span class="pv">${sgn(JN.pl[i])}</span>`)}</div>
-    <div class="jd-h num">${rows.map(r => `<div class="r"><b><i class="sw" style="background:${r.s === 'Cash' ? 'var(--neutral)' : colors[r.s] || 'var(--neutral)'}"></i>${esc(r.s)}</b><div class="tk"><i style="width:${v > 0 ? clamp(r.val / v * 100, 0, 100).toFixed(1) : 0}%;background:${r.s === 'Cash' ? 'var(--neutral)' : colors[r.s] || 'var(--neutral)'}"></i></div><span class="val"><span class="pv">${usd(r.val)}</span>${r.q ? `<span class="sub"><span class="pv">${qty(r.q)}</span> × ${usd(r.p)}</span>` : `<span class="sub">${v > 0 ? (r.val / v * 100).toFixed(1) : 0}%</span>`}</span></div>`).join('')}</div>
+    <div class="jd-v num pv">${jMoney(v)}</div>
+    <div class="jd-r num"><span class="delta ${cls(res)}"><span class="${cls(res)}">${arrow(res)} <span class="pv">${jSigned(res)}</span>${inn > 0 ? ` (${pct(res / inn * 100)})` : ''}</span><small>on the money put in</small></span></div>
+    <div class="kv jd-kv">${st('Put in by then', `<span class="pv">${jMoney(inn)}</span>`, JN.flow[i] ? `<span class="pv">${jSigned(JN.flow[i])}</span> that day` : '')}${st(i === n && jAt == null ? 'Latest day' : 'That day', `<span class="${cls(JN.pl[i])}">${pct(JN.pc[i])}</span>`, `<span class="pv">${jSigned(JN.pl[i])}</span>`)}</div>
+    <div class="jd-h num">${rows.map(r => `<div class="r"><b><i class="sw" style="background:${r.s === 'Cash' ? 'var(--neutral)' : colors[r.s] || 'var(--neutral)'}"></i>${esc(r.s)}</b><div class="tk"><i style="width:${v > 0 ? clamp(r.val / v * 100, 0, 100).toFixed(1) : 0}%;background:${r.s === 'Cash' ? 'var(--neutral)' : colors[r.s] || 'var(--neutral)'}"></i></div><span class="val"><span class="pv">${jMoney(r.val)}</span>${r.q ? `<span class="sub"><span class="pv">${qty(r.q)}</span> × ${jMoney(r.p)}</span>` : `<span class="sub">${v > 0 ? (r.val / v * 100).toFixed(1) : 0}%</span>`}</span></div>`).join('')}</div>
     ${evs.length ? `<ul class="acts jd-ev">${evs.map(e => `<li><span class="ico">${ic(icon[e.type], 14)}</span><div class="w">${line(e)}${e.note ? `<span class="sub">${esc(e.note)}</span>` : ''}</div></li>`).join('')}</ul>` : ''}`;
   $('jWhen').textContent = jDate(i, { month: 'short', day: 'numeric', year: 'numeric' });
 }
@@ -5028,8 +5106,8 @@ function renderJLots(lots) {
   put($('jLotRows'), rows.map(l => `<tr data-i="${l.i}" title="Show this day">
     <td>${jDate(l.i, JN.days[l.i].slice(0, 4) !== JN.days[jLast()].slice(0, 4) ? { month: 'short', day: 'numeric', year: 'numeric' } : undefined)}</td>
     <td><div class="sym"><i class="sw" style="background:${colors[l.symbol] || 'var(--neutral)'}"></i><b>${esc(l.symbol)}</b>${l.left < l.qty - 1e-9 ? `<span class="badge">${l.left > 1e-9 ? 'part sold' : 'sold since'}</span>` : ''}</div></td>
-    <td class="num hide-s"><span class="pv">${qty(l.qty)}</span></td><td class="num hide-s">${usd(l.paid)}</td><td class="num hide-s">${l.now ? usd(l.now) : '—'}</td>
-    <td class="num"><span class="${cls(l.r)}">${arrow(l.r)} ${pct(l.r, 1)}</span><span class="sub"><span class="only-s">paid ${usd(l.paid)}</span><span class="hide-s pv ${cls(l.gain)}">${sgn(l.gain)}</span></span></td>
+    <td class="num hide-s"><span class="pv">${qty(l.qty)}</span></td><td class="num hide-s">${jMoney(l.paid)}</td><td class="num hide-s">${l.now ? jMoney(l.now) : '—'}</td>
+    <td class="num"><span class="${cls(l.r)}">${arrow(l.r)} ${pct(l.r, 1)}</span><span class="sub"><span class="only-s">paid ${jMoney(l.paid)}</span><span class="hide-s pv ${cls(l.gain)}">${jSigned(l.gain)}</span></span></td>
     <td class="wbar"><div class="plb"><div class="bar"><i class="${l.r >= 0 ? 'up' : 'down'}" style="width:${(Math.abs(l.r) / top * 50).toFixed(1)}%"></i></div></div></td>
     <td class="num hide-s">${l.b == null ? '—' : `<span class="flat">${pct(l.b, 1)}</span>`}</td>
     <td class="num">${l.edge == null ? '—' : `<span class="${cls(l.edge)}">${l.edge >= 0 ? 'ahead' : 'behind'} by ${Math.abs(l.edge).toFixed(1)}</span>`}</td></tr>`).join(''));
@@ -5049,11 +5127,11 @@ function renderJMonths() {
   const top = Math.max(1, ...ms.map(m => Math.abs(m.r))), years = new Set(ms.map(m => m.ym.slice(0, 4))).size > 1;
   put($('jMonthRows'), [...ms].reverse().map((m, k) => `<tr data-i="${m.b}" title="Show the end of this month">
     <td><span class="hide-s">${new Date(m.ym + '-15T12:00').toLocaleDateString([], years ? { month: 'short', year: 'numeric' } : { month: 'long' })}</span><span class="only-s">${new Date(m.ym + '-15T12:00').toLocaleDateString([], years ? { month: 'short', year: '2-digit' } : { month: 'short' })}</span>${k === 0 ? ' <span class="badge">so far</span>' : ''}</td>
-    <td class="num hide-s">${Math.abs(m.add) > 0.004 ? `<span class="pv">${sgn(m.add)}</span>` : '<span class="flat">—</span>'}</td>
-    <td class="num"><span class="${cls(m.r)}">${arrow(m.r)} ${pct(m.r, 1)}</span><span class="sub pv ${cls(m.pl)}">${sgn(m.pl)}</span></td>
+    <td class="num hide-s">${Math.abs(m.add) > 0.004 ? `<span class="pv">${jSigned(m.add)}</span>` : '<span class="flat">—</span>'}</td>
+    <td class="num"><span class="${cls(m.r)}">${arrow(m.r)} ${pct(m.r, 1)}</span><span class="sub pv ${cls(m.pl)}">${jSigned(m.pl)}</span></td>
     <td class="wbar"><div class="plb"><div class="bar"><i class="${m.r >= 0 ? 'up' : 'down'}" style="width:${(Math.abs(m.r) / top * 50).toFixed(1)}%"></i></div></div></td>
     <td class="num">${m.sp == null ? '—' : `<span class="flat">${pct(m.sp, 1)}</span>`}</td>
-    <td class="num"><span class="pv">${usd(JN.v[m.b], 0)}</span></td></tr>`).join(''));
+    <td class="num"><span class="pv">${jMoney(JN.v[m.b], 0)}</span></td></tr>`).join(''));
 }
 
 // ---- every trading day as a square ----
@@ -5067,7 +5145,7 @@ function renderJCal() {
     const d = new Date(JN.days[i] + 'T12:00'), col = wk(JN.days[i]) - w0 + 2, row = (d.getDay() + 6) % 7 + 2, p = JN.pc[i], ym = JN.days[i].slice(0, 7);
     if (ym !== seenM) { seenM = ym; h += `<span class="m" style="grid-column:${col}">${d.toLocaleDateString([], { month: 'short' })}</span>`; }
     const tone = Math.abs(p) < 0.005 ? 'var(--surface-2)' : `color-mix(in srgb, var(--${p > 0 ? 'up' : 'down'}) ${(18 + 82 * Math.min(1, Math.abs(p) / cap)).toFixed(0)}%, var(--surface-2))`;
-    h += `<i class="${busy.has(i) ? 'ev' : ''}${i === jIdx() ? ' on' : ''}" data-i="${i}" style="grid-column:${col};grid-row:${row};background:${tone}" data-tip="${esc(`<b class="${cls(p)}">${pct(p)}</b><span>${d.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' })}${hide ? '' : ' · ' + sgn(JN.pl[i])}${busy.has(i) ? ' · you traded' : ''}</span>`)}"></i>`;
+    h += `<i class="${busy.has(i) ? 'ev' : ''}${i === jIdx() ? ' on' : ''}" data-i="${i}" style="grid-column:${col};grid-row:${row};background:${tone}" data-tip="${esc(`<b class="${cls(p)}">${pct(p)}</b><span>${d.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' })}${hide ? '' : ' · ' + jSigned(JN.pl[i])}${busy.has(i) ? ' · you traded' : ''}</span>`)}"></i>`;
   }
   h += ['Mon', '', 'Wed', '', 'Fri'].map((d, k) => d ? `<span class="d" style="grid-row:${k + 2}">${d}</span>` : '').join('');
   box.style.setProperty('--c', size + 'px');
@@ -6124,7 +6202,7 @@ function snapSvg(amounts) {
     ${T(116, 80, 'Folio', `font-size="24" font-weight="650" fill="${c('text')}"`)}
     ${T(W - 64, 80, `${dl(0)} – ${dl(n)}`, `font-size="20" fill="${c('text-3')}" text-anchor="end"`)}
     ${T(64, 150, since < 1 ? 'DAY ONE' : `${since} ${since === 1 ? 'DAY' : 'DAYS'} IN`, `font-size="18" font-weight="600" letter-spacing="1.5" fill="${c('text-3')}"`)}
-    ${amounts ? T(64, 232, usd(JN.v[n]), `font-size="84" font-weight="680" letter-spacing="-2" fill="${c('text')}"`) + T(64, 282, `${sgn(res)} (${pct(rp, 1)}) on ${usd(put$)} put in`, `font-size="26" font-weight="550" fill="${tone}"`)
+    ${amounts ? T(64, 232, jMoney(JN.v[n]), `font-size="84" font-weight="680" letter-spacing="-2" fill="${c('text')}"`) + T(64, 282, `${jSigned(res)} (${pct(rp, 1)}) on ${jMoney(put$)} put in`, `font-size="26" font-weight="550" fill="${tone}"`)
       : T(64, 236, pct(rp, 1), `font-size="92" font-weight="680" letter-spacing="-2" fill="${tone}"`) + T(64, 282, 'on the money put in', `font-size="26" fill="${c('text-2')}"`)}
     ${n ? `<path d="${rib}" fill="${c('up')}" opacity=".22" clip-path="url(#u)"/><path d="${rib}" fill="${c('down')}" opacity=".22" clip-path="url(#d)"/>` : ''}
     <path d="${step}" fill="none" stroke="${c('text-3')}" stroke-width="2" stroke-linejoin="round"/><path d="${line}" fill="none" stroke="${c('text')}" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
@@ -6145,6 +6223,8 @@ const snapPng = () => new Promise((res, rej) => {
 function drawSnap() { $('snapImg').src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(snapSvg($('snapAmt').checked)); }
 function openSnap() {
   if (!JN?.days.length || !S) return toast('Record a deposit or a buy first.', true);
+  jSync();
+  if (cur === 'EUR' && !JN.eur) return toast('EUR rates are unavailable. Try again later or switch to USD.', true);
   $('snapAmt').checked = false; $('snapCopy').hidden = !(navigator.clipboard && window.ClipboardItem);
   drawSnap(); $('snap').showModal();
 }
