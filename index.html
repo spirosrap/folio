@@ -116,16 +116,6 @@ td.fl-up { animation: flup .8s ease-out; } td.fl-down { animation: fldn .8s ease
 .tile .v { font-size: 19px; font-weight: 620; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; letter-spacing: -.01em; }
 .tile .s { font-size: 12px; margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-#tiles .tile { align-content: center; }
-#tiles .return-pct { font-size: 13px; font-weight: 550; }
-#tiles .adjusted-return { margin-top: 3px; font-size: 13px; font-weight: 550; }
-#tiles .adjusted-return .k { font-weight: 400; }
-#tiles:has(.adjusted-return) .s, #tiles .tile:has(.adjusted-return) :is(.v, .k) { white-space: normal; }
-#tiles .pv, #tiles .return-pct { white-space: nowrap; }
-@media (min-width: 861px) {
-  #tiles:has(.adjusted-return) { grid-template-columns: minmax(202px, 1fr) repeat(4, minmax(0, 1fr)); }
-}
-
 /* ---- chart card ---- */
 .chart-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px 16px; flex-wrap: wrap; margin-bottom: 10px; }
 .chart-tools { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
@@ -2912,39 +2902,16 @@ async function loadEuroHistory() {
 const euroRate = date => euroHistory && (date >= euroHistory.today ? fx() : euroHistory.rates[date]);
 const cashFlow = t => t.type === 'deposit' ? t.amount : t.type === 'withdraw' ? -t.amount : 0;
 
-// Compare today's euro value with the euro equivalent of each cash flow on its own date.
-function adjustedEuroReturn(spot) {
-  if (!(spot > 0)) return null;
-  let paid = 0;
-  for (const t of S.transactions) {
-    const flow = cashFlow(t);
-    if (!flow) continue;
-    const rate = euroRate(t.date);
-    if (!(rate > 0)) return null;
-    paid += flow / rate;
-  }
-  return { gain: S.total / spot - paid, paid };
-}
-
 function totalReturnTile() {
   const gain = S.total - S.deposited;
   const amount = `<span class="pv ${cls(gain)}">${sgn(gain)}</span>`;
-  const percent = S.deposited > 0.005 ? pct(gain / S.deposited * 100) : '';
-  if (cur !== 'EUR') {
-    return ['Total return', amount,
-      percent ? `<span class="${cls(gain)}">${arrow(gain)} ${percent}</span> <span class="flat">of deposits</span>` : '<span class="flat">gains, sells and dividends</span>',
-      'Portfolio value minus deposits plus withdrawals, including gains on holdings, sales, dividends and currency changes.'];
-  }
-  const adj = adjustedEuroReturn(fx());
-  let detail = euroLoading ? 'Loading EUR rates…' : 'EUR rates unavailable';
-  if (adj) {
-    const value = sign(adj.gain) + money(Math.abs(adj.gain), 2, 'EUR');
-    const rate = adj.paid > 0.005 ? ` (${pct(adj.gain / adj.paid * 100)})` : '';
-    detail = `<span class="${cls(adj.gain)}"><span class="pv">${value}</span>${rate}</span>`;
-  }
-  return ['Total return', amount + (percent ? ` <span class="return-pct ${cls(gain)}">(${percent})</span>` : ''),
-    `<div class="adjusted-return"><div class="k">Currency-adjusted return</div>${detail}</div>`,
-    'Total return shows your dollar gain or loss at today’s rate. The percentage uses net dollar deposits. Currency-adjusted return values each deposit and withdrawal at the rate on its date.'];
+  const detail = S.deposited > 0.005
+    ? `<span class="${cls(gain)}">${arrow(gain)} ${pct(gain / S.deposited * 100)}</span> <span class="flat">of deposits</span>`
+    : '<span class="flat">gains, sells and dividends</span>';
+  const tip = cur === 'EUR' && fx()
+    ? 'Your dollar gain or loss converted at today’s rate. The percentage uses net dollar deposits.'
+    : 'Portfolio value minus deposits plus withdrawals, including gains on holdings, sales, dividends and currency changes.';
+  return ['Total return', amount, detail, tip];
 }
 
 function clockText() {
