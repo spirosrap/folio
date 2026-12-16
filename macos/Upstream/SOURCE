@@ -1,6 +1,6 @@
 repository https://github.com/spirosrap/folio
-commit 61440b30d6273b9672a9b0bbea80db45f6ba537b
-version 17.1
-sha256 c48cde8fd9ad46274b2cecad0a608524b6fda36982d0edde56565d2e2e3c56dc  server.py
-sha256 f7352e74fc6c581b77a02172ffb0eae9fdaf254f110c177c6d6cb74422fc4c0b  index.html
+commit 629b684c4663a69ec18668a324a20a238e972a76
+version 17.2
+sha256 cae1f5b8b11bc1ff6ea1360446beb09319f8c8b157f90b8ab9460589588d924c  server.py
+sha256 b30d379df04553346aff4eab13be26c7e7435bb757b9f3b85de74ff35fe52d86  index.html
 sha256 8cb046f91d2c22f94e011a2b8f019dfe48685eb9a8c97d3df5a3f8437f38db2e  icon.svg
