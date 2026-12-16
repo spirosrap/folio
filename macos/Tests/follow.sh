@@ -38,6 +38,7 @@ listen = {"js": "window.said = []; new MutationObserver(l => l.forEach(m => m.ad
 there = {"until": "typeof S !== 'undefined' && S && document.querySelectorAll('#rows tr').length > 0", "for": 60}
 told = {"js": "await new Promise(r => setTimeout(r, 1200)); return { entries: S.transactions.length, said: window.said }"}
 json.dump([listen, there, told], open(t + "/open.json", "w"))
+json.dump([there, {"minimize": True}, {"wait": 12}, {"window": True}], open(t + "/minimized.json", "w"))
 json.dump([listen, there, told, {"js": "return 'change it now'"}, {"wait": 16}, there,
            {"js": "return { left_open: S.transactions.length }"}], open(t + "/leave.json", "w"))
 json.dump([listen, there, told, {"js": "window.sameVisit = true; return 'change it now'"}, {"wait": 6}, {"fetch": True}, there,
@@ -97,4 +98,14 @@ add "$T/there/portfolio.json" while-left-open
 wait $folio || fail "a step failed while Folio was left open"
 same portfolio.json && grep -q '"left_open":38' "$T/out" || fail "a Folio left open did not fetch by itself"
 
-print "Following works: first fetch, an entry recorded here, a change while open, the other Folio out of reach, a file written here, and a Folio left open."
+# 7. Change the source only after AppKit reports the window minimized. No manual fetch or restore.
+rm -f "$T/out"
+FOLIO_FOLLOW_EVERY=6 open_folio "$T/there" "$T/minimized.json" &
+folio=$!
+until grep -q '"minimized":true' "$T/out" 2>/dev/null; do sleep 0.2; kill -0 $folio 2>/dev/null || fail "Folio did not minimize"; done
+add "$T/there/portfolio.json" while-minimized
+wait $folio || fail "a step failed while Folio was minimized"
+grep -q '"window":{.*"minimized":true' "$T/out" || fail "the window did not stay minimized"
+same portfolio.json || fail "the minimized Folio did not fetch the new entry"
+
+print "Following works: first fetch, an entry recorded here, a change while open, the other Folio out of reach, a file written here, and automatic updates with the window visible or minimized."

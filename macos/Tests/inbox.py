@@ -57,6 +57,7 @@ with tempfile.TemporaryDirectory() as work:
     # notices, but a locally generated notice should survive without acquiring a duplicate.
     local = json.loads((here / "inbox.json").read_text())
     local["settings"]["movePct"] = 7
+    local["settings"]["desktop"] = True
     now = int(time.time())
     local["events"].append(dict(box["events"][-1], id="local", title="both", t=now))
     local["marks"]["summary:both"] = now
@@ -65,6 +66,7 @@ with tempfile.TemporaryDirectory() as work:
     add("both", now)
     states = run(check)
     assert states == [{"ids": ["local"], "badge": "1"}], states
-    assert json.loads((here / "inbox.json").read_text())["settings"]["movePct"] == 7
+    settings = json.loads((here / "inbox.json").read_text())["settings"]
+    assert settings["movePct"] == 7 and settings["desktop"] is True
     assert json.loads((there / "inbox.json").read_text()) == box
     print("Read and cleared notices stay that way across fetches and relaunch. New notices still arrive.")

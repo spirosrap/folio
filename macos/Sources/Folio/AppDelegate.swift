@@ -83,9 +83,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
         if driver == nil { look() }
     }
 
-    /// Fetches from the followed Folio if it is time, and if the window is there to show what comes.
+    /// An open window keeps following the ledger even when minimized. Closing it pauses automatic fetches.
     private func look() {
-        guard let follow, follow.due, main.window.isVisible, !main.window.isMiniaturized else { return }
+        guard let follow, follow.due, main.window.isVisible || main.window.isMiniaturized else { return }
         fetch()
     }
 

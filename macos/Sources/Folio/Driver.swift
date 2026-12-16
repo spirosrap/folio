@@ -13,6 +13,7 @@ import WebKit
 ///     {"wait": 1.5}                         seconds
 ///     {"shot": "name.png"}                  a picture of the page, into --out
 ///     {"frame": "name.png"}                 a picture of the whole window, title bar included (with --visible)
+///     {"minimize": true}                    minimize the window, leaving the app running
 ///     {"window": true}                      report the window's colour, look and zoom, and the Go menu
 ///     {"fetch": true}                       fetch the followed Folio's data now (as Fetch Ledger Now does) and report
 /// Every line it prints is JSON. It ends with {"done": true, "errors": […]} and status 0, or status 1 if a step failed
@@ -130,6 +131,13 @@ final class Driver {
                     }
                     say(["step": n, "fetch": came])
                     try await pause(1.5)
+                } else if step["minimize"] as? Bool == true {
+                    let w = window.window
+                    w.styleMask.insert(.miniaturizable)   // the offscreen test window normally has no buttons
+                    w.miniaturize(nil)
+                    try await pause(0.6)
+                    guard w.isMiniaturized else { throw Problem(text: "The window did not minimize") }
+                    say(["step": n, "minimized": true])
                 } else if step["window"] != nil {
                     let w = window.window
                     let c = w.backgroundColor.usingColorSpace(.sRGB)
@@ -138,6 +146,7 @@ final class Driver {
                         "paper": c.map { String(format: "#%02x%02x%02x", Int(($0.redComponent * 255).rounded()), Int(($0.greenComponent * 255).rounded()), Int(($0.blueComponent * 255).rounded())) } ?? "",
                         "look": w.appearance?.name.rawValue ?? "the system's",
                         "zoom": window.web.pageZoom,
+                        "minimized": w.isMiniaturized,
                         "go": go.filter { !$0.isSeparatorItem }.map { $0.title + ($0.state == .on ? " ✓" : "") },
                     ] as [String: Any]])
                 } else if let seconds = step["wait"] as? Double {
