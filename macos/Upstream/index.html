@@ -6795,6 +6795,20 @@ async function loadRules(force) {
   try { RL = await api('/api/rules'); rlAt = Date.now(); rlErr = ''; } catch (e) { rlErr = e.message; }
   rlBusy = false; renderRules();
 }
+// When the shares a sale is set against were bought: one day, or the first and last of several buys.
+function rlBought(t) {
+  const d = x => { const v = new Date(x + 'T12:00:00'); return v.toLocaleDateString([], { month: 'short', day: 'numeric', ...(v.getFullYear() !== new Date().getFullYear() && { year: 'numeric' }) }); };
+  return t.from === t.to ? d(t.from) : `${d(t.from)} to ${d(t.to)}`;
+}
+// Name the shares each sale is set against, and say so when the holding as a whole points the other way.
+function rlAgainst(sells) {
+  const known = sells.filter(t => t.basis != null);
+  if (!known.length) return '';
+  const lots = known.map(t => `${known.length > 1 ? esc(rlName(t.symbol)) + ': ' : ''}those bought ${rlBought(t)} at <span class="pv">${usd(t.basis)}</span>${t.lots > 1 ? ' on average' : ''}`).join('; ');
+  const odd = known.filter(t => t.whole != null && Math.abs(t.whole) >= 0.005 && Math.abs(t.gain) >= 0.005 && (t.whole > 0) !== (t.gain > 0))
+    .map(t => `${esc(rlName(t.symbol))} as a whole is ${t.whole > 0 ? 'up' : 'down'} <span class="pv">${usd(Math.abs(t.whole))}</span>: the shares you keep cost ${t.whole > 0 ? 'less' : 'more'}, and they carry the ${t.whole > 0 ? 'gain' : 'loss'}`);
+  return ` (${lots})${odd.length ? '. ' + odd.join('. ') : ''}`;
+}
 const rlName = k => RL?.names.find(n => n.symbol === k)?.tracks ? `S&P 500 (${k.split('.')[0]})` : label(k);
 const rlCol = k => colors[k] || 'var(--neutral)';
 const rlPts = v => `${Math.abs(v).toFixed(1)} ${Math.abs(v).toFixed(1) === '1.0' ? 'point' : 'points'}`;
@@ -6869,8 +6883,8 @@ function rlWayH(key, mo) {
     const w = RL.ways[key], sells = w.trades.filter(t => t.side === 'sell'), buys = w.trades.filter(t => t.side === 'buy'), other = buys.filter(t => t.cur);
     const fxPct = w.exchange != null && other.length ? w.exchange / other.reduce((a, t) => a + t.usd, 0) * 100 : null, sw = swingOf(w.after);
     left = `<p class="rl-lead">${key === 'enough' ? 'The least trading that puts every rule right today. Each one is left about a point inside its limit, so the next small move in prices does not undo it.' : 'Every holding brought to the share your target mix gives it, today.'}</p>
-      <ul class="rl-trades">${w.trades.map(t => `<li><span class="rl-side ${t.side}">${t.side === 'sell' ? 'Sell' : 'Buy'}</span><div><b>${t.all ? 'all ' : ''}<span class="pv">${+t.qty.toFixed(4)}</span> ${esc(rlName(t.symbol))}</b><span class="rl-sub num">about <span class="pv">${t.native != null ? `${money(t.native, 2, t.cur)} (${usd(t.usd)})` : usd(t.usd)}</span> at ${t.native != null ? money(t.native / t.qty, 2, t.cur) : usd(t.price)}${t.gain != null ? ` · settles a ${t.gain >= 0 ? 'gain' : 'loss'} of <span class="pv">${usd(Math.abs(t.gain))}</span>` : ''}</span></div><button class="mini" type="button" data-rec="${esc(t.symbol)}" data-side="${t.side}" data-qty="${t.qty.toFixed(4)}" title="Once you have placed it with your broker, open it here to record the real fill">Record</button></li>`).join('')}</ul>
-      <ul class="rl-costs">${sells.length ? `<li>${sells.length > 1 ? 'The sales' : 'The sale'} would settle a ${w.gain >= 0 ? 'gain' : 'loss'} of <b class="pv">${usd(Math.abs(w.gain))}</b>, set against the oldest shares you bought, as a broker counts it. ${sale.gains ? esc(sale.gains) : 'Whether a gain is taxed depends on where you live; say where on the Learn page and Folio will tell you.'}</li>` : ''}
+      <ul class="rl-trades">${w.trades.map(t => `<li><span class="rl-side ${t.side}">${t.side === 'sell' ? 'Sell' : 'Buy'}</span><div><b>${t.all ? 'all ' : ''}<span class="pv">${+t.qty.toFixed(4)}</span> ${esc(rlName(t.symbol))}</b><span class="rl-sub num">about <span class="pv">${t.native != null ? `${money(t.native, 2, t.cur)} (${usd(t.usd)})` : usd(t.usd)}</span> at ${t.native != null ? money(t.native / t.qty, 2, t.cur) : usd(t.price)}${t.gain != null ? ` · a ${t.gain >= 0 ? 'gain' : 'loss'} of <span class="pv">${usd(Math.abs(t.gain))}</span>${t.basis != null ? ` on shares bought ${rlBought(t)} at <span class="pv">${usd(t.basis)}</span>${t.lots > 1 ? ' on average' : ''}` : ''}` : ''}</span></div><button class="mini" type="button" data-rec="${esc(t.symbol)}" data-side="${t.side}" data-qty="${t.qty.toFixed(4)}" title="Once you have placed it with your broker, open it here to record the real fill">Record</button></li>`).join('')}</ul>
+      <ul class="rl-costs">${sells.length ? `<li>${sells.length > 1 ? 'The sales' : 'The sale'} would settle a ${w.gain >= 0 ? 'gain' : 'loss'} of <b class="pv">${usd(Math.abs(w.gain))}</b>. As a broker counts it, a sale is set against the oldest shares you bought${rlAgainst(sells)}. ${sale.gains ? esc(sale.gains) : 'Whether a gain is taxed depends on where you live; say where on the Learn page and Folio will tell you.'}</li>` : ''}
         ${w.levy > 0 ? `<li>A levy of ${+sale.levy}% on what is sold: about <span class="pv">${usd(w.levy)}</span>.</li>` : ''}
         ${fxPct != null ? `<li>Buying what is priced in another currency with dollars has cost you about ${fxPct.toFixed(2)}% lately: about <span class="pv">${usd(w.exchange)}</span> here. Paying from money already in that currency avoids it.</li>` : ''}
         ${w.exchangeUnknown.length ? `<li>Part of this is priced in ${esc(words([...new Set(w.exchangeUnknown)]))}, so your broker’s charge for changing money applies.</li>` : ''}

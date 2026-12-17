@@ -36,7 +36,7 @@ try:
 except Exception:  # no time zone database on this system
     NY = timezone(timedelta(hours=-5))
 
-VERSION = "17.5"
+VERSION = "17.6"
 ROOT = Path(__file__).resolve().parent
 DATA = Path(os.environ.get("FOLIO_DATA", ROOT / "data" / "portfolio.json"))
 PORT = int(os.environ.get("FOLIO_PORT", "8791"))
@@ -154,7 +154,7 @@ def replay(txs):
             nat = t.get("native") or {}
             p["qty"] += t["qty"]
             p["cost"] += t["qty"] * t["price"] + fee
-            p["lots"].append([t["qty"], t["price"] + fee / t["qty"], nat["price"] + (nat.get("fee") or 0) / t["qty"] if nat.get("price") else None, nat.get("currency")])
+            p["lots"].append([t["qty"], t["price"] + fee / t["qty"], nat["price"] + (nat.get("fee") or 0) / t["qty"] if nat.get("price") else None, nat.get("currency"), t["date"]])
             cash -= t["qty"] * t["price"] + fee
         elif kind == "sell":
             p = pos.get(t["symbol"])
@@ -5464,15 +5464,16 @@ def _rule_ways(r, st, doc):
     small = max(1.0, total * 0.001)
     book = replay(doc["transactions"])[0]
 
-    def oldest(sym, shares):  # what the oldest shares still held cost, which is what a sale of that many would be set against
-        need, paid = shares, 0.0
+    def oldest(sym, shares):  # what the oldest shares still held cost, which is what a sale of that many would be set against, and when they were bought
+        need, paid, days = shares, 0.0, []
         for lot in book[sym]["lots"]:
             take = min(lot[0], need)
             paid += take * lot[1]
+            days.append(lot[4])
             need -= take
             if need <= 1e-12:
                 break
-        return paid
+        return paid, days
 
     def way(x, xc):
         trades = []
@@ -5488,7 +5489,11 @@ def _rule_ways(r, st, doc):
             row = {"symbol": k, "side": "buy" if usd > 0 else "sell", "usd": round(abs(usd), 2), "qty": round(abs(usd) / price, 6), "price": price,
                    "cur": cur, "native": round(abs(usd) / per, 2) if per and cur else None}
             if usd < 0 and p:
-                row["gain"] = round(-usd - oldest(k, -usd / price), 2)
+                paid, days = oldest(k, -usd / price)
+                row["gain"] = round(-usd - paid, 2)
+                row["basis"] = round(paid / (-usd / price), 4)  # what each share sold cost, going by the oldest shares
+                row["from"], row["to"], row["lots"] = days[0], days[-1], len(days)
+                row["whole"] = round(p["pl"], 2)  # the holding's own gain or loss, all of its shares together
                 row["all"] = -usd >= p["value"] - 0.005
             trades.append(row)
         trades.sort(key=lambda z: (z["side"] != "sell", -z["usd"]))
