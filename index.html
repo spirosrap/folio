@@ -732,7 +732,16 @@ button.search:hover { border-color: var(--line-2); color: var(--text-2); }
 :root[data-accent="rose"] { --accent: #d9508a; } :root[data-theme="light"][data-accent="rose"] { --accent: #cc3f7a; }
 :root[data-accent="teal"] { --accent: #0e9a8a; } :root[data-theme="light"][data-accent="teal"] { --accent: #0b8577; }
 :root[data-accent="orange"] { --accent: #d9642a; } :root[data-theme="light"][data-accent="orange"] { --accent: #cf5a1f; }
-.look { width: min(300px, calc(100vw - 24px)); }
+.look { width: min(336px, calc(100vw - 24px)); max-height: calc(100dvh - 90px); overflow: auto; }
+#lkAI { display: grid; gap: 6px; }
+#lkAI button { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 10px; background: transparent; color: var(--text); border: 1px solid var(--line-2); text-align: left; font: inherit; font-weight: 600; }
+#lkAI button::before { content: ""; width: 14px; height: 14px; border-radius: 50%; border: 1px solid var(--text-3); flex: none; }
+#lkAI button:not(:disabled):hover, #lkAI button[aria-pressed="true"] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 7%, transparent); }
+#lkAI button[aria-pressed="true"]::before { background: var(--accent); border-color: var(--accent); box-shadow: inset 0 0 0 3px var(--surface); }
+#lkAI small, .ai-status { display: block; font-size: 12px; font-weight: 400; color: var(--text-2); }
+#lkAI small { margin-top: 2px; overflow-wrap: anywhere; }
+#lkAI .ai-status { margin-left: auto; white-space: nowrap; }
+#aiDest { margin: 3px 0 0; }
 .look .f { margin-bottom: 14px; }
 .look .tabs { justify-self: start; }
 .look .btn { width: 100%; justify-content: flex-start; }
@@ -1857,7 +1866,7 @@ body[data-mood="down"] #wall::before { --mood: color-mix(in srgb, var(--down) 14
     <button class="btn ghost icon" id="bellBtn" title="What Folio noticed for you (N)" aria-label="Noticed for you" aria-expanded="false" data-ic="bell"><em id="bellN"></em></button>
     <button class="btn ghost" id="curBtn" title="Show amounts in dollars or euros (C)">USD</button>
     <button class="btn ghost icon" id="hideBtn" title="Hide or show your amounts (H)" aria-label="Hide or show your amounts"></button>
-    <button class="btn ghost icon hide-s" id="themeBtn" title="Appearance: theme, accent and the wall display (D switches dark and light)" aria-label="Appearance" aria-expanded="false"></button>
+    <button class="btn ghost icon" id="themeBtn" title="Settings · AI provider, theme, accent and wall display" aria-label="Settings" aria-controls="look" aria-expanded="false"></button>
     <button class="btn ghost icon hide-s" id="helpBtn" title="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts" data-ic="help"></button>
     <button class="btn" id="tradeBtn" title="Record a trade (T)" data-ic="plus">Trade</button>
   </header>
@@ -2053,7 +2062,7 @@ body[data-mood="down"] #wall::before { --mood: color-mix(in srgb, var(--down) 14
     </section>
     <section class="card" id="lnAskCard">
       <div class="ch"><h2>Ask anything</h2><span class="tag num" id="lnAskTag"></span></div>
-      <form class="ai-ask" id="lnAsk"><input id="lnQ" maxlength="500" placeholder="Ask Claude, e.g. “why did my portfolio fall more than the index?”" autocomplete="off" aria-label="A question for Claude"><button class="mini" id="lnSend" type="submit">Ask</button></form>
+      <form class="ai-ask" id="lnAsk"><input id="lnQ" maxlength="500" placeholder="Ask a question, e.g. “why did my portfolio fall more than the index?”" autocomplete="off" aria-label="A question for the selected AI"><button class="mini" id="lnSend" type="submit">Ask</button></form>
       <div class="ln-sugg" id="lnSugg"></div>
       <div class="err" id="lnAskErr" role="alert"></div>
       <div class="ai-qa" id="lnQa"></div>
@@ -2448,16 +2457,16 @@ body[data-mood="down"] #wall::before { --mood: color-mix(in srgb, var(--down) 14
       </div>
     </section>
     <section class="card" id="nxAiCard">
-      <div class="ch"><h2>Claude’s read</h2><span class="tag num" id="aiTag"></span></div>
+      <div class="ch"><h2 id="aiHeading">AI analysis</h2><span class="tag num" id="aiTag"></span></div>
       <div id="aiBody"></div>
       <div class="ai-qa" id="aiQa"></div>
-      <form class="ai-ask" id="aiAsk" hidden><input id="aiQ" maxlength="500" placeholder="Ask Claude about your next buy, e.g. “why not more NVDA?”" autocomplete="off" aria-label="A question for Claude"><button class="mini" id="aiSend" type="submit">Ask</button></form>
-      <details class="ai-more" id="aiMore" hidden><summary>What Claude should know about you</summary>
-        <textarea id="aiBrief" rows="2" maxlength="600" placeholder="e.g. I’m investing for ten years or more. I can’t buy US-listed funds. I have other savings in the bank." aria-label="What Claude should know about you"></textarea>
-        <label class="chk"><input type="checkbox" id="aiAuto">Ask Claude again by itself whenever your entries change</label>
+      <form class="ai-ask" id="aiAsk" hidden><input id="aiQ" maxlength="500" placeholder="Ask about your next buy, e.g. “why not more NVDA?”" autocomplete="off" aria-label="A question for the selected AI"><button class="mini" id="aiSend" type="submit">Ask</button></form>
+      <details class="ai-more" id="aiMore" hidden><summary>What the AI should know about you</summary>
+        <textarea id="aiBrief" rows="2" maxlength="600" placeholder="e.g. I’m investing for ten years or more. I can’t buy US-listed funds. I have other savings in the bank." aria-label="What the AI should know about you"></textarea>
+        <label class="chk"><input type="checkbox" id="aiAuto">Ask <span data-ai-name></span> automatically when your entries change</label>
       </details>
       <div class="err" id="aiErr" role="alert"></div>
-      <p class="note">Claude is an AI model. It reads the figures on this page and recent headlines, it can be wrong, and it doesn’t know your wider finances; this is not professional advice. Asking sends your holdings, purchases and these figures to Anthropic through the Claude Code sign-in on this computer.</p>
+      <p class="note">Asking <span data-ai-name></span> sends your holdings, purchases, notes, the figures on this page and recent headlines to <span id="aiCompany"></span> through your local sign-in. AI can make mistakes and may lack important context about your finances.</p></p>
     </section>
     <section class="card" id="nxBetCard">
       <div class="ch"><h2>Bets you hold on purpose</h2><button class="mini" type="button" id="betAdd">Add a bet</button></div>
@@ -2471,7 +2480,7 @@ body[data-mood="down"] #wall::before { --mood: color-mix(in srgb, var(--down) 14
         <div class="err" id="betErr" role="alert"></div>
         <div class="tgt-acts"><button class="mini" type="button" id="betDel">Remove this bet</button><button class="mini" type="button" id="betCancel">Cancel</button><button class="mini" type="submit">Save</button></div>
       </form>
-      <p class="note">A bet is a group of holdings you keep large deliberately. Folio stops its rules from taking it below the floor of your range or adding to it above the ceiling, tells you when a target or a suggestion would, and tells Claude to keep its advice inside the range.</p>
+      <p class="note">A bet is a group of holdings you keep large deliberately. Folio stops its rules from taking it below the floor of your range or adding to it above the ceiling, tells you when a target or a suggestion would, and asks the AI to keep its advice inside the range.</p>
     </section>
     <section class="card" id="nxHabitCard">
       <div class="ch"><h2>How you have been buying</h2><div class="cmpl num" id="nxHabitKey"></div></div>
@@ -2486,7 +2495,7 @@ body[data-mood="down"] #wall::before { --mood: color-mix(in srgb, var(--down) 14
         <div class="tgt-hd"><b>Your target mix</b><span class="num" id="nxTgtSay"></span><button class="mini" type="button" id="nxTgtEdit">Set a target</button></div>
         <form id="nxTgtForm" novalidate hidden>
           <div class="tgt-rows num" id="nxTgtRows"></div>
-          <div class="tgt-acts"><span class="num" id="nxTgtSum" role="status"></span><button class="mini" type="button" data-fill="now">Start from today’s mix</button><button class="mini" type="button" data-fill="claude" hidden>Start from Claude’s</button><button class="mini" type="button" data-fill="clear">Empty it</button><button class="mini" type="submit" id="nxTgtSave">Save</button></div>
+          <div class="tgt-acts"><span class="num" id="nxTgtSum" role="status"></span><button class="mini" type="button" data-fill="now">Start from today’s mix</button><button class="mini" type="button" data-fill="claude" hidden>Use the suggested mix</button><button class="mini" type="button" data-fill="clear">Empty it</button><button class="mini" type="submit" id="nxTgtSave">Save</button></div>
         </form>
         <div class="tgt-bars num" id="nxTgtBars"></div>
       </div>
@@ -2563,12 +2572,12 @@ body[data-mood="down"] #wall::before { --mood: color-mix(in srgb, var(--down) 14
 <dialog id="imp" aria-labelledby="impT">
   <form id="impForm" method="dialog" novalidate>
     <h3 id="impT">Record from a screenshot or text</h3>
-    <p id="impLead">Add a screenshot of your broker’s orders, or paste what it shows. Claude reads it, Folio checks the tickers and prices, and nothing is recorded until you say so.</p>
+    <p id="impLead">Add a screenshot of your broker’s orders, or paste what it shows. Your text or picture goes to <span data-ai-name></span>. Folio checks the tickers and prices. You choose what to record.</p>
     <div id="impIn">
       <label class="drop" id="impDrop"><input type="file" id="impFile" accept="image/png,image/jpeg,image/webp" hidden><span id="impPic">Choose a screenshot, drop one here, or paste it</span></label>
       <textarea id="impText" rows="3" maxlength="20000" placeholder="…or paste text, such as “Bought VUAA, 0.8034 shares at €124.59, today”" aria-label="Text to read"></textarea>
     </div>
-    <div class="ai-busy" id="impBusy" role="status" hidden><i class="spin"></i><b>Claude is reading it…</b><span class="num" id="impSecs"></span></div>
+    <div class="ai-busy" id="impBusy" role="status" hidden><i class="spin"></i><b><span data-ai-name></span> is reading it…</b><span class="num" id="impSecs"></span></div>
     <ul class="imp-list num" id="impList"></ul>
     <div class="err" id="impErr" role="alert"></div>
     <div class="actions"><button type="button" class="btn ghost" id="impCancel">Cancel</button><button type="button" class="btn ghost" id="impBack" hidden>Start over</button><button type="submit" class="btn" id="impGo">Read it</button></div>
@@ -2632,8 +2641,16 @@ body[data-mood="down"] #wall::before { --mood: color-mix(in srgb, var(--down) 14
   </form>
 </div>
 
-<div class="inbox look" id="look" role="dialog" aria-label="Appearance" hidden>
-  <div class="ch"><h2>Appearance</h2></div>
+<div class="inbox look" id="look" role="dialog" aria-label="Settings" hidden>
+  <div class="ch"><h2>Settings</h2></div>
+  <div class="f">
+    <label id="lkAIL">AI provider</label>
+    <div id="lkAI" role="group" aria-labelledby="lkAIL">
+      <button type="button" data-provider="claude" disabled><span>Claude<small></small></span><span class="ai-status"></span></button>
+      <button type="button" data-provider="codex" disabled><span>Codex<small></small></span><span class="ai-status"></span></button>
+    </div>
+    <p class="note" id="aiDest" role="status"></p>
+  </div>
   <div class="f"><label id="lkThemeL">Theme</label><div class="tabs" id="lkTheme" role="group" aria-labelledby="lkThemeL"><button type="button" data-th="system">System</button><button type="button" data-th="dark">Dark</button><button type="button" data-th="light">Light</button></div></div>
   <div class="f"><label id="lkAccentL">Accent</label><div class="swatches" id="lkAccent" role="group" aria-labelledby="lkAccentL"></div></div>
   <button class="btn ghost" id="lkWall" type="button" data-ic="screen">Wall display<kbd>F</kbd></button>
@@ -2661,6 +2678,7 @@ body[data-mood="down"] #wall::before { --mood: color-mix(in srgb, var(--down) 14
 <script>
 const $ = id => document.getElementById(id);
 const IC = {
+  settings: '<path d="M4 7h4m4 0h8M4 17h8m4 0h4"/><circle cx="10" cy="7" r="2.5"/><circle cx="14" cy="17" r="2.5"/>',
   search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
   eye: '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>',
   eyeoff: '<path d="M3 3l18 18M10.6 5.1A10.6 10.6 0 0 1 12 5c6.4 0 10 7 10 7a17.6 17.6 0 0 1-3.2 4.2M6.6 6.6A17.3 17.3 0 0 0 2 12s3.6 7 10 7a9.7 9.7 0 0 0 4.4-1.1M9.9 9.9a3 3 0 0 0 4.2 4.2"/>',
@@ -2827,7 +2845,7 @@ function quoteOf(sym) {
 const priceOf = sym => quoteOf(sym)?.price;
 function setState(s) {
   if (s.ui && !UI.startsWith('__') && s.ui !== UI) return location.reload();
-  S = s;
+  S = s; if (!aiSaving) applyAI(s.ai);
   for (const p of S.positions) { p.reg = p.qty ? p.price - p.extChange / p.qty : p.price; if (ticks[p.symbol]) applyTick(ticks[p.symbol]); }
   for (const w of S.watch) if (ticks[w.symbol]?.price > 0) w.price = ticks[w.symbol].price * (w.fx || 1);
   const evs = S.inbox?.events || [];  // anything noticed since this page last looked
@@ -3701,7 +3719,7 @@ $('alerts').onclick = async e => {
 function applyPrefs() {
   document.body.classList.toggle('private', hide);
   $('hideBtn').innerHTML = ic(hide ? 'eyeoff' : 'eye'); $('hideBtn').setAttribute('aria-pressed', hide);
-  $('themeBtn').innerHTML = ic('drop');
+  $('themeBtn').innerHTML = ic('settings');
   $('curBtn').textContent = cur;
   store.set('cur', cur); store.set('hide', hide ? '1' : '0');
   if (S) { render(); renderPop(); renderPerf(); drawChart(); renderPages(); }
@@ -4263,7 +4281,7 @@ function palLocal(q) {
     ['Journey', 'J', () => setView('journey'), 'route', 'story history timeline day by day replay time machine every purchase scored months calendar moments milestones page'],
     ['Next buy', 'X', () => setView('next'), 'target', 'what to buy next how much suggestion suggestions amount budget habit rebalance average down spread calm page'],
     ['Record from a screenshot or pasted text', '', () => openImport(), 'spark', 'import read revolut broker screenshot paste photo picture statement orders claude add trades'],
-    ['Ask Claude about your next buy', '', () => { setView('next'); setTimeout(() => { $('nxAiCard').scrollIntoView({ block: 'center' }); ($('aiAsk').hidden ? $('nxAiCard').querySelector('[data-ai="read"]') : $('aiQ'))?.focus(); }, 80); }, 'spark', 'claude ai opinion read advice smarter why question where what buy'],
+    ['Ask ' + aiName() + ' about your next buy', '', () => { setView('next'); setTimeout(() => { $('nxAiCard').scrollIntoView({ block: 'center' }); ($('aiAsk').hidden ? $('nxAiCard').querySelector('[data-ai="read"]') : $('aiQ'))?.focus(); }, 80); }, 'spark', 'claude ai opinion read advice smarter why question where what buy'],
     ['Analysis', 'A', () => setView('analysis'), 'pulse', 'risk volatility beta correlation sectors drawdown page'],
     ['Markets', 'W', () => setView('markets'), 'wave', 'world indices europe asia rates commodities currencies crypto movers gainers losers trending open closed page'],
     ['Plan', 'P', () => setView('plan'), 'flag', 'goal projection target mix rebalance future page'],
@@ -4278,8 +4296,8 @@ function palLocal(q) {
     ...(S?.positions || []).map(p => [`What lies ahead for ${label(p.symbol)}`, '', () => ahOpen(p.symbol), 'cone', 'ahead range options bets odds ' + p.name]),
     ['Thinking of buying', '', () => { setView('next'); setTimeout(() => { $('nxThinkCard').scrollIntoView({ block: 'center' }); $('nxThinkQ').focus(); }, 300); }, 'star', 'ideas wish list watch consider ipo new listing rule when can i buy'],
     ['Learn', 'E', () => setView('learn'), 'book', 'lessons teach explain glossary what is meaning rules patience history waiting notebook page'],
-    ['Ask Claude a question', '', () => { setView('learn'); setTimeout(() => { $('lnAskCard').scrollIntoView({ block: 'center' }); $('lnQ').focus(); }, 80); }, 'chat', 'claude ai why how explain question answer learn'],
-    ['Ask Claude for today’s lesson', '', () => { setView('learn'); setTimeout(() => lnAsk('lesson'), 400); }, 'spark', 'claude ai teach lesson learn daily'],
+    ['Ask ' + aiName() + ' a question', '', () => { setView('learn'); setTimeout(() => { $('lnAskCard').scrollIntoView({ block: 'center' }); $('lnQ').focus(); }, 80); }, 'chat', 'claude ai why how explain question answer learn'],
+    ['Ask ' + aiName() + ' for today’s lesson', '', () => { setView('learn'); setTimeout(() => lnAsk('lesson'), 400); }, 'spark', 'claude ai teach lesson learn daily'],
     ...(LN ? LN.lessons.filter(l => LN_L[l.id]).map(l => [`Lesson: ${l.title}`, '', () => { lnOpen(l.id); setView('learn'); }, 'book', 'learn what is explain ' + l.id]) : []),
     ['What Folio noticed for you', 'N', () => toggleInbox(true), 'bell', 'inbox notifications events noticed'],
     ['Wall display', 'F', () => wall(true), 'screen', 'full screen fullscreen kiosk tv ambient monitor big'],
@@ -4290,6 +4308,7 @@ function palLocal(q) {
     ['Moving averages', 'M', run(() => { if (!$('avgBtn').hidden) $('avgBtn').click(); else toast('Averages show on a single stock’s 3M, 1Y or 5Y chart.'); }), 'wave', '50-day 200-day average'],
     ['Dollars or euros', 'C', () => $('curBtn').click(), 'coin', 'currency usd eur'],
     ['Hide or show your amounts', 'H', () => $('hideBtn').click(), 'eye', 'privacy blur'],
+    ['AI provider and appearance', '', () => toggleLook(true), 'settings', 'settings switch model claude codex openai anthropic theme'],
     ['Dark or light', 'D', flipTheme, 'sun', 'theme mode appearance'],
     ...ACCENTS.map(([k, n]) => [`Accent: ${n}`, '', () => setAccent(k), 'drop', 'colour color appearance theme accent']),
     ['Export entries as a spreadsheet (CSV)', '', () => { location.href = '/api/export.csv'; }, 'download', 'download backup'],
@@ -4309,7 +4328,7 @@ function palLocal(q) {
   if (!q) return [{ hd: 'Go to' }, ...syms.filter(s => s.kind === 'You hold it' || s.kind === 'Watchlist'), { hd: 'Do' }, ...acts.slice(0, 20)];
   const hit = s => s.toLowerCase().includes(q);
   const raw = $('palQ').value.trim(), askQ = raw.length >= 12 && /^(ask\s+\S|why|what|how|is|are|should|does|do|can|when|which|explain)\b/i.test(raw) ? raw.replace(/^ask\s+/i, '') : null;
-  const asks = askQ ? [{ hd: 'Ask' }, { name: `Ask Claude: ${askQ}`, key: '', fn: () => { setView('learn'); let n = 0; const run = () => LN ? lnAsk('ask', { question: askQ }) : ++n < 40 && setTimeout(run, 300); run(); }, icon: 'chat', words: '' }] : [];
+  const asks = askQ ? [{ hd: 'Ask' }, { name: `Ask ${aiName()}: ${askQ}`, key: '', fn: () => { setView('learn'); let n = 0; const run = () => LN ? lnAsk('ask', { question: askQ }) : ++n < 40 && setTimeout(run, 300); run(); }, icon: 'chat', words: '' }] : [];
   const a = acts.filter(x => hit(x.name) || hit(x.words)), s = syms.filter(x => hit(x.sym) || hit(x.name) || hit(x.full));
   return [...asks, ...(s.length ? [{ hd: 'On this page' }, ...s] : []), ...(a.length ? [{ hd: 'Do' }, ...a] : [])];
 }
@@ -4362,7 +4381,7 @@ $('searchBox').onclick = openPal;
 // W: boards, sessions, movers and the longer-run ranking.
 let W = null, wAt = 0, wBusy = false, moverTab = store.get('mover', 'gainers'), rankTab = store.get('rank', 'ytd');
 const wItems = () => W ? W.groups.flatMap(g => g.items) : [];
-// PU: the markets, read: how unusual the day is, the fear gauge, rates, sectors, what it meant for you, and Claude's brief
+// PU: the markets, read: how unusual the day is, the fear gauge, rates, sectors, what it meant for you, and the AI brief
 let PU = null, puAt = 0, puBusy = false, puPoll = null, secTab = store.get('sec', 'pct');
 const pts = (n, d = 2) => sign(n) + Math.abs(n).toFixed(d) + ' pts';
 async function loadPulse(force) {
@@ -4403,13 +4422,13 @@ function renderPulse() {
       + (v ? `<p>The VIX, which shows how nervous traders are, ${v.level >= v.prev ? 'rose' : 'fell'} to <b>${v.level.toFixed(1)}</b>: ${zone}, higher than on ${v.below}% of days in the past ${v.years} years.${t ? ` The 10-year Treasury yield ${t.day < 0 ? 'fell' : 'rose'} ${Math.abs(t.day).toFixed(2)} points to ${t.price.toFixed(2)}%${z <= -1 && t.z <= -1 ? ', as money moved into government bonds, the usual shelter' : z <= -1 && t.z >= 1 ? ', so bonds fell with stocks and gave no shelter' : ''}.` : ''}</p>` : '')
       + (live.length ? `<p>${up + down === 0 || best.pct === worst.pct ? '' : `${down === live.length ? `All ${live.length} parts of the market fell` : up === live.length ? `All ${live.length} parts of the market rose` : `${down} of the ${live.length} parts of the market fell`}; ${esc(best.name.toLowerCase())} did best (${pct(best.pct)}) and ${esc(worst.name.toLowerCase())} ${worst.pct > 0 ? 'least well' : 'worst'} (${pct(worst.pct)}).`}${odd.length ? ` ${up + down === 0 || best.pct === worst.pct ? 'Out' : 'Also out'} of the ordinary: ${words(odd.map(r => `${esc(r.name.split(' · ')[0])} ${mv(r)}`))}.` : ''}</p>` : '')
       + (you && Math.abs(you.bench) >= 0.25 ? `<div class="mk-you num">${[['The S&amp;P 500', pct(you.bench), 'last session'], ['Your holdings usually move', you.beta.toFixed(1) + '×', 'as far as the index'], ['So to be expected', pct(you.expected), 'for your holdings'], ['They moved', `<span class="${cls(you.day)}">${pct(you.day)}</span>`, Math.abs(you.day - you.expected) < Math.max(0.6, Math.abs(you.expected) * 0.2) ? 'about what the index implied' : (you.day < you.expected ? 'worse than the index implied' : 'better than the index implied')]].map(([k, val, sub]) => `<div class="st"><div class="k">${k}</div><div class="v">${val}</div><div class="s">${sub}</div></div>`).join('')}</div>${mkParts(you)}` : '')); }
-  // ---- Claude's brief ----
+  // ---- the AI brief ----
   { const c = PU.claude, b = c.brief, old = b && b.asOf !== PU.asOf, ago = b && aiAgo(b.at), list = (t, xs) => xs.length ? `<h3>${t}</h3><ul>${xs.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : '';
-    put($('mkAi'), (c.busy ? `<div class="ai-busy" role="status"><i class="spin"></i><b>Claude is reading the markets…</b><span class="num" id="mkSecs"></span></div>` : '')
+    put($('mkAi'), (c.busy ? `<div class="ai-busy" role="status"><i class="spin"></i><b>${aiName()} is reading the markets…</b><span class="num" id="mkSecs"></span></div>` : '')
       + (b ? `<p class="ai-head">${esc(b.headline)}</p><p>${esc(b.what)}</p>${list('What seems to be behind it', b.why)}<h3>For you</h3><p>${esc(b.you)}</p>${list('Coming up', b.watch)}
-          <div class="ai-acts"><button class="mini" type="button" data-brief${c.busy ? ' disabled' : ''}>Ask again</button><span class="tag">${esc(b.model)} · ${ago} · from ${many(b.headlines, 'headline')}${old ? ' · <b>about an earlier session</b>' : ''}</span></div>`
+          <div class="ai-acts"><button class="mini" type="button" data-brief${c.busy || !activeAI().available ? ' disabled' : ''}>${askAgain(b)}</button><span class="tag">${esc(b.model)} · ${ago} · from ${many(b.headlines, 'headline')}${old ? ' · <b>about an earlier session</b>' : ''}</span></div>`
         : c.busy ? '<p class="hint">This usually takes under a minute.</p>'
-        : `<p class="ai-lead">The figures say what happened. Claude can read them together with the headlines and say what seems to be behind it, and what it means for what you hold.</p>${c.available ? `<div><button class="btn" type="button" data-brief>${ic('spark', 15)}Ask Claude what is going on</button></div>` : '<p class="hint">Folio reaches Claude through Claude Code, which it can’t find on this computer.</p>'}`)
+        : `<p class="ai-lead">The figures say what happened. ${aiName()} can read them together with the headlines and say what seems to be behind it, and what it means for what you hold.</p>${activeAI().available ? `<div><button class="btn" type="button" data-brief>${ic('spark', 15)}Ask ${aiName()} what is going on</button></div>` : '<p class="hint">Choose an installed AI provider in Settings.</p>'}`)
       + `<div class="err" id="mkErr" role="alert">${esc(c.error || '')}</div>`); }
   // ---- how unusual ----
   put($('mkOddRows'), PU.rows.map(r => { const k = Math.min(Math.abs(r.z), 4) / 4 * 50, rate = r.kind === 'rate', plain = rate || r.kind === 'vix', tone = x => plain ? '' : cls(x), f = (x, d = 1) => x == null ? '<span class="flat">—</span>' : `<span class="${tone(x)}">${rate ? pts(x) : pct(x, d)}</span>`;
@@ -4455,7 +4474,7 @@ function drawCurve() {
 $('secTabs').onclick = e => { const b = e.target.closest('[data-sec]'); if (b) { secTab = b.dataset.sec; store.set('sec', secTab); renderPulse(); } };
 $('mkOddRows').onclick = e => { const tr = e.target.closest('tr[data-sym]'); if (tr) show(tr.dataset.sym); };
 $('mkAi').onclick = async e => { const b = e.target.closest('[data-brief]'); if (!b || b.disabled || !PU) return;
-  try { PU = await post('/api/pulse/brief', {}); renderPulse(); puWatch(); } catch (err) { $('mkErr').textContent = err.message; } };
+  try { PU = await aiPost('/api/pulse/brief', {}); renderPulse(); puWatch(); } catch (err) { $('mkErr').textContent = err.message; } };
 { const ro = new ResizeObserver(() => { if (view === 'markets' && PU) drawCurve(); }); ro.observe($('mkCurve')); }
 async function loadWorld(force) {
   loadPulse(force);
@@ -5180,7 +5199,7 @@ const amt = n => usd(n, Math.abs(n) >= 1000 || Math.abs(n - Math.round(n)) < 0.0
 function nxInit() {
   if (NS && (view === 'next' || nxSaveT)) return;  // while you are on the page, what is on it wins
   const s = S.next || {};
-  NS = { budget: s.budget ?? null, way: s.way || null, broad: s.broad !== false, ideas: [...(s.ideas || [])], own: { ...(s.own || {}) }, target: { ...(s.target || {}) }, brief: s.brief || '', auto: !!s.auto, bets: (s.bets || []).map(b => ({ ...b, members: [...b.members] })), think: (s.think || []).map(t => ({ ...t })) };
+  NS = { budget: s.budget ?? null, way: s.way || null, broad: s.broad !== false, ideas: [...(s.ideas || [])], own: { ...(s.own || {}) }, target: { ...(s.target || {}) }, brief: s.brief || '', auto: !!s.auto, autoProvider: s.autoProvider || 'claude', bets: (s.bets || []).map(b => ({ ...b, members: [...b.members] })), think: (s.think || []).map(t => ({ ...t })) };
 }
 function nxSave() {
   clearTimeout(nxSaveT);
@@ -5310,7 +5329,7 @@ function nxModel() {
     plans.cost = mk(place.cost, !!under, under ? `${esc(by[under.symbol].label)} is ${((1 - under.price / under.avgCost) * 100).toFixed(0)}% below your average price of ${usd(under.avgCost)}, further than anything else you hold.` : 'Nothing you hold is below what you paid for it.'); }
   const read = AI?.read || null;
   if (read) { const rs = Object.fromEntries(read.split.filter(x => by[al(x.symbol)]).map(x => [al(x.symbol), x.amount]));
-    plans.claude = mk(fixed(rs), sum(rs) > 0 && B > 0, esc(read.headline) + (Math.abs(B - read.amount) > 0.5 ? ` <span class="flat">Scaled from the ${amt(read.amount)} Claude had in mind.</span>` : ''), true); }
+    plans.claude = mk(fixed(rs), sum(rs) > 0 && B > 0, esc(read.headline) + (Math.abs(B - read.amount) > 0.5 ? ` <span class="flat">Scaled from the ${amt(read.amount)} ${aiAuthor(read)} had in mind.</span>` : ''), true); }
   if (isOwn) plans.own = { ...mk(fixed(Object.fromEntries(ownKeys.map(k => [k, NS.own[k]]))), true, 'Your own split. Change any amount, or add something else to it.', true, false), parts: Object.fromEntries(ownKeys.map(k => [k, NS.own[k]])) };
 
   const t0 = top(vals), now = { top: t0 ? { k: t0, pct: S.total ? vals[t0] / S.total * 100 : 0 } : null, swing: swing(vals, S.total), held: swing(vals, inv), shares: shares(vals),
@@ -5329,7 +5348,7 @@ function nxModel() {
   const way = isOwn ? 'own' : NS.way && plans[NS.way]?.ok ? NS.way : start.way;
   return nxM = { C, by, vals, B, usual, plans, now, start, way, vol, withP, isOwn, sp, tg, goal, read, al, bets, betShare, swing };
 }
-const wayName = (m, w) => w === 'own' ? 'Your own split' : w === 'claude' ? 'Claude’s read' : w === 'mix' && m.tg.kind !== 'paid' ? 'Toward your target' : WAYS.find(x => x[0] === w)[1];
+const wayName = (m, w) => w === 'own' ? 'Your own split' : w === 'claude' ? aiAuthor(m.read) + '’s read' : w === 'mix' && m.tg.kind !== 'paid' ? 'Toward your target' : WAYS.find(x => x[0] === w)[1];
 const wayRule = (m, w) => w === 'mix' && m.tg.kind !== 'paid' ? 'Tops up whatever sits furthest below the share your target gives it.' : WAYS.find(x => x[0] === w)?.[3] || '';
 // about when the i-th buy from now would fall, at your usual pace
 const nxWhenBuy = i => { const h = NX.habit; if (!h.gap) return null; const d = new Date((h.due && h.since < h.gap ? h.due : h.today) + 'T12:00'); d.setDate(d.getDate() + (i - 1) * h.gap); return d; };
@@ -5579,7 +5598,7 @@ function renderNextCard() {
   put($('nextBody'), `<div class="top"><b class="pv">${amt(m.B)}</b><span>${h.gap ? (h.since >= h.gap ? `about due · ${many(h.since, 'day')} since your last` : `usual next around ${isoDay(h.due)}`) : 'your next buy'}</span></div>
     <div class="alloc">${nxBarH(m, p)}</div>
     <ul class="legend num">${nxList(p).filter(([, a]) => a > 0).map(([k, a]) => `<li><i class="sw" style="background:${m.by[k].col}"></i><span class="n">${esc(m.by[k].label)}</span><span class="pv">${amt(a)}</span></li>`).join('')}</ul>
-    <p class="note">${m.way === 'own' ? 'Your own split.' : m.way === 'claude' ? 'Claude’s read: ' + esc(m.read.headline) : esc(wayName(m, m.way)) + ': ' + wayRule(m, m.way).replace(/^./, c => c.toLowerCase())}</p>`);
+    <p class="note">${m.way === 'own' ? 'Your own split.' : m.way === 'claude' ? aiAuthor(m.read) + '’s read: ' + esc(m.read.headline) : esc(wayName(m, m.way)) + ': ' + wayRule(m, m.way).replace(/^./, c => c.toLowerCase())}</p>`);
 }
 
 // ---- controls ----
@@ -5687,7 +5706,7 @@ function renderNxBets(m = nxM, plan = m?.plans[m.way]) {
         <p class="bet-say num"><b>${b.now.toFixed(1)}%</b> of your portfolio now, ${where}. This buy takes it to <b>${p.after.toFixed(1)}%</b>. ${then}</p>
       </div><table class="bet-t num"><thead><tr><th></th><th>Size of the bet</th><th title="What the whole portfolio would lose if every holding in the bet fell by half and nothing else moved">If it halved, the portfolio would lose</th><th class="hide-s" title="How much the whole portfolio has swung in a year, going by the past year’s daily moves">Yearly swing</th></tr></thead><tbody>
         ${row('Now', b.now, m.now.swing)}${row('After this buy', p.after, plan.after.swing)}${row(`After ${ROAD} buys like this`, p.end, plan.end.swing)}${row('At the floor of your range', b.lo, null)}</tbody></table></div></div>`; }).join('')
-    : '<p class="ai-lead">Nothing here yet. If you keep some holdings large on purpose, name the bet and say how big it should stay. Folio and Claude will then work around it instead of arguing with it.</p>');
+    : '<p class="ai-lead">Nothing here yet. If you keep some holdings large on purpose, name the bet and say how big it should stay. Folio and the AI will then work around it instead of arguing with it.</p>');
   $('betAdd').hidden = betEdit != null || (NS.bets || []).length >= 4; $('betForm').hidden = betEdit == null;
   if (betEdit == null) return;
   $('betDel').hidden = betEdit === 'new';
@@ -5756,13 +5775,13 @@ $('nxTgtForm').onclick = e => { const b = e.target.closest('[data-fill]'); if (!
   renderNxTarget(); };
 $('nxTgtForm').onsubmit = e => { e.preventDefault(); if (!tgEdit || $('nxTgtSave').disabled) return; NS.target = { ...tgEdit }; tgEdit = null; renderNext(); renderNextCard(); nxSave(); };
 
-// ---- Claude's read: Folio does the arithmetic, Claude weighs it ----
-// AI: whether Claude can be reached, whether it is working, its latest read and its answers
+// ---- AI analysis of the next buy ----
+// AI: whether the selected provider can be reached, whether it is working, its latest read and its answers
 let aiPoll = null, aiTick = 0, aiWant = false, aiAutoAt = null;
 const aiKey = k => k === BROAD ? 'SP500_FUND' : k;
 const aiAgo = t => { const s = Date.now() / 1000 - t; return s < 90 ? 'just now' : s < 3600 ? `${Math.round(s / 60)} min ago` : s < 86400 ? `${Math.round(s / 3600)} h ago` : `${many(Math.round(s / 86400), 'day')} ago`; };
 const SURE = { low: 'Not a strong view', medium: 'A moderate view', high: 'A firm view' };
-// what Folio worked out, in a form Claude can read
+// what Folio worked out, for the selected provider
 function nxFacts(m) {
   const r1 = x => x == null || !isFinite(x) ? null : Math.round(x * 10) / 10, text = h => { const d = document.createElement('div'); d.innerHTML = h; return d.textContent; };
   const mix = s => Object.fromEntries(Object.entries(s.vals).filter(([, v]) => v > 0.005).map(([k, v]) => [aiKey(k), r1(v / s.total * 100)]));
@@ -5788,11 +5807,12 @@ function renderNxAi(m = nxM) {
   if (!m) return;
   const a = AI || { available: false, asks: [] }, r = a.read, lab = k => m.by[m.al(k)]?.label || (k === BROAD ? 'S&P 500 fund' : k), col = k => m.by[m.al(k)]?.col || 'var(--neutral)';
   $('nxAiCard').classList.toggle('busy', !!a.busy);
+  $('aiHeading').textContent = (r ? aiAuthor(r) : aiName()) + '’s read';
   put($('aiTag'), r ? `${esc(r.model)} · ${aiAgo(r.at)}${r.stale ? ' · <b>written before your latest entry</b>' : ''}` : '');
-  let h = a.busy ? `<div class="ai-busy" role="status"><i class="spin"></i><b>${a.kind === 'ask' ? 'Claude is thinking about your question…' : 'Claude is reading your portfolio…'}</b><span class="num" id="aiSecs"></span></div>` : '';
+  let h = a.busy ? `<div class="ai-busy" role="status"><i class="spin"></i><b>${a.kind === 'ask' ? aiName() + ' is thinking about your question…' : aiName() + ' is reading your portfolio…'}</b><span class="num" id="aiSecs"></span></div>` : '';
   if (!r) h += a.busy ? '<p class="hint">This usually takes under a minute. You can leave the page; the answer will be here when you come back.</p>'
-    : '<p class="ai-lead">Folio’s four rules each look at one thing. Claude weighs them together with what the companies report, what analysts expect and the recent headlines, and says where it would put this buy and why.</p>'
-      + (a.available ? `<div><button class="btn" type="button" data-ai="read">${ic('spark', 15)}Ask Claude</button></div>` : '<p class="hint">Folio reaches Claude through Claude Code, which it can’t find on this computer.</p>');
+    : '<p class="ai-lead">Folio’s four rules each look at one thing. ' + aiName() + ' weighs them together with what the companies report, what analysts expect and the recent headlines, and says where it would put this buy and why.</p>'
+      + (activeAI().available ? `<div><button class="btn" type="button" data-ai="read">${ic('spark', 15)}Ask ${aiName()}</button></div>` : '<p class="hint">Choose an installed AI provider in Settings.</p>');
   else {
     const tot = r.split.reduce((s, x) => s + x.amount, 0) || 1, used = m.way === 'claude', tk = Object.keys(r.target || {}), same = tk.length && tk.every(k => (NS.target?.[m.al(k)] ?? NS.target?.[k]) === r.target[k]) && Object.keys(NS.target || {}).length === tk.length;
     const list = (title, items) => items.length ? `<h3>${title}</h3><ul>${items.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : '';
@@ -5801,31 +5821,32 @@ function renderNxAi(m = nxM) {
         <div class="alloc">${r.split.map(x => `<i style="flex:${x.amount / tot};background:${col(x.symbol)}" title="${esc(lab(x.symbol))} ${(x.amount / tot * 100).toFixed(0)}%"></i>`).join('')}</div>
         <div class="ai-split num">${r.split.map(x => `<div class="r"><i class="sw" style="background:${col(x.symbol)}"></i><b>${esc(lab(x.symbol))}</b><span class="pv">${amt(x.amount)}</span><p>${esc(x.reason)}</p></div>`).join('')}</div>
         <p class="ai-amt num"><b class="pv">${amt(r.amount)}</b> in all. ${esc(r.amountWhy)}</p>
-        <div class="ai-acts"><button class="btn" type="button" data-ai="use"${used ? ' disabled' : ''}>${used ? 'This split is on the page' : 'Use this split'}</button>${Math.abs(r.amount - m.B) > 0.5 ? `<button class="mini" type="button" data-ai="amt">Make it <span class="pv">${amt(r.amount)}</span></button>` : ''}<button class="mini" type="button" data-ai="read"${a.busy ? ' disabled' : ''}>Ask again</button><button class="mini" type="button" data-ai="clear"${a.busy ? ' disabled' : ''}>Remove</button></div>
+        <div class="ai-acts"><button class="btn" type="button" data-ai="use"${used ? ' disabled' : ''}>${used ? 'This split is on the page' : 'Use this split'}</button>${Math.abs(r.amount - m.B) > 0.5 ? `<button class="mini" type="button" data-ai="amt">Make it <span class="pv">${amt(r.amount)}</span></button>` : ''}<button class="mini" type="button" data-ai="read"${a.busy || !activeAI().available ? ' disabled' : ''}>${askAgain(r)}</button><button class="mini" type="button" data-ai="clear"${a.busy ? ' disabled' : ''}>Remove</button></div>
         <p class="tag">${SURE[r.confidence] || ''}${a.left < 10 ? ` · ${many(a.left, 'question')} left today` : ''}</p>
         ${r.road ? `<h3>The next several buys</h3><p>${esc(r.road)}</p>` : ''}
       </div><div>${list('Why', r.reasons)}</div>
-      <div>${list('What could change this', r.cautions)}${list('What Claude wasn’t told', r.unknowns)}`
+      <div>${list('What could change this', r.cautions)}${list('Missing information', r.unknowns)}`
       + (tk.length ? `<h3>The mix it would steer toward</h3><div class="alloc">${tk.map(k => `<i style="flex:${r.target[k]};background:${col(k)}" title="${esc(lab(k))} ${r.target[k]}%"></i>`).join('')}</div>
         <p class="ai-mix num">${tk.map(k => `<span><i class="sw" style="background:${col(k)}"></i>${esc(lab(k))} ${r.target[k]}%</span>`).join('')}</p>
         <div><button class="mini" type="button" data-ai="target"${same ? ' disabled' : ''}>${same ? 'This is your target mix' : 'Make this my target mix'}</button></div>${r.targetFitted ? '<p class="tag">Folio moved this mix just enough to keep your bet inside its range.</p>' : ''}` : '') + '</div></div>';
   }
   put($('aiBody'), h);
-  put($('aiQa'), (a.asks || []).map(x => `<div><p class="q">${esc(x.q)}</p><p class="a">${esc(x.a)}</p></div>`).join(''));
-  $('aiAsk').hidden = !a.available;
+  put($('aiQa'), (a.asks || []).map(x => `<div><p class="q">${esc(x.q)}</p><p class="a">${esc(x.a)}</p><span class="tag">${esc(x.model || aiAuthor(x))}</span></div>`).join(''));
+  $('aiAsk').hidden = !activeAI().available;
   $('aiSend').disabled = !!a.busy;
   if (document.activeElement !== $('aiBrief') && $('aiBrief').value !== (NS.brief || '')) $('aiBrief').value = NS.brief || '';
-  $('aiMore').hidden = !a.available;
-  if (document.activeElement !== $('aiAuto')) $('aiAuto').checked = !!NS.auto;
+  $('aiMore').hidden = !activeAI().available;
+  const auto = NS.auto && NS.autoProvider === aiProvider();
+  if (document.activeElement !== $('aiAuto')) $('aiAuto').checked = !!auto;
   const sig = S.transactions.length + ':' + (S.transactions[0]?.id || '');
-  if (NS.auto && a.available && !a.busy && view === 'next' && (!r || r.stale) && aiAutoAt !== sig) { aiAutoAt = sig; aiStart('read'); }
+  if (auto && !aiSaving && activeAI().available && !a.busy && view === 'next' && (!r || r.stale) && aiAutoAt !== sig) { aiAutoAt = sig; aiStart('read'); }
 }
 async function aiStart(kind, question) {
   if (!nxM || AI?.busy) return;
   $('aiErr').textContent = '';
   try {
     clearTimeout(nxSaveT); nxSaveT = null; const s = await post('/api/next', NS, 'PUT'); if (S) S.next = s.next;  // the note about you goes with the question
-    AI = await post(kind === 'ask' ? '/api/next/claude/ask' : '/api/next/claude', { budget: nxM.B, facts: nxFacts(nxM), question });
+    AI = await aiPost(kind === 'ask' ? '/api/next/claude/ask' : '/api/next/claude', { budget: nxM.B, facts: nxFacts(nxM), question });
     aiWant = kind === 'read'; if (kind === 'ask') $('aiQ').value = '';
     renderNxAi(); aiWatch();
   } catch (err) { $('aiErr').textContent = err.message; }
@@ -5852,7 +5873,7 @@ $('nxAiCard').onclick = async e => { const b = e.target.closest('[data-ai]'); if
 };
 $('aiAsk').onsubmit = e => { e.preventDefault(); const q = $('aiQ').value.trim(); if (q.length < 3) return void ($('aiErr').textContent = 'Type a question first.'); aiStart('ask', q); };
 $('aiBrief').oninput = e => { if (NS) { NS.brief = e.target.value; nxSave(); } };
-$('aiAuto').onchange = e => { if (NS) { NS.auto = e.target.checked; nxSave(); renderNxAi(); } };
+$('aiAuto').onchange = e => { if (NS) { NS.auto = e.target.checked; NS.autoProvider = aiProvider(); nxSave(); renderNxAi(); } };
 { const ro = new ResizeObserver(() => { if (view === 'next' && S && NX && nxM) drawNxRoad(); }); ro.observe($('nxRoad')); }
 
 // ================= where a change came from =================
@@ -6022,7 +6043,7 @@ function impShow() {
   $('impIn').hidden = list || busy; $('impLead').hidden = list; $('impBusy').hidden = !busy; $('impBack').hidden = !list; $('impGo').hidden = busy;
   const it = impItems || [], n = [...$('impList').querySelectorAll('input:checked')].length;
   $('impGo').textContent = list ? (n ? `Record ${many(n, 'entry', 'entries')}` : 'Record') : 'Read it'; $('impGo').disabled = list && !n;
-  $('impT').textContent = list ? (it.length ? `Claude found ${many(it.length, 'entry', 'entries')}` : 'Nothing to record') : 'Record from a screenshot or text';
+  $('impT').textContent = list ? (it.length ? `${aiName()} found ${many(it.length, 'entry', 'entries')}` : 'Nothing to record') : 'Record from a screenshot or text';
 }
 function impList() {
   const day = d => new Date(d + 'T12:00').toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' });
@@ -6054,7 +6075,7 @@ $('impForm').onsubmit = async e => {
   if (!impItems) {  // send it to be read, then wait for the answer
     const text = $('impText').value.trim();
     if (!text && !impImg) return void ($('impErr').textContent = 'Paste some text or add a screenshot first.');
-    try { let v = await post('/api/import', { text, image: impImg });
+    try { let v = await aiPost('/api/import', { text, image: impImg });
       impPoll = setInterval(async () => {
         $('impSecs').textContent = `${Math.max(0, Math.round(Date.now() / 1000 - v.since))} s`;
         try { v = await api('/api/import'); } catch { return; }
@@ -6079,6 +6100,78 @@ $('impForm').onsubmit = async e => {
   if (done) afterLedger();
 };
 
+// Provider choice is local to the server. Saved reads and answers keep their original author.
+let aiConfig = null, aiSaving = false, aiChecking = false;
+const aiProvider = () => aiConfig?.provider || 'claude';
+const aiName = (key = aiProvider()) => key === 'codex' ? 'Codex' : 'Claude';
+const aiAuthor = item => aiName(item?.provider || 'claude');
+const askAgain = item => 'Ask ' + aiName() + (aiAuthor(item) === aiName() ? ' again' : '');
+const activeAI = () => aiConfig?.choices[aiProvider()] || {};
+const aiPost = (path, body) => post(path, { ...body, provider: aiProvider() });
+const aiUnavailable = 'Install Claude Code or Codex CLI and choose a provider in Settings.';
+function applyAI(config) {
+  if (!config) return;
+  const changed = aiProvider() !== config.provider;
+  for (const [key, option] of Object.entries(config.choices)) {
+    const prior = aiConfig?.choices[key];
+    if (prior?.available && option.available && !('signedIn' in option)) option.signedIn = prior.signedIn;
+  }
+  aiConfig = config;
+  document.querySelectorAll('[data-ai-name]').forEach(el => el.textContent = aiName());
+  $('aiCompany').textContent = aiProvider() === 'codex' ? 'OpenAI' : 'Anthropic';
+  $('aiQ').placeholder = 'Ask ' + aiName() + ' about your next buy';
+  $('lnQ').placeholder = 'Ask ' + aiName() + ', e.g. “why did my portfolio fall more than the index?”';
+  renderAISettings();
+  if (changed) {
+    IN.key = paKey = '';
+    if (AI) AI.error = null;
+    if (LN) LN.claude.error = null;
+    if (PU) PU.claude.error = null;
+    if (RS) RS.claude.error = null;
+    for (const x of Object.values(IN.one)) if (x.d?.claude) x.d.claude.error = null;
+    $('aiErr').textContent = lnErr = '';
+    if (PU && view === 'markets') renderPulse();
+  }
+}
+function renderAISettings() {
+  for (const b of $('lkAI').querySelectorAll('[data-provider]')) {
+    const key = b.dataset.provider, info = aiConfig?.choices[key];
+    b.setAttribute('aria-pressed', key === aiProvider());
+    b.disabled = !info?.available || aiSaving;
+    b.querySelector('small').textContent = info?.model || '';
+    b.querySelector('.ai-status').textContent = !info ? 'Loading…' : !info.available ? 'Not installed'
+      : info.signedIn === true ? 'Signed in' : info.signedIn === false ? 'Sign in needed'
+      : aiChecking ? 'Checking…' : 'Installed';
+  }
+  const info = activeAI();
+  $('aiDest').textContent = !info.available ? aiUnavailable
+    : info.signedIn === false ? 'Sign in on this computer with ' + (aiProvider() === 'codex' ? 'codex login' : 'claude auth login') + '.'
+    : 'New requests go to ' + (aiProvider() === 'codex' ? 'OpenAI' : 'Anthropic') + '. Automatic lessons and Next updates pause if you switch providers.';
+}
+async function checkAI() {
+  if (aiChecking) return;
+  aiChecking = true; renderAISettings();
+  try {
+    const status = await api('/api/ai?check=1');
+    for (const [key, info] of Object.entries(status.choices)) {
+      if (aiConfig) aiConfig.choices[key] = info;
+    }
+  } catch (err) { toast(err.message, true); }
+  finally { aiChecking = false; renderAISettings(); }
+}
+$('lkAI').onclick = async e => {
+  const b = e.target.closest('[data-provider]');
+  if (!b || b.disabled || aiSaving || b.dataset.provider === aiProvider()) return;
+  aiSaving = true; renderAISettings();
+  try {
+    const config = await post('/api/ai', { provider: b.dataset.provider }, 'PUT');
+    applyAI(config);
+    renderPages();
+    toast(aiName() + ' selected for new requests');
+  } catch (err) { toast(err.message, true); }
+  finally { aiSaving = false; renderAISettings(); }
+};
+
 // ================= appearance: theme and accent =================
 const ACCENTS = [['blue', 'Blue'], ['violet', 'Violet'], ['rose', 'Rose'], ['teal', 'Teal'], ['orange', 'Orange']];
 function setTheme(t) {  // 'dark', 'light', or 'system' to follow the computer
@@ -6095,8 +6188,9 @@ function renderLook() {
 function toggleLook(on = $('look').hidden) {
   $('look').hidden = !on; $('themeBtn').setAttribute('aria-expanded', on);
   if (!on) return;
-  toggleInbox(false); renderLook();
+  toggleInbox(false); renderLook(); renderAISettings(); checkAI();
   const r = $('themeBtn').getBoundingClientRect(), el = $('look');
+  el.style.maxHeight = Math.max(150, innerHeight - r.bottom - 20) + 'px';
   el.style.top = r.bottom + 8 + 'px'; el.style.right = clamp(innerWidth - r.right, 12, Math.max(12, innerWidth - 12 - el.offsetWidth)) + 'px';
 }
 $('themeBtn').onclick = e => { e.stopPropagation(); toggleLook(); };
@@ -6596,7 +6690,7 @@ function renderReasons(force) {
   const d = RS;
   $('rsNote').hidden = !d?.items.length;
   if (!d) { put($('rsSay'), rsErr ? `<div class="err">${esc(rsErr)}</div>` : '<p>Reading the accounts…</p>'); put($('rsSide'), ''); put($('rsList'), ''); put($('rsTag'), ''); return; }
-  const items = d.items, c = d.claude, off = c.busy || !c.available || !c.left ? ' disabled' : '';
+  const items = d.items, c = d.claude, off = c.busy || !activeAI().available || !c.left ? ' disabled' : '';
   const all = items.flatMap(i => i.checks.filter(x => x.ok !== null && x.ok !== undefined).map(x => ({ ...x, sym: i.symbol })));
   const no = all.filter(x => !x.ok), blank = items.filter(i => !i.why && !i.checks.length), nowhy = items.filter(i => !i.why && i.checks.length);
   const names = a => a.map(i => `<b>${esc(label(i.symbol))}</b>`).join(', ').replace(/, ([^,]*)$/, ' and $1');
@@ -6611,9 +6705,9 @@ function renderReasons(force) {
       + (no.length ? `<ul class="rs-off">${no.map(x => `<li><button type="button" data-act="jump" data-sym="${esc(x.sym)}">${rsMark(false)}<span><b>${esc(label(x.sym))}</b>: ${esc(x.say[0].toLowerCase() + x.say.slice(1))}<span>${esc(x.now)}.</span></span></button></li>`).join('')}</ul>` : '')
       + (blank.length ? `<p style="margin-top:12px">Nothing written yet for ${names(blank)}.</p>` : '') + (nowhy.length ? `<p style="margin-top:${blank.length ? 0 : 12}px">${names(nowhy)} ${nowhy.length === 1 ? 'has' : 'have'} checks but no reason in your words yet.</p>` : '');
   }
-  if (c.busy) h += `<div class="ai-busy" style="margin:16px 0 0"><i class="spin"></i><b>Claude is reading your holdings’ accounts…</b><span class="num">${Math.max(0, Math.round(Date.now() / 1000 - c.since))} s</span></div>`;
+  if (c.busy) h += `<div class="ai-busy" style="margin:16px 0 0"><i class="spin"></i><b>${aiName()} is reading your holdings’ accounts…</b><span class="num">${Math.max(0, Math.round(Date.now() / 1000 - c.since))} s</span></div>`;
   if (c.error) h += `<div class="err" role="alert" style="margin-top:12px">${esc(c.error)}</div>`;
-  if (items.length && !c.busy) h += `<div class="rs-acts"><button class="btn${blank.length === items.length ? '' : ' ghost'}" type="button" data-act="claude"${off}>${ic('spark', 14)}Ask Claude for a first draft</button><span class="tag">${c.available ? 'It is sent each holding’s figures and your notes on your purchases, and writes a draft for you to rewrite. Nothing is kept until you take it.' : 'A draft from Claude needs Claude Code installed and signed in on the computer that runs Folio.'}</span></div>`;
+  if (items.length && !c.busy) h += `<div class="rs-acts"><button class="btn${blank.length === items.length ? '' : ' ghost'}" type="button" data-act="claude"${off}>${ic('spark', 14)}Ask ${aiName()} for a first draft</button><span class="tag">${activeAI().available ? 'It is sent each holding’s figures and your notes on your purchases, and writes a draft for you to rewrite. Nothing is kept until you take it.' : aiUnavailable}</span></div>`;
   put($('rsSay'), h);
   put($('rsTag'), all.length ? `${all.length - no.length} of ${all.length} hold` : '');
   const next = items.filter(i => i.next).sort((a, b) => a.next.t - b.next.t), acc = items.filter(i => i.reported);
@@ -6644,7 +6738,7 @@ $('reasons').addEventListener('click', async e => {
   else if (act === 'inside') inOpen(sym);
   else if (act === 'next') go('next');
   else if (act === 'jump') { rsGo = sym; renderReasons(); }
-  else if (act === 'claude') { try { RS = await post('/api/reasons/claude', {}); rsAt = Date.now(); rsWatch(); } catch (err) { toast(err.message, true); } renderReasons(); }
+  else if (act === 'claude') { try { RS = await aiPost('/api/reasons/claude', {}); rsAt = Date.now(); rsWatch(); } catch (err) { toast(err.message, true); } renderReasons(); }
 });
 $('reasons').addEventListener('change', e => {
   const el = e.target; if (!el.classList.contains('fig')) return;
@@ -7114,7 +7208,7 @@ new ResizeObserver(() => { if (view === 'worth' && WO) woDraw(); }).observe($('w
 
 // ================= learn: what your own holdings can teach you =================
 // LN: what /api/learn sends. facts: figures worked out from your entries. long: the S&P 500 day by day since 1927.
-// seen: lessons you opened. notes: what Claude wrote for you, newest first.
+// seen: lessons you opened. notes: what the AI wrote for you, newest first.
 Object.assign(IC, {
   check: '<path d="m5 12.500 4.500 4.500L19 7.500"/>',
   book: '<path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3V4Z"/><path d="M5 17a3 3 0 0 1 3-3h11"/>',
@@ -7532,7 +7626,7 @@ async function lnAsk(kind, body = {}) {
   if (!LN || lnAny()) return;
   lnErr = '';
   if (kind === 'ask') { lnAsked = body.question; lnAbout = body.about || null; }
-  try { LN = await post(kind === 'ask' ? '/api/learn/ask' : '/api/learn/lesson', body); lnAt = Date.now(); if (kind === 'ask') $('lnQ').value = ''; lnWatch(); }
+  try { LN = await aiPost(kind === 'ask' ? '/api/learn/ask' : '/api/learn/lesson', body); lnAt = Date.now(); if (kind === 'ask') $('lnQ').value = ''; lnWatch(); }
   catch (e) { lnErr = e.message; lnAsked = ''; lnAbout = null; }
   renderLearn();
 }
@@ -7612,7 +7706,7 @@ function lnRules() {
 
 const lnLessonHtml = n => `<p class="ai-head">${esc(n.title)}</p><p class="ln-why pv">${esc(n.why)}</p><h3>The idea</h3><p>${esc(n.idea)}</p><h3>In your numbers</h3><p class="pv">${esc(n.you)}</p>${n.mind ? `<h3>Keep in mind</h3><p>${esc(n.mind)}</p>` : ''}${n.terms?.length ? `<h3>Words used</h3><dl class="ln-terms">${n.terms.map(t => `<div><dt>${esc(t.term)}:</dt> <dd>${esc(t.meaning)}</dd></div>`).join('')}</dl>` : ''}`;
 const lnTitle = id => LN.lessons.find(l => l.id === id)?.title || '';
-const lnOff = () => lnAny() || !LN.claude.available ? ' disabled' : '';
+const lnOff = () => lnAny() || !activeAI().available ? ' disabled' : '';
 
 function renderLearn(light) {
   if (view !== 'learn' || light || !S) return;
@@ -7633,13 +7727,13 @@ function renderLearn(light) {
     put($('lnTag'), `${many(f.held.days, 'day')} since your first entry`);
     put($('lnToday'), `<p class="mk-head">${head}</p><div class="ln-items">${n.items.map(o => `<button class="ln-item" type="button" data-l="${o.lesson}" style="${o.tone ? `--tone:var(--${o.tone})` : ''}"><span class="ico">${ic(o.icon, 16)}</span><b>${o.title}</b><span class="to">${esc(lnTitle(o.lesson))}${ic('arrow', 13)}</span><span class="s">${o.sub}</span></button>`).join('')}</div>
       <div class="mk-you num">${[['Lessons opened', `${seen} of ${all.length}`, seen ? 'on your path' : 'none yet'], ['Met along the way', many(met, 'thing'), `since ${lday(f.held.since)}`], ['Buying days', String(f.habit.days), f.habit.gap ? `about every ${f.habit.gap} days` : 'so far'], ['In your notebook', String(LN.notes.length), 'lessons and answers']].map(([k, v, s]) => `<div class="st"><div class="k">${k}</div><div class="v">${v}</div><div class="s">${s}</div></div>`).join('')}</div>`); }
-  // ---- Claude's lesson ----
+  // ---- the AI lesson ----
   { const n = LN.notes.find(x => x.kind === 'lesson'), busy = c.busy && c.kind === 'lesson', today = n && new Date(n.at * 1000).toDateString() === new Date().toDateString();
-    put($('lnAi'), (busy ? `<div class="ai-busy" role="status"><i class="spin"></i><b>Claude is writing a lesson from your figures…</b><span class="num" id="lnSecs"></span></div>` : '')
+    put($('lnAi'), (busy ? `<div class="ai-busy" role="status"><i class="spin"></i><b>${aiName()} is writing a lesson from your figures…</b><span class="num" id="lnSecs"></span></div>` : '')
       + (n ? `${lnLessonHtml(n)}<div class="ln-next">${n.page && n.look ? `<button class="ln-go" type="button" data-go="${n.page}">${ic('arrow', 16)}<b>See it on ${LN_PAGE[n.page]}</b><span>${esc(n.look)}</span></button>` : ''}${n.ask ? `<button class="ln-go" type="button" data-ask="${esc(n.ask)}"${lnOff()}>${ic('chat', 16)}<b>Ask next</b><span>${esc(n.ask)}</span></button>` : ''}${n.lesson ? `<button class="ln-go" type="button" data-l="${n.lesson}">${ic('book', 16)}<b>On your path</b><span>${esc(lnTitle(n.lesson))}</span></button>` : ''}</div>
-          <div class="ai-acts"><button class="mini" type="button" data-lesson${lnOff()}>${today ? 'Another lesson' : 'Today’s lesson'}</button><label class="ln-daily" title="Each morning Folio asks Claude for a lesson and leaves a line in the inbox. It counts as one of the day’s questions."><input type="checkbox" id="lnDaily"${LN.daily ? ' checked' : ''}>One each morning</label><span class="tag">${esc(n.model)} · ${aiAgo(n.at)}</span></div>`
+          <div class="ai-acts"><button class="mini" type="button" data-lesson${lnOff()}>${today ? 'Another lesson' : 'Today’s lesson'}</button><label class="ln-daily" title="Each morning Folio asks ${aiName()} for a lesson and leaves a line in the inbox. It counts as one of the day’s questions."><input type="checkbox" id="lnDaily"${LN.daily && (LN.dailyProvider || 'claude') === aiProvider() ? ' checked' : ''}>One each morning</label><span class="tag">${esc(n.model)} · ${aiAgo(n.at)}</span></div>`
         : busy ? '<p class="hint">This usually takes about a minute.</p>'
-        : `<p class="ai-lead">The lessons below change only when your figures do. Claude can look at where your portfolio and the markets stand today and write the one lesson most worth reading now, worked through in your own numbers.</p>${c.available ? `<div><button class="btn" type="button" data-lesson>${ic('spark', 15)}Ask Claude for today’s lesson</button></div>` : '<p class="hint">Folio reaches Claude through Claude Code, which it can’t find on this computer.</p>'}`)
+        : `<p class="ai-lead">The lessons below change only when your figures do. ${aiName()} can look at where your portfolio and the markets stand today and write the one lesson most worth reading now, worked through in your own numbers.</p>${activeAI().available ? `<div><button class="btn" type="button" data-lesson>${ic('spark', 15)}Ask ${aiName()} for today’s lesson</button></div>` : '<p class="hint">Choose an installed AI provider in Settings.</p>'}`)
       + `<div class="err" role="alert">${esc(c.kind === 'lesson' ? c.error || '' : '')}</div>`); }
   // ---- the path ----
   put($('lnProg'), `${seen} of ${all.length} opened`);
@@ -7654,17 +7748,17 @@ function renderLearn(light) {
     put($('lnReader'), `<p class="ln-kick"><span>${l.ch} · ${i + 1} of ${all.length}</span>${l.met ? (md === undefined ? `<span>Ahead of you: ${LN_MET[l.met][1]}</span>` : `<span class="${st === 'new' ? 'new' : 'met'}">${md ? `You met this on ${lday(md)}, ${LN_MET[l.met][0]}` : cap1(LN_MET[l.met][0])}</span>`) : ''}</p>
       <h3 class="ln-title">${esc(l.title)}</h3>
       <div class="ln-body two"><div><div class="idea">${L.idea.map(p => `<p>${p}</p>`).join('')}</div>${L.mind ? `<div class="ln-mind"><p><b>Keep in mind.</b> ${L.mind}</p></div>` : ''}</div>${you ? `<div><h3>In your portfolio</h3><div class="ln-you num">${you}</div></div>` : ''}</div>
-      <div class="ln-acts">${L.go ? `<button class="btn ghost" type="button" data-go="${L.go[0]}" data-at="${L.go[2] || ''}">${ic('arrow', 14)}${L.go[1]}</button>` : ''}<button class="btn ghost" type="button" data-ask="${esc(L.ask)}" data-about="${l.id}" title="${esc(L.ask)}"${lnOff()}>${ic('spark', 14)}Ask Claude to go deeper</button><span class="grow"></span><button class="mini" type="button" data-l="${all[i - 1]?.id || ''}"${i ? '' : ' disabled'}>Back</button>${nx ? `<button class="mini" type="button" data-l="${nx.id}">Next: ${esc(nx.title)}</button>` : ''}</div>
-      <div class="ln-qa">${mine ? `<div><div class="ai-busy" role="status"><i class="spin"></i><b>Claude is thinking about it…</b><span class="num" id="lnSecs3"></span></div><p class="q">${esc(lnAsked)}</p></div>` : ''}${qa.map(n => `<div><p class="q">${esc(n.q)}</p><p class="a pv">${esc(n.a)}</p><span class="tag">${esc(n.model)} · ${aiAgo(n.at)}</span></div>`).join('')}</div>`);
+      <div class="ln-acts">${L.go ? `<button class="btn ghost" type="button" data-go="${L.go[0]}" data-at="${L.go[2] || ''}">${ic('arrow', 14)}${L.go[1]}</button>` : ''}<button class="btn ghost" type="button" data-ask="${esc(L.ask)}" data-about="${l.id}" title="${esc(L.ask)}"${lnOff()}>${ic('spark', 14)}Ask ${aiName()} to go deeper</button><span class="grow"></span><button class="mini" type="button" data-l="${all[i - 1]?.id || ''}"${i ? '' : ' disabled'}>Back</button>${nx ? `<button class="mini" type="button" data-l="${nx.id}">Next: ${esc(nx.title)}</button>` : ''}</div>
+      <div class="ln-qa">${mine ? `<div><div class="ai-busy" role="status"><i class="spin"></i><b>${aiName()} is thinking about it…</b><span class="num" id="lnSecs3"></span></div><p class="q">${esc(lnAsked)}</p></div>` : ''}${qa.map(n => `<div><p class="q">${esc(n.q)}</p><p class="a pv">${esc(n.a)}</p><span class="tag">${esc(n.model)} · ${aiAgo(n.at)}</span></div>`).join('')}</div>`);
     tips($('lnReader')); }
   // ---- ask anything ----
   { const busy = c.busy && c.kind === 'learnask', qa = LN.notes.filter(n => n.kind === 'answer').slice(0, 3);
-    $('lnSend').disabled = lnAny() || !c.available; $('lnQ').disabled = !c.available;
-    put($('lnAskTag'), c.available ? `${esc(c.model)} · ${c.left} left today` : 'Needs Claude Code on this computer');
+    $('lnSend').disabled = lnAny() || !activeAI().available; $('lnQ').disabled = !activeAI().available;
+    put($('lnAskTag'), activeAI().available ? `${esc(activeAI().model)} · ${c.left} left today` : aiUnavailable);
     put($('lnSugg'), lnSuggest().map(q => `<button type="button" data-ask="${esc(q)}"${lnOff()}>${esc(q)}</button>`).join(''));
     put($('lnAskErr'), esc(lnErr || (c.kind === 'learnask' ? c.error || '' : '')));
-    put($('lnQa'), (busy ? `<div><div class="ai-busy" role="status"><i class="spin"></i><b>Claude is thinking about it…</b><span class="num" id="lnSecs2"></span></div>${lnAsked ? `<p class="q">${esc(lnAsked)}</p>` : ''}</div>` : '')
-      + qa.map(n => `<div><p class="q">${esc(n.q)}</p><p class="a pv">${esc(n.a)}</p>${n.lesson ? `<div class="more"><button class="mini" type="button" data-l="${n.lesson}">${ic('book', 12)}${esc(lnTitle(n.lesson))}</button><span class="tag">${aiAgo(n.at)}</span></div>` : `<span class="tag">${aiAgo(n.at)}</span>`}</div>`).join('')); }
+    put($('lnQa'), (busy ? `<div><div class="ai-busy" role="status"><i class="spin"></i><b>${aiName()} is thinking about it…</b><span class="num" id="lnSecs2"></span></div>${lnAsked ? `<p class="q">${esc(lnAsked)}</p>` : ''}</div>` : '')
+      + qa.map(n => `<div><p class="q">${esc(n.q)}</p><p class="a pv">${esc(n.a)}</p>${n.lesson ? `<div class="more"><button class="mini" type="button" data-l="${n.lesson}">${ic('book', 12)}${esc(lnTitle(n.lesson))}</button><span class="tag">${esc(n.model || aiAuthor(n))} · ${aiAgo(n.at)}</span></div>` : `<span class="tag">${esc(n.model || aiAuthor(n))} · ${aiAgo(n.at)}</span>`}</div>`).join('')); }
   // ---- rules ----
   put($('lnRules'), lnRules().map(r => `<li style="--tone:var(--${r.tone})"><i class="m">${ic(r.tone === 'up' ? 'check' : 'target', 12)}</i><b>${r.t}</b><span class="st">${r.st}</span><span class="s">${r.s}</span><button class="why" type="button" data-l="${r.l}">Why it matters: ${esc(low1(lnTitle(r.l)))}${ic('arrow', 12)}</button></li>`).join('')
     + LN.rules.map((r, i) => `<li style="--tone:var(--text-3)"><i class="m">${ic('pencil', 11)}</i><b>${esc(r)}</b><button class="x" type="button" data-rule="${i}" title="Remove this rule" aria-label="Remove this rule">${ic('x', 14)}</button><span class="s">Your own rule.</span></li>`).join(''));
@@ -7672,7 +7766,7 @@ function renderLearn(light) {
   { const ns = LN.notes, a = ns.filter(n => n.kind === 'answer').length;
     put($('lnBookTag'), ns.length ? `${many(ns.length - a, 'lesson')} · ${many(a, 'answer')}` : '');
     put($('lnBook'), ns.length ? ns.map(n => `<details><summary>${ic(n.kind === 'lesson' ? 'spark' : 'chat', 15)}<b>${esc(n.kind === 'lesson' ? n.title : n.q)}</b><span class="tag">${day(n.at)}</span></summary><div class="in">${n.kind === 'lesson' ? lnLessonHtml(n).replace(/^<p class="ai-head">.*?<\/p>/, '') : `<p class="pv">${esc(n.a)}</p>`}<button class="mini" type="button" data-drop="${n.id}">Remove</button></div></details>`).join('')
-      : '<div class="flat" style="font-size:13px">Every lesson Claude writes for you and every answer it gives is kept here, newest first.</div>'); }
+      : '<div class="flat" style="font-size:13px">Every AI lesson and answer is kept here, newest first.</div>'); }
   renderLnLong();
 }
 // the long record of the index: what waiting has done, and every calendar year
@@ -7704,7 +7798,7 @@ $('learn').addEventListener('click', e => {
   else if (b.dataset.drop) lnPut({ drop: b.dataset.drop });
   else if (b.dataset.rule) lnPut({ rules: LN.rules.filter((_, i) => i !== +b.dataset.rule) });
 });
-$('learn').addEventListener('change', e => { if (e.target.id === 'lnDaily') lnPut({ daily: e.target.checked }); });
+$('learn').addEventListener('change', e => { if (e.target.id === 'lnDaily') lnPut({ daily: e.target.checked, provider: aiProvider() }); });
 $('lnAsk').onsubmit = e => { e.preventDefault(); const q = $('lnQ').value.trim(); if (q.length < 3) return void $('lnQ').focus(); lnAsk('ask', { question: q }); };
 $('lnRuleForm').onsubmit = e => { e.preventDefault(); const r = $('lnRule').value.trim(); if (!r || !LN) return; $('lnRule').value = ''; lnPut({ rules: [...LN.rules, r] }); };
 
@@ -7787,7 +7881,7 @@ function renderPast() {
   says.push(['And now', `Since ${lday(a.until)} you have bought on ${many(new Set(S.transactions.filter(t => t.type === 'buy').map(t => t.date)).size, 'day')}${noSale ? ' and sold nothing' : ''}. The oldest shares you hold are ${many(Math.round((Date.now() - new Date(a.until)) / 864e5), 'day')} old, already longer than ${a.spans.at(-1).n ? 'most' : 'anything'} in this record was kept.`, 'now']);
   put($('paSays'), says.map(([h, t, c]) => `<li class="${c || ''}"><b class="h">${h}</b><span>${t}</span></li>`).join(''));
   const q = `Here is my trading record from ${a.from.slice(0, 4)} to ${a.last.slice(0, 4)}. What are the main lessons in it, and which simple rules would have prevented most of the loss?`;
-  put($('paAsk'), `<button class="btn ghost" type="button" data-ask="${esc(q)}">${ic('spark', 14)}Ask Claude what this record says</button><span class="tag">It is sent these figures, not the trades themselves.</span>`);
+  put($('paAsk'), `<button class="btn ghost" type="button" data-ask="${esc(q)}">${ic('spark', 14)}Ask ${aiName()} what this record says</button><span class="tag">It is sent these figures, not the trades themselves.</span>`);
   // ---- year by year ----
   const ys = a.years.filter(y => y.buys || y.sells);
   inBarsSvg($('paYears'), ys.map(y => ({ k: String(y.y), b: y.gain, bt: paSg(y.gain, 0), tip: `<b>${y.y}</b><div class="o"><i>Sales settled</i><em>${paSg(y.gain)}</em><i>Buys and sales</i><em>${y.buys} and ${y.sells}</em><i>Shares bought</i><em>${usd(y.bought, 0)}</em></div>` })), { single: 1, h: 230, label: 'What sales settled each year' });
@@ -7879,7 +7973,7 @@ function inWatch() {
 }
 async function inStoryAsk() {
   const d = inD(); if (!d || d.claude.busy) return;
-  try { const v = await post('/api/inside/claude', { symbol: d.symbol }); IN.one[d.symbol] = IN.one[v.symbol] = { d: v, at: Date.now() }; inWatch(); }
+  try { const v = await aiPost('/api/inside/claude', { symbol: d.symbol }); IN.one[d.symbol] = IN.one[v.symbol] = { d: v, at: Date.now() }; inWatch(); }
   catch (e) { d.claude.error = e.message; }
   renderInside();
 }
@@ -8025,23 +8119,23 @@ function inHeroDraw(d) {
   put($('inHero'), h);
 }
 function inStoryDraw(d) {
-  const n = d.story, c = d.claude, off = c.busy || !c.available || !c.left ? ' disabled' : '';
+  const n = d.story, c = d.claude, off = c.busy || !activeAI().available || !c.left ? ' disabled' : '';
   let h = '';
-  if (c.busy) h += `<div class="ai-busy"><i class="spin"></i><b>Claude is reading the figures…</b><span id="inSecs" class="num"></span></div>`;
+  if (c.busy) h += `<div class="ai-busy"><i class="spin"></i><b>${aiName()} is reading the figures…</b><span id="inSecs" class="num"></span></div>`;
   if (c.error) h += `<div class="err" role="alert">${esc(c.error)}</div>`;
-  if (!n) h += `<h3 style="margin-top:0">The story so far</h3><p>Folio has the figures; Claude can tell you what they add up to: ${d.kind === 'fund' ? `what ${esc(inNm(d))} holds and how it decides` : `what ${esc(inNm(d))} does and where its money comes from`}, what speaks for it and against it, what today’s price takes for granted, and what to keep an eye on.</p>`
-    + `<p class="note" style="margin:0 0 14px">${c.available ? 'It is sent the figures on this page and recent headlines, nothing else. It will not tell you to buy or sell.' : 'This needs Claude Code installed and signed in on the computer that runs Folio.'}</p>`
-    + (c.busy ? '' : `<button class="btn" type="button" data-act="story"${off}>${ic('spark', 14)}Ask Claude for the story</button>`);
+  if (!n) h += `<h3 style="margin-top:0">The story so far</h3><p>Folio has the figures; ${aiName()} can tell you what they add up to: ${d.kind === 'fund' ? `what ${esc(inNm(d))} holds and how it decides` : `what ${esc(inNm(d))} does and where its money comes from`}, what speaks for it and against it, what today’s price takes for granted, and what to keep an eye on.</p>`
+    + `<p class="note" style="margin:0 0 14px">${activeAI().available ? 'It is sent the figures on this page and recent headlines, nothing else. It will not tell you to buy or sell.' : aiUnavailable}</p>`
+    + (c.busy ? '' : `<button class="btn" type="button" data-act="story"${off}>${ic('spark', 14)}Ask ${aiName()} for the story</button>`);
   else {
     const li = a => a.map(x => `<li>${esc(x)}</li>`).join('');
     h += `<p class="ai-head">${esc(n.title)}</p><p>${esc(n.what)}</p><h3>The numbers that say most</h3><p class="pv">${esc(n.numbers)}</p>`
       + `<div class="in-two">${n.for?.length ? `<div><h3>What speaks for it</h3><ul>${li(n.for)}</ul></div>` : ''}${n.against?.length ? `<div><h3>What speaks against it</h3><ul>${li(n.against)}</ul></div>` : ''}</div>`
       + (n.price ? `<h3>What the price takes for granted</h3><p>${esc(n.price)}</p>` : '')
       + (n.watch?.length ? `<h3>Worth following</h3><ul>${n.watch.map(w => `<li><b>${esc(w.what.replace(/[.:]$/, ''))}.</b> ${esc(w.why || '')}</li>`).join('')}</ul>` : '')
-      + (n.missing ? `<h3>What Claude wasn’t told</h3><p>${esc(n.missing)}</p>` : '')
+      + (n.missing ? `<h3>Missing information</h3><p>${esc(n.missing)}</p>` : '')
       + (n.terms?.length ? `<h3>Words used</h3><dl class="ln-terms">${n.terms.map(t => `<div><dt>${esc(t.term)}:</dt> <dd>${esc(t.meaning)}</dd></div>`).join('')}</dl>` : '')
-      + `<div class="ln-next">${n.ask ? `<button class="ln-go" type="button" data-act="ask" data-q="${esc(n.ask)}"${c.available ? '' : ' disabled'}>${ic('chat', 15)}<b>Ask next</b><span>${esc(n.ask)}</span></button>` : ''}</div>`
-      + `<div class="ai-acts"><button class="mini" type="button" data-act="story"${off}>Ask again</button><span class="tag num">${esc(n.model || 'Claude')} · ${inAgo(n.at)} · from the figures here${n.heads ? ` and ${many(n.heads, 'headline')}` : ''}</span></div>`;
+      + `<div class="ln-next">${n.ask ? `<button class="ln-go" type="button" data-act="ask" data-q="${esc(n.ask)}"${activeAI().available ? '' : ' disabled'}>${ic('chat', 15)}<b>Ask next</b><span>${esc(n.ask)}</span></button>` : ''}</div>`
+      + `<div class="ai-acts"><button class="mini" type="button" data-act="story"${off}>${askAgain(n)}</button><span class="tag num">${esc(n.model || 'Claude')} · ${inAgo(n.at)} · from the figures here${n.heads ? ` and ${many(n.heads, 'headline')}` : ''}</span></div>`;
   }
   put($('inStory'), h);
 }
