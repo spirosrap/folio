@@ -115,6 +115,9 @@ td.fl-up { animation: flup .8s ease-out; } td.fl-down { animation: fldn .8s ease
 .tile .k { font-size: 12px; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tile .v { font-size: 19px; font-weight: 620; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; letter-spacing: -.01em; }
 .tile .s { font-size: 12px; margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#tiles .return-pct { font-size: 13px; font-weight: 550; }
+#tiles .tile .s:has(.split) { white-space: normal; }
+#tiles .split > .pv { white-space: nowrap; }
 
 /* ---- chart card ---- */
 .chart-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px 16px; flex-wrap: wrap; margin-bottom: 10px; }
@@ -2920,14 +2923,39 @@ async function loadEuroHistory() {
 const euroRate = date => euroHistory && (date >= euroHistory.today ? fx() : euroHistory.rates[date]);
 const cashFlow = t => t.type === 'deposit' ? t.amount : t.type === 'withdraw' ? -t.amount : 0;
 
+// The euro result splits exactly in two: what the holdings earned (the dollar gain at today's rate)
+// and what the exchange rate did to the money put in (net deposits at today's rate against their dated rates).
+function euroReturn(spot) {
+  if (!(spot > 0)) return null;
+  let paid = 0, net = 0;
+  for (const t of S.transactions || []) {
+    const flow = cashFlow(t);
+    if (!flow) continue;
+    const rate = euroRate(t.date);
+    if (!(rate > 0)) return null;
+    paid += flow / rate; net += flow;
+  }
+  if (Math.abs(net - S.deposited) > 0.01) return null;  // the dated flows must be the same money as net deposits
+  const investments = (S.total - S.deposited) / spot, currency = S.deposited / spot - paid;
+  return { gain: investments + currency, paid, investments, currency };
+}
+
 function totalReturnTile() {
+  const spot = cur === 'EUR' ? fx() : null, eur = spot > 0 && euroReturn(spot);
+  if (eur) {
+    const part = (k, n) => `<span class="flat">${k}</span> <span class="pv ${cls(n)}">${sign(n)}${money(Math.abs(n), 2, 'EUR')}</span>`;
+    const amount = `<span class="pv ${cls(eur.gain)}">${sign(eur.gain)}${money(Math.abs(eur.gain), 2, 'EUR')}</span>`
+      + (eur.paid > 0.005 ? ` <span class="return-pct ${cls(eur.gain)}">(${pct(eur.gain / eur.paid * 100)})</span>` : '');
+    return ['Total return', amount, `<span class="split">${part('Investments', eur.investments)}<span class="flat"> · </span>${part('Currency', eur.currency)}</span>`,
+      `Today’s euro value minus the euros your deposits were worth on their dates (withdrawals taken off the same way). Investments: your dollar gain or loss at today’s rate. Currency: what the dollar’s move since each deposit has added to or taken from the money you put in. The percentage is of those euros.`];
+  }
   const gain = S.total - S.deposited;
   const amount = `<span class="pv ${cls(gain)}">${sgn(gain)}</span>`;
   const detail = S.deposited > 0.005
     ? `<span class="${cls(gain)}">${arrow(gain)} ${pct(gain / S.deposited * 100)}</span> <span class="flat">of deposits</span>`
     : '<span class="flat">gains, sells and dividends</span>';
-  const tip = cur === 'EUR' && fx()
-    ? 'Your dollar gain or loss converted at today’s rate. The percentage uses net dollar deposits.'
+  const tip = spot > 0
+    ? `Your dollar gain or loss converted at today’s rate. The percentage uses net dollar deposits. ${euroLoading ? 'Loading the rates on your deposit dates…' : 'Rates on your deposit dates are unavailable, so the currency effect is left out.'}`
     : 'Portfolio value minus deposits plus withdrawals, including gains on holdings, sales, dividends and currency changes.';
   return ['Total return', amount, detail, tip];
 }

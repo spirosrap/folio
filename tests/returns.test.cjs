@@ -12,17 +12,19 @@ function section(start, end) {
   assert.ok(i >= 0 && j > i, start);
   return source.slice(i, j);
 }
-const code = section('const money = ', 'const qty = ') + section('function totalReturnTile()', 'function clockText()');
+const code = section('const money = ', 'const qty = ') + section('function euroReturn(spot)', 'function clockText()');
 function portfolio() {
   const env = vm.createContext({
     cur: 'EUR', M: [{ symbol: 'EURUSD=X', price: 1.5 }],
-    S: { total: 172.5, deposited: 155 },
+    S: { total: 172.5, deposited: 155 }, euroLoading: false,
+    euroRate: () => undefined,
+    cashFlow: t => t.type === 'deposit' ? t.amount : t.type === 'withdraw' ? -t.amount : 0,
   });
   vm.runInContext(code, env);
   return env;
 }
 
-test('Overview shows one return and keeps the dollar percentage across currency changes', () => {
+test('without dated rates Overview converts the dollar return at spot and keeps the dollar percentage', () => {
   const env = portfolio();
   const tile = env.totalReturnTile();
   assert.equal(tile[0], 'Total return');
@@ -58,4 +60,56 @@ test('zero net deposits never produce an undefined percentage', () => {
   const [, amount, detail] = env.totalReturnTile();
   assert.match(amount, /€0\.00/);
   assert.doesNotMatch(amount + detail, /%|NaN|Infinity/);
+});
+
+// Two deposits: $100 at 1.25 (€80) and $55 at 1.10 (€50), so €130 went in. Today $172.50 at 1.50 is €115.
+function dated(env, rates = { '2026-01-05': 1.25, '2026-03-02': 1.1 }) {
+  env.S.transactions = [
+    { type: 'deposit', date: '2026-01-05', amount: 100 },
+    { type: 'buy', date: '2026-01-05', amount: 999 },
+    { type: 'deposit', date: '2026-03-02', amount: 55 },
+  ];
+  env.euroRate = d => rates[d];
+  return env;
+}
+
+test('the euro return is the investment part plus the currency part', () => {
+  const env = dated(portfolio());
+  const r = env.euroReturn(1.5);
+  assert.ok(Math.abs(r.paid - 130) < 1e-9);
+  assert.ok(Math.abs(r.gain - -15) < 1e-9);
+  assert.ok(Math.abs(r.investments - 17.5 / 1.5) < 1e-9);
+  assert.ok(Math.abs(r.investments + r.currency - r.gain) < 1e-9);
+  const [k, amount, split, tip] = env.totalReturnTile();
+  assert.equal(k, 'Total return');
+  assert.match(amount, /−€15\.00/);
+  assert.match(amount, /−11\.54%/);
+  assert.match(split, /Investments.*\+€11\.67/);
+  assert.match(split, /Currency.*−€26\.67/);
+  assert.match(tip, /dates/);
+});
+
+test('a withdrawal comes off at its own date rate', () => {
+  const env = dated(portfolio());
+  env.S.transactions.push({ type: 'withdraw', date: '2026-06-01', amount: 20 });
+  env.euroRate = d => ({ '2026-01-05': 1.25, '2026-03-02': 1.1, '2026-06-01': 1.25 })[d];
+  env.S.deposited = 135; env.S.total = 152.5;
+  const r = env.euroReturn(1.5);
+  assert.ok(Math.abs(r.paid - 114) < 1e-9);
+  assert.ok(Math.abs(r.investments + r.currency - (152.5 / 1.5 - 114)) < 1e-9);
+});
+
+test('a missing dated rate falls back to spot, and dollars ignore dated rates', () => {
+  const env = dated(portfolio(), { '2026-01-05': 1.25 });
+  const [, amount, detail, tip] = env.totalReturnTile();
+  assert.match(amount, /\+€11\.67/);
+  assert.match(detail, /of deposits/);
+  assert.match(tip, /unavailable/);
+  const full = dated(portfolio());
+  full.cur = 'USD';
+  const [, usd, rate] = full.totalReturnTile();
+  assert.match(usd, /\+\$17\.50/);
+  assert.match(rate, /\+11\.29%/);
+  full.cur = 'EUR'; full.M = [];
+  assert.match(full.totalReturnTile()[1], /\+\$17\.50/);
 });
