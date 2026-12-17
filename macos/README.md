@@ -64,7 +64,7 @@ So the other Folio is the place to record. An entry recorded on the Mac is repla
 
 ## Settings
 
-There is no settings window. The few settings are set in Terminal and read when Folio opens:
+Open **Folio → Settings…** (`⌘,`) for the AI provider, theme, accent and wall display. Advanced settings can be changed in Terminal and take effect when Folio opens. For example, this sets the port to 8800.
 
 ```sh
 defaults write com.spiros.folio port 8800
@@ -81,11 +81,13 @@ defaults write com.spiros.folio port 8800
 | `model` | Folio's own choice | The model Claude Code is asked for |
 | `inspect` | off | `-bool YES` lets Safari's Web Inspector look into the page |
 
-`defaults delete com.spiros.folio <key>` puts a setting back. The environment variables Folio reads on Linux (`FOLIO_PORT`, `FOLIO_HOST`, `FOLIO_DATA`, `FOLIO_CLAUDE`, `FOLIO_CLAUDE_MODEL`) win over these when the app is started with them, as does `FOLIO_FOLLOW`.
+`defaults delete com.spiros.folio <key>` puts a setting back. The environment variables Folio reads on Linux (`FOLIO_PORT`, `FOLIO_HOST`, `FOLIO_DATA`, `FOLIO_CLAUDE`, `FOLIO_CLAUDE_MODEL`, `FOLIO_CODEX`, `FOLIO_CODEX_MODEL`) win over these when the app is started with them, as does `FOLIO_FOLLOW`.
 
-## Claude
+## AI provider
 
-Folio's Claude features work as on Linux: through [Claude Code](https://claude.com/claude-code) installed and signed in on this Mac, and only when you press a button that asks. Without it, those buttons say so and the rest of Folio is unaffected.
+Choose **Claude** or **Codex** in Settings. Folio shows the model and checks the local sign-in for each installed CLI. New requests use the selected provider, including questions, analyses and screenshot imports. The requested data goes to Anthropic or OpenAI respectively. Failed requests stay with that provider. If you switch, automatic lessons and Next updates for the previous provider pause until you switch back or enable them for the new provider.
+
+This Mac keeps its choice in `ai-provider` beside the ledger. Following another computer leaves that choice alone. A sync keeps newer local AI results, including a Next analysis and its follow-ups, and imports newer results from the source. Trades still follow the source ledger. The Mac uses its own [Claude Code](https://claude.com/claude-code) or [Codex CLI](https://developers.openai.com/codex/noninteractive/) sign-in. Claude defaults to Opus 5.5. Codex uses the top-level model in its configuration or its CLI default. The rest of Folio works without either CLI.
 
 ## How it differs from the Linux version
 
@@ -114,6 +116,8 @@ zsh Scripts/install.sh
 `sh Tests/server.sh dist/Folio.app` checks, without network or screen, that the server starts the way the app starts it and stops when its parent is gone.
 
 `zsh Tests/follow.sh` checks following another Folio with the window visible and minimized, using made-up ledgers in a temporary folder.
+
+Compile and run the offline AI history checks with `swiftc Sources/Folio/AIHistory.swift Tests/ai-history.swift -o .build/test-ai && .build/test-ai` after building the app.
 
 `python3 Tests/inbox.py dist/Folio.app` checks the bell, Clear and new notices across fetches and relaunch with two temporary folders.
 

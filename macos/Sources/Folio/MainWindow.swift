@@ -176,6 +176,10 @@ final class MainWindow: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDe
         web.evaluateJavaScript("document.querySelector('#views button[data-view=\"\(name)\"]')?.click()", completionHandler: nil)
     }
 
+    func openSettings() {
+        web.evaluateJavaScript("typeof toggleLook === 'function' && toggleLook(true)", completionHandler: nil)
+    }
+
     func reload() {
         if loaded { web.reload() } else if let home { web.load(URLRequest(url: home)) }
     }

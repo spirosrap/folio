@@ -169,6 +169,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
         let folio = NSMenu(title: "Folio")
         folio.addItem(item("About Folio", #selector(about)))
         folio.addItem(.separator())
+        folio.addItem(item("Settings…", #selector(showSettings), ","))
+        folio.addItem(.separator())
         folio.addItem(item("Show Data Folder", #selector(showData)))
         folio.addItem(item("Show Log", #selector(showLog)))
         if follow != nil {
@@ -281,6 +283,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
         ])
         NSApp.orderFrontStandardAboutPanel(options: [.credits: credits])
         NSApp.activate(ignoringOtherApps: true)
+    }
+
+    @objc private func showSettings() {
+        showMain()
+        main.openSettings()
     }
 
     @objc private func showData() {

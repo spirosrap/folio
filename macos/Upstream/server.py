@@ -4,6 +4,7 @@
 Holdings come from a transaction ledger (data/portfolio.json); prices come
 from Yahoo Finance's public endpoints. Standard library only.
 """
+import base64
 import bisect
 import csv
 import http.cookiejar
@@ -16,6 +17,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 import urllib.error
@@ -34,7 +36,7 @@ try:
 except Exception:  # no time zone database on this system
     NY = timezone(timedelta(hours=-5))
 
-VERSION = "17.3"
+VERSION = "17.4"
 ROOT = Path(__file__).resolve().parent
 DATA = Path(os.environ.get("FOLIO_DATA", ROOT / "data" / "portfolio.json"))
 PORT = int(os.environ.get("FOLIO_PORT", "8791"))
@@ -581,7 +583,7 @@ def state():
                    "spark": [c for _, c in w["points"]][::5], "fx": (w.get("native") or {}).get("per")}
                   for s, w in quotes(doc["watchlist"], "1d").items() if w],
         "alerts": doc["alerts"], "plan": doc["plan"], "lab": doc["lab"], "next": doc["next"], "inbox": inbox_view(),
-        "ui": ui_version(), "version": VERSION,
+        "ui": ui_version(), "version": VERSION, "ai": ai_settings(),
     }
 
 
@@ -2015,6 +2017,8 @@ def set_next(body):
             raise Bad("Those must be numbers.")
     nx["brief"] = " ".join(str(body.get("brief") or "").split())[:600]
     nx["auto"] = body.get("auto") is True
+    if nx["auto"]:
+        nx["autoProvider"] = "codex" if body.get("autoProvider") == "codex" else "claude"
     bets = body.get("bets") or []
     if not isinstance(bets, list) or len(bets) > 4:
         raise Bad("Up to 4 bets can be kept. Remove one first.")
@@ -2077,14 +2081,14 @@ def remind(doc):
          f"You have usually bought about every {wait}, around ${h['typical']:,.0f} at a time. Next shows where a new buy could go.", None, None, go="next")
 
 
-# ---------- next: Claude's read of it ----------
-# Folio does the arithmetic; Claude weighs it. The call goes through Claude Code on this computer, signed in as you.
+# ---------- shared AI providers and the Next page ----------
+# Keep the existing storage and API keys so old clients and saved answers still work.
 
-READ = DATA.with_name("claude.json")  # Claude's latest read, and the questions asked about it
+READ = DATA.with_name("claude.json")  # latest read, follow-ups and shared daily counter
 CLAUDE_MODEL = os.environ.get("FOLIO_CLAUDE_MODEL", "claude-opus-5-5")
 CLAUDE_NAMES = {"claude-opus-5-5": "Claude Opus 5.5", "claude-sonnet-5-5": "Claude Sonnet 5.5", "claude-haiku-5-5": "Claude Haiku 5.5", "claude-fable-5-2": "Claude Fable 5.2"}
-CLAUDE_DAILY = 40  # calls a day, at most: the server answers anyone on your network
-FUND = "SP500_FUND"  # how the broad fund is named to Claude
+AI_DAILY = 40  # calls a day, at most: the server answers anyone on your network
+FUND = "SP500_FUND"  # how the broad fund is named to the AI
 _job = {"busy": False, "kind": None, "since": 0, "error": None, "last": 0}
 _job_lock = threading.Lock()
 
@@ -2120,20 +2124,183 @@ Answer the question that was asked, from those figures. Lead with the answer. No
 Write for someone who is not a finance professional: plain words, full sentences, at most 130 words, no markdown and no bullet characters. Amounts in US dollars. SP500_FUND in the data means whichever S&P 500 index fund they can buy; call it "an S&P 500 fund" in your answer."""
 
 
-def _claude_bin():
+def _ai_bin(provider):
     extra = [str(Path.home() / p) for p in (".local/share/mise/shims", ".local/bin", ".claude/local")]
-    return shutil.which(os.environ.get("FOLIO_CLAUDE", "claude"), path=os.pathsep.join([os.environ.get("PATH", "")] + extra))
+    name = os.environ.get("FOLIO_" + provider.upper(), provider)
+    return shutil.which(name, path=os.pathsep.join([os.environ.get("PATH", "")] + extra))
 
 
-def ask_claude(system, message, schema, timeout=300, image=None, effort="high"):
-    """One question to Claude, answered in the shape of `schema`. No tools, none of this computer's files or settings."""
-    exe = _claude_bin()
-    if not exe:
-        raise Bad("Claude Code isn't installed on this computer, so Folio has no way to reach Claude.")
-    work = Path(os.environ.get("TMPDIR", "/tmp")) / "folio-claude"  # an empty folder: nothing of yours is in reach
-    work.mkdir(exist_ok=True)
-    env = {k: v for k, v in os.environ.items() if k in ("HOME", "PATH", "LANG", "USER", "XDG_CONFIG_HOME", "XDG_RUNTIME_DIR", "CLAUDE_CONFIG_DIR", "ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN")}
+def _codex_model():
+    # Inherit only the top-level model choice. Do not load tools, plugins or project instructions.
+    if os.environ.get("FOLIO_CODEX_MODEL"):
+        return os.environ["FOLIO_CODEX_MODEL"]
+    home = Path(os.environ.get("CODEX_HOME") or Path.home() / ".codex")
+    try:
+        for line in (home / "config.toml").read_text().splitlines():
+            if line.lstrip().startswith("["):
+                break
+            match = re.fullmatch(r"""[ \t]*model\s*=\s*["']([a-zA-Z0-9._-]+)["']\s*(?:#.*)?""", line)
+            if match:
+                return match[1]
+    except (OSError, UnicodeError):
+        pass
+    return None
+
+
+CODEX_MODEL = _codex_model()
+AI_NAMES = {"claude": "Claude", "codex": "Codex"}
+AI_PREF = DATA.with_name("ai-provider")  # machine-local, outside the followed *.json ledger files
+
+
+def ai_provider():
+    try:
+        provider = AI_PREF.read_text().strip()
+        if provider in AI_NAMES:
+            return provider
+    except (FileNotFoundError, UnicodeError):
+        pass
+    return "codex" if not _ai_bin("claude") and _ai_bin("codex") else "claude"
+
+
+def ai_info(provider=None):
+    provider = provider or ai_provider()
+    model = CLAUDE_NAMES.get(CLAUDE_MODEL, CLAUDE_MODEL) if provider == "claude" else CODEX_MODEL or "Codex default"
+    return {"provider": provider, "model": model, "available": bool(_ai_bin(provider))}
+
+
+def _ai_env(provider, exe):
+    keep = ("HOME", "PATH", "LANG", "USER", "XDG_CONFIG_HOME", "XDG_RUNTIME_DIR")
+    keep += ("CODEX_HOME", "CODEX_API_KEY") if provider == "codex" else ("CLAUDE_CONFIG_DIR", "ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN")
+    env = {k: os.environ[k] for k in keep if k in os.environ}
     env["PATH"] = os.pathsep.join([str(Path(exe).parent), env.get("PATH", "/usr/bin")])
+    return env
+
+
+def _signed_in(provider):
+    """Only the local CLI's yes/no status is returned. Never send a prompt to test a login."""
+    exe = _ai_bin(provider)
+    if not exe:
+        return False
+    env = _ai_env(provider, exe)
+    if provider == "codex" and env.get("CODEX_API_KEY"):
+        return True
+    try:
+        with tempfile.TemporaryDirectory(prefix="folio-status-") as work:
+            cmd = [exe, "login" if provider == "codex" else "auth", "status"]
+            result = subprocess.run(cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=20, cwd=work, env=env)
+        if provider == "claude":
+            return json.loads(result.stdout).get("loggedIn")
+        if result.returncode == 0:
+            return True
+        if "not logged in" in (result.stdout + result.stderr).lower():
+            return False
+        return None
+    except (OSError, ValueError, AttributeError, subprocess.TimeoutExpired):
+        return None
+
+
+def ai_settings(check=False):
+    choices = {p: ai_info(p) for p in AI_NAMES}
+    if check:
+        for p, choice in choices.items():
+            if choice["available"]:
+                choice["signedIn"] = cached(("ai-login", p), 15, lambda: _signed_in(p))
+    return {"provider": ai_provider(), "choices": choices}
+
+
+def set_ai_provider(provider):
+    if not isinstance(provider, str) or provider not in AI_NAMES:
+        raise Bad("Choose Claude or Codex.")
+    if not _ai_bin(provider):
+        raise Bad(f"{AI_NAMES[provider]} is not installed on this computer.")
+    with _job_lock:
+        if _job["busy"] or _imp["busy"]:
+            raise Bad("Wait for the current answer before switching.")
+        AI_PREF.parent.mkdir(parents=True, exist_ok=True)
+        tmp = AI_PREF.with_suffix(".tmp")
+        tmp.write_text(provider + "\n")
+        tmp.replace(AI_PREF)
+        _job.update(error=None, kind=None)
+    return ai_settings()
+
+
+def _start_ai(body, kind, worker, *args):
+    """Reserve one slot across providers and pin the destination before spawning a worker."""
+    with _job_lock:
+        provider = ai_provider()
+        if body.get("provider", provider) != provider:
+            raise Bad("The AI provider changed. Check Settings before asking again.")
+        if not _ai_bin(provider):
+            raise Bad(f"{AI_NAMES[provider]} is not installed. Choose a provider in Settings.")
+        if _job["busy"] or _imp["busy"]:
+            raise Bad("Still working on the last request.")
+        if kind != "import" and time.time() - _job["last"] < 5:
+            raise Bad("Give it a few seconds before asking again.")
+        box, today = read_load(), time.strftime("%Y-%m-%d")
+        if box["calls"]["day"] != today:
+            box["calls"] = {"day": today, "n": 0}
+        if box["calls"]["n"] >= AI_DAILY:
+            raise Bad(f"Folio has sent {AI_DAILY} questions today. The limit resets tomorrow.")
+        box["calls"]["n"] += 1
+        read_save(box)
+        if kind == "import":
+            _imp.update(busy=True, since=int(time.time()), error=None, items=None, said="")
+        else:
+            _job.update(busy=True, kind=kind, sym=args[0] if kind == "inside" else None, since=int(time.time()), error=None)
+    threading.Thread(target=worker, args=(provider, *args), daemon=True).start()
+
+
+def ask_ai(provider, system, message, schema, timeout=300, image=None, effort="high"):
+    exe = _ai_bin(provider)
+    if not exe:
+        raise Bad(f"{AI_NAMES[provider]} is not installed. Choose a provider in Settings.")
+    with tempfile.TemporaryDirectory(prefix="folio-ai-") as directory:
+        runner = _ask_codex if provider == "codex" else _ask_claude
+        out, meta = runner(exe, Path(directory), _ai_env(provider, exe), system, message, schema, timeout, image, effort)
+        return out, {**meta, "provider": provider, "model": CLAUDE_NAMES.get(meta["model"], meta["model"])}
+
+
+def _ask_codex(exe, work, env, system, message, schema, timeout, image, effort):
+    spec, answer = work / "schema.json", work / "answer.json"
+    spec.write_text(json.dumps(schema))
+    cmd = [exe, "exec", "--ephemeral", "--ignore-user-config", "--skip-git-repo-check", "--sandbox", "read-only",
+           "-c", "approval_policy=\"never\"", "-c", "web_search=\"disabled\"", "-c", "project_doc_max_bytes=0",
+           "-c", "model_reasoning_effort=" + json.dumps(effort), "-c", "developer_instructions=" + json.dumps(system, ensure_ascii=False),
+           "--output-schema", str(spec), "--output-last-message", str(answer)]
+    for feature in ("apps", "plugins", "hooks", "memories", "shell_tool", "unified_exec", "multi_agent_v2",
+                    "computer_use", "image_generation", "view_image"):
+        cmd += ["--disable", feature]
+    if CODEX_MODEL:
+        cmd += ["--model", CODEX_MODEL]
+    if image:
+        picture = work / ("receipt." + image[0].split("/")[1])
+        picture.write_bytes(base64.b64decode(image[1], validate=True))
+        cmd += ["--image", str(picture)]
+    t0 = time.monotonic()
+    try:
+        r = subprocess.run(cmd + ["-"], input=message, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
+                           text=True, timeout=timeout, cwd=work, env=env)
+    except subprocess.TimeoutExpired:
+        raise Bad("Codex took too long to answer. Try again in a moment.")
+    if r.returncode:
+        # stderr can echo the entire input. Never log it or send it to the dashboard.
+        low = r.stderr.lower().split("\nuser\n")[-1].splitlines()
+        low = " ".join(low[-3:])
+        if any(w in low for w in ("not logged in", "codex login", "sign in", "unauthorized", "401", "authentication failed")):
+            raise Bad("Run “codex login” on the computer running Folio, then ask again.")
+        if any(w in low for w in ("usage limit", "rate limit", "quota", "429")):
+            raise Bad("Codex has reached a usage limit. Try later or switch providers in Settings.")
+        raise Bad("Codex could not answer. Check the installed Codex CLI, model and sign-in.")
+    try:
+        out = json.loads(answer.read_text())
+        if not isinstance(out, dict) or not all(k in out for k in schema["required"]):
+            raise ValueError
+    except (OSError, ValueError):
+        raise Bad("Codex returned an unreadable answer. Ask again.")
+    return out, {"seconds": round(time.monotonic() - t0, 1), "model": ai_info("codex")["model"]}
+
+
+def _ask_claude(exe, work, env, system, message, schema, timeout, image, effort):
     cmd = [exe, "-p", "--model", CLAUDE_MODEL, "--effort", effort, "--safe-mode", "--tools", "", "--strict-mcp-config", "--disable-slash-commands",
            "--no-session-persistence", "--permission-prompts", "none", "--system-prompt", system, "--json-schema", json.dumps(schema)]
     if image:  # a picture goes in as a message of its own kind, and the answer comes back line by line
@@ -2178,6 +2345,7 @@ def read_load():
 
 
 def read_save(box):
+    READ.parent.mkdir(parents=True, exist_ok=True)
     tmp = READ.with_suffix(".tmp")
     tmp.write_text(json.dumps(box, indent=1))
     tmp.replace(READ)
@@ -2189,7 +2357,7 @@ def _ledger_sig(doc):
 
 
 def read_view(doc=None):
-    """What the page shows of Claude: whether it can be reached, whether it is working, its latest read and answers."""
+    """What the page shows of the current provider: whether it can be reached, whether it is working, its latest read and answers."""
     if doc is None:
         with _lock:
             doc = load()
@@ -2200,16 +2368,16 @@ def read_view(doc=None):
     read = box["read"]
     if read:
         read = {**read, "stale": read.get("sig") != _ledger_sig(doc)}
-    return {"available": bool(_claude_bin()), "model": CLAUDE_NAMES.get(CLAUDE_MODEL, CLAUDE_MODEL), "busy": job["busy"], "kind": job["kind"],
-            "since": job["since"], "error": job["error"], "read": read, "asks": box["asks"], "left": max(0, CLAUDE_DAILY - used)}
+    return {**ai_info(), "busy": job["busy"], "kind": job["kind"],
+            "since": job["since"], "error": job["error"], "read": read, "asks": box["asks"], "left": max(0, AI_DAILY - used)}
 
 
 def _packet(doc, facts, budget):
-    """Everything Claude is told: your entries, the market's figures, and what Folio worked out from them."""
+    """Everything the AI is told: your entries, the market's figures, and what Folio worked out from them."""
     txs = sorted(doc["transactions"], key=lambda t: t["date"])
     pos, cash = replay(txs)[:2]
     if not pos:
-        raise Bad("Record a buy first; there is nothing for Claude to read yet.")
+        raise Bad("Record a buy first; there is nothing for the AI to read yet.")
     nx = doc["next"]
     ideas = [s for s in nx.get("ideas") or [] if s not in pos]
     watch = [s for s in doc["watchlist"] if s not in pos and s not in ideas]
@@ -2317,14 +2485,14 @@ def fit_mix(mix, bets):
 
 
 def _tidy_read(out, names, bets=None):
-    """Claude's answer, checked: only things a buy can go to, amounts that add up, text of a sane length."""
+    """The AI answer, checked: only things a buy can go to, amounts that add up, text of a sane length."""
     back = lambda s: BENCH[0] if s == FUND else s
     try:
         amount = float(out.get("amount"))
     except (TypeError, ValueError):
         amount = 0
     if not 1 <= amount <= 1e9:
-        raise Bad("Claude's answer had no usable amount. Ask again.")
+        raise Bad("The answer had no usable amount. Ask again.")
     parts, why = {}, {}
     for x in out.get("split") or []:
         try:
@@ -2337,7 +2505,7 @@ def _tidy_read(out, names, bets=None):
     parts = dict(sorted(parts.items(), key=lambda kv: -kv[1])[:6])
     whole = sum(parts.values())
     if whole <= 0:
-        raise Bad("Claude's answer had no usable split. Ask again.")
+        raise Bad("The answer had no usable split. Ask again.")
     split = [{"symbol": back(s), "amount": round(a / whole * amount, 2), "reason": why[s]} for s, a in parts.items()]
     split[0]["amount"] = round(split[0]["amount"] + amount - sum(x["amount"] for x in split), 2)  # cents add up
     mix = {}
@@ -2373,14 +2541,14 @@ def _read_schema(names):
                 "unknowns": {"type": "array", "items": text}, "confidence": {"type": "string", "enum": ["low", "medium", "high"]}})
 
 
-def _read_job(kind, doc, facts, budget, question):
+def _read_job(provider, kind, doc, facts, budget, question):
     err = None
     try:
         packet, names = _packet(doc, facts, budget)
         sig = _ledger_sig(doc)
         if kind == "read":
-            out, meta = ask_claude(READ_SYSTEM, json.dumps(packet, indent=1), _read_schema(names))
-            read = {**_tidy_read(out, names, doc["next"].get("bets")), "at": int(time.time()), "budget": budget, "sig": sig, "model": CLAUDE_NAMES.get(meta["model"], meta["model"]), "seconds": meta["seconds"]}
+            out, meta = ask_ai(provider, READ_SYSTEM, json.dumps(packet, indent=1), _read_schema(names))
+            read = {**_tidy_read(out, names, doc["next"].get("bets")), "at": int(time.time()), "budget": budget, "sig": sig, **meta}
             with _job_lock:
                 box = read_load()
                 box["read"], box["asks"] = read, []
@@ -2388,31 +2556,29 @@ def _read_job(kind, doc, facts, budget, question):
         else:
             with _job_lock:
                 box = read_load()
-            packet["your_earlier_read"] = {k: box["read"][k] for k in ("headline", "amount", "split", "reasons", "cautions", "road", "target")} if box["read"] else None
-            packet["asked_before"] = [{"question": a["q"], "your_answer": a["a"]} for a in box["asks"][-3:]]
+            packet["your_earlier_read"] = {k: box["read"][k] for k in ("headline", "amount", "split", "reasons", "cautions", "road", "target")} if box["read"] and box["read"].get("provider", "claude") == provider else None
+            packet["asked_before"] = [{"question": a["q"], "your_answer": a["a"]} for a in box["asks"] if a.get("provider", "claude") == provider][-3:]
             packet["question"] = question
             schema = {"type": "object", "additionalProperties": False, "required": ["answer"], "properties": {"answer": {"type": "string"}}}
-            out, meta = ask_claude(ASK_SYSTEM, json.dumps(packet, indent=1), schema)
+            out, meta = ask_ai(provider, ASK_SYSTEM, json.dumps(packet, indent=1), schema)
             answer = _clean(out.get("answer"), 1200)
             if not answer:
-                raise Bad("Claude gave no answer. Ask again.")
+                raise Bad("The AI gave no answer. Ask again.")
             with _job_lock:
                 box = read_load()
-                box["asks"] = (box["asks"] + [{"q": question, "a": answer, "at": int(time.time())}])[-6:]
+                box["asks"] = (box["asks"] + [{"q": question, "a": answer, "at": int(time.time()), "provider": provider, "model": meta["model"]}])[-6:]
                 read_save(box)
     except Bad as e:
         err = str(e)
     except Exception as e:
-        print("claude:", repr(e), file=sys.stderr)
-        err = "Something went wrong while asking Claude."
+        print("AI:", type(e).__name__, file=sys.stderr)
+        err = "The AI request failed. Try again."
     with _job_lock:
         _job.update(busy=False, error=err, last=time.time())
 
 
 def start_read(body, kind):
-    """Ask Claude for its read of the next buy, or one question about it. Answers arrive in the background."""
-    if not _claude_bin():
-        raise Bad("Claude Code isn't installed on this computer, so Folio has no way to reach Claude.")
+    """Ask the selected provider for its read of the next buy, or one question about it. Answers arrive in the background."""
     facts = body.get("facts")
     if not isinstance(facts, dict) or len(json.dumps(facts)) > 40000:
         raise Bad("Bad request.")
@@ -2427,20 +2593,7 @@ def start_read(body, kind):
         raise Bad("Type a question first.")
     with _lock:
         doc = load()
-    with _job_lock:
-        if _job["busy"] or _imp["busy"]:
-            raise Bad("Claude is still working on the last one.")
-        if time.time() - _job["last"] < 5:
-            raise Bad("Give it a few seconds before asking again.")
-        box, today = read_load(), time.strftime("%Y-%m-%d")
-        if box["calls"]["day"] != today:
-            box["calls"] = {"day": today, "n": 0}
-        if box["calls"]["n"] >= CLAUDE_DAILY:
-            raise Bad(f"That is {CLAUDE_DAILY} questions today, which is the most Folio sends in a day. It starts again tomorrow.")
-        box["calls"]["n"] += 1
-        read_save(box)
-        _job.update(busy=True, kind=kind, since=int(time.time()), error=None)
-    threading.Thread(target=_read_job, args=(kind, doc, facts, budget, question), daemon=True).start()
+    _start_ai(body, kind, _read_job, kind, doc, facts, budget, question)
 
 
 def clear_read():
@@ -2451,7 +2604,7 @@ def clear_read():
 
 
 # ---------- entries read from what your broker shows ----------
-# A screenshot or pasted text goes to Claude, which says what it shows; Folio finds the tickers, checks the figures, and you confirm.
+# A screenshot or pasted text goes to the selected AI, which says what it shows; Folio finds the tickers, checks the figures, and you confirm.
 
 IMPORT_SYSTEM = """You read what a broker's app or statement shows and turn it into ledger entries for Folio, a portfolio dashboard one private investor runs for their own account. You are given a picture, pasted text, or both: order confirmations, an activity list, or statement rows.
 
@@ -2506,7 +2659,7 @@ def _find_symbol(ticker, name, cur, price, known):
 
 
 def _resolve(e, txs, known):
-    """One entry as Claude read it, turned into something the ledger can take, with whatever needs a second look."""
+    """One entry as the AI read it, turned into something the ledger can take, with whatever needs a second look."""
     today, flags = time.strftime("%Y-%m-%d"), []
     f = lambda k: float(e.get(k) or 0) if isinstance(e.get(k), (int, float)) and e.get(k) == e.get(k) and e.get(k) >= 0 else 0.0
     kind, cur = e.get("type"), re.sub(r"[^A-Z]", "", str(e.get("currency") or "").upper())[:3]
@@ -2575,7 +2728,7 @@ def _resolve(e, txs, known):
     return item
 
 
-def _import_job(text, image):
+def _import_job(provider, text, image):
     err, items, said = None, None, ""
     try:
         with _lock:
@@ -2583,12 +2736,12 @@ def _import_job(text, image):
         txs = doc["transactions"]
         known = list(dict.fromkeys(t["symbol"] for t in txs if t.get("symbol")))
         msg = json.dumps({"today": time.strftime("%Y-%m-%d, %A"), "pasted_text": text or None, "picture": "attached" if image else None})
-        out, _ = ask_claude(IMPORT_SYSTEM, msg, _import_schema(), timeout=180, image=image, effort="medium")
+        out, _ = ask_ai(provider, IMPORT_SYSTEM, msg, _import_schema(), timeout=180, image=image, effort="medium")
         items = [_resolve(e, txs, known) for e in (out.get("entries") or [])[:40] if isinstance(e, dict)]
         items.sort(key=lambda i: (i["date"], i["type"] not in ("deposit", "dividend")))
         said = _clean(out.get("unreadable"), 300)
         if not items and not said:
-            said = "Claude found no trades or cash movements in it."
+            said = "The AI found no trades or cash movements in it."
     except Bad as e:
         err = str(e)
     except Exception as e:
@@ -2601,8 +2754,6 @@ def _import_job(text, image):
 
 def start_import(body):
     """Read entries from pasted text or a picture. The answer arrives in the background."""
-    if not _claude_bin():
-        raise Bad("Claude Code isn't installed on this computer, so Folio has no way to read it.")
     text = str(body.get("text") or "").strip()
     if len(text) > 20000:
         raise Bad("That is a lot of text. Paste the part with the trades, up to 20,000 characters.")
@@ -2614,23 +2765,12 @@ def start_import(body):
         image = (m.group(1), m.group(2))
     if not text and not image:
         raise Bad("Paste some text or add a screenshot first.")
-    with _job_lock:
-        if _imp["busy"] or _job["busy"]:
-            raise Bad("Claude is still working on the last one.")
-        box, today = read_load(), time.strftime("%Y-%m-%d")
-        if box["calls"]["day"] != today:
-            box["calls"] = {"day": today, "n": 0}
-        if box["calls"]["n"] >= CLAUDE_DAILY:
-            raise Bad(f"That is {CLAUDE_DAILY} questions today, which is the most Folio sends in a day. It starts again tomorrow.")
-        box["calls"]["n"] += 1
-        read_save(box)
-        _imp.update(busy=True, since=int(time.time()), error=None, items=None, said="")
-    threading.Thread(target=_import_job, args=(text, image), daemon=True).start()
+    _start_ai(body, "import", _import_job, text, image)
 
 
 def import_view():
     with _job_lock:
-        return {**_imp, "available": bool(_claude_bin())}
+        return {**_imp, **ai_info()}
 
 
 # ---------- the markets, read: how unusual today is, and what it says ----------
@@ -2757,9 +2897,9 @@ def pulse():
     with _job_lock:
         box, job = read_load(), dict(_job)
     today = time.strftime("%Y-%m-%d")
-    out = {**core, "you": None, "claude": {"available": bool(_claude_bin()), "busy": job["busy"] and job["kind"] == "brief", "since": job["since"],
+    out = {**core, "you": None, "claude": {**ai_info(), "busy": job["busy"] and job["kind"] == "brief", "since": job["since"],
                                            "error": job["error"] if job["kind"] == "brief" else None, "brief": box.get("brief"),
-                                           "left": max(0, CLAUDE_DAILY - (box["calls"]["n"] if box["calls"]["day"] == today else 0))}}
+                                           "left": max(0, AI_DAILY - (box["calls"]["n"] if box["calls"]["day"] == today else 0))}}
     try:
         out["you"] = _pulse_you(doc, core)
     except Exception as e:
@@ -2787,7 +2927,7 @@ def _headlines():
     return [{"when": time.strftime("%A %H:%M", time.localtime(x["t"])), **{k: x[k] for k in ("title", "from", "about")}} for x in out[:22]]
 
 
-def _brief_job():
+def _brief_job(provider):
     err = None
     try:
         p = pulse()
@@ -2804,12 +2944,12 @@ def _brief_job():
         text, arr = {"type": "string"}, {"type": "array", "items": {"type": "string"}}
         schema = {"type": "object", "additionalProperties": False, "required": ["headline", "what_happened", "why", "for_you", "watch"],
                   "properties": {"headline": text, "what_happened": text, "why": arr, "for_you": text, "watch": arr}}
-        out, meta = ask_claude(BRIEF_SYSTEM, json.dumps(packet, indent=1), schema, timeout=240)
+        out, meta = ask_ai(provider, BRIEF_SYSTEM, json.dumps(packet, indent=1), schema, timeout=240)
         many = lambda k, n: [t for t in (_clean(t, 420) for t in (out.get(k) or [])[:n] if isinstance(t, str)) if t]
         brief = {"headline": _clean(out.get("headline"), 200), "what": _clean(out.get("what_happened"), 700), "why": many("why", 3), "you": _clean(out.get("for_you"), 700),
-                 "watch": many("watch", 3), "at": int(time.time()), "asOf": p["asOf"], "model": CLAUDE_NAMES.get(meta["model"], meta["model"]), "headlines": len(packet["headlines"])}
+                 "watch": many("watch", 3), "at": int(time.time()), "asOf": p["asOf"], "provider": provider, "model": meta["model"], "headlines": len(packet["headlines"])}
         if not brief["what"]:
-            raise Bad("Claude gave no brief. Ask again.")
+            raise Bad("The AI gave no brief. Ask again.")
         with _job_lock:
             box = read_load()
             box["brief"] = brief
@@ -2818,29 +2958,14 @@ def _brief_job():
         err = str(e)
     except Exception as e:
         print("brief:", repr(e), file=sys.stderr)
-        err = "Something went wrong while asking Claude."
+        err = "The AI request failed. Try again."
     with _job_lock:
         _job.update(busy=False, error=err, last=time.time())
 
 
-def start_brief():
-    """Ask Claude for its brief on the markets. The answer arrives in the background."""
-    if not _claude_bin():
-        raise Bad("Claude Code isn't installed on this computer, so Folio has no way to reach Claude.")
-    with _job_lock:
-        if _job["busy"] or _imp["busy"]:
-            raise Bad("Claude is still working on the last one.")
-        if time.time() - _job["last"] < 5:
-            raise Bad("Give it a few seconds before asking again.")
-        box, today = read_load(), time.strftime("%Y-%m-%d")
-        if box["calls"]["day"] != today:
-            box["calls"] = {"day": today, "n": 0}
-        if box["calls"]["n"] >= CLAUDE_DAILY:
-            raise Bad(f"That is {CLAUDE_DAILY} questions today, which is the most Folio sends in a day. It starts again tomorrow.")
-        box["calls"]["n"] += 1
-        read_save(box)
-        _job.update(busy=True, kind="brief", since=int(time.time()), error=None)
-    threading.Thread(target=_brief_job, daemon=True).start()
+def start_brief(body):
+    """Ask the selected provider for its brief on the markets. The answer arrives in the background."""
+    _start_ai(body, "brief", _brief_job)
 
 
 # ---------- the inbox: things Folio noticed while you were away ----------
@@ -2918,7 +3043,7 @@ def set_inbox(body):
 
 
 def _months_brief():
-    """The months in a few figures each, for Claude."""
+    """The months in a few figures each, for the AI."""
     try:
         r = review()
     except Exception:
@@ -3245,7 +3370,7 @@ def check_alerts():
 
 
 # ---------- learn: what your own holdings can teach you ----------
-# Folio gathers the figures and the page turns them into lessons. Claude writes a lesson from them when asked, and answers questions.
+# Folio gathers the figures and the page turns them into lessons. The AI writes a lesson from them when asked, and answers questions.
 
 LEARN = DATA.with_name("learn.json")
 _learn_lock = threading.Lock()
@@ -3317,7 +3442,7 @@ def long_run():
         raise Bad("Couldn't load the long history of the S&P 500.")
 
 
-# tax on a private investor's gains, where Folio has been told where they live. The lesson on selling and Claude are given it; no figure on any page counts tax
+# tax on a private investor's gains, where Folio has been told where they live. The lesson on selling and the AI are given it; no figure on any page counts tax
 TAX_HOMES = {"GR": {"name": "Greece", "limit": 0.5, "note": "Tax resident in Greece: a gain on the sale of listed shares is not taxed while the investor holds under 0.5% of the company "
                     "(15% from there up), and gains on funds set up in the EU are treated the same way. Nothing is taxed on a purchase, of any size. Separate and still applying: a levy of 0.1% on each sale of listed shares, "
                     "and tax on dividends. A dividend from a US company reaches the investor with 30% already kept back for the US by the broker.",
@@ -3365,7 +3490,7 @@ def thinking(doc, pos=None):
 
 
 def rule_notes():
-    """The rules the investor keeps, in words, for Claude: the one about new listings, and the ones they wrote themselves."""
+    """The rules the investor keeps, in words, for the AI: the one about new listings, and the ones they wrote themselves."""
     with _learn_lock:
         box = learn_load()
     exc = box["fresh"]["except"]
@@ -3380,7 +3505,7 @@ def tax_note():
 
 
 def cost_note(doc):
-    """What buying has cost so far, by the ledger: commissions, and the rate paid when a buy needed another currency. For Claude, so that it need not wonder."""
+    """What buying has cost so far, by the ledger: commissions, and the rate paid when a buy needed another currency. For the AI, so that it need not wonder."""
     buys = [t for t in doc["transactions"] if t["type"] == "buy"]
     if not buys:
         return None
@@ -3624,7 +3749,7 @@ def learn_facts(doc=None):
 
 
 def learn_view():
-    """What the Learn page shows: the figures, the long history, what you have opened, and what Claude wrote."""
+    """What the Learn page shows: the figures, the long history, what you have opened, and what the AI wrote."""
     facts, long_, failed = None, None, False
     try:
         facts = learn_facts()
@@ -3641,11 +3766,11 @@ def learn_view():
         calls, job = read_load()["calls"], dict(_job)
     mine = job["kind"] in ("lesson", "learnask")
     used = calls["n"] if calls["day"] == time.strftime("%Y-%m-%d") else 0
-    return {"facts": facts, "failed": failed, "long": long_, "seen": box["seen"], "rules": box["rules"], "daily": box["daily"], "notes": box["notes"][::-1],
+    return {"facts": facts, "failed": failed, "long": long_, "seen": box["seen"], "rules": box["rules"], "daily": box["daily"], "dailyProvider": box.get("dailyProvider", "claude"), "notes": box["notes"][::-1],
             "home": box["home"], "homes": {k: {"name": v["name"], "limit": v["limit"], "also": v["also"]} for k, v in TAX_HOMES.items()},
             "lessons": [{"id": i, "title": t, "met": m} for i, t, m in LESSONS],
-            "claude": {"available": bool(_claude_bin()), "model": CLAUDE_NAMES.get(CLAUDE_MODEL, CLAUDE_MODEL), "busy": job["busy"] and mine, "kind": job["kind"] if mine else None,
-                       "since": job["since"], "error": job["error"] if mine else None, "left": max(0, CLAUDE_DAILY - used)}}
+            "claude": {**ai_info(), "busy": job["busy"] and mine, "kind": job["kind"] if mine else None,
+                       "since": job["since"], "error": job["error"] if mine else None, "left": max(0, AI_DAILY - used)}}
 
 
 def set_learn(body):
@@ -3654,7 +3779,11 @@ def set_learn(body):
         if body.get("seen") in {i for i, _, _ in LESSONS}:
             box["seen"].setdefault(body["seen"], int(time.time()))
         if "daily" in body:
+            provider = body.get("provider", "claude")
+            if body["daily"] is True and provider != ai_provider():
+                raise Bad("Check the selected AI provider before enabling daily lessons.")
             box["daily"] = body["daily"] is True
+            box["dailyProvider"] = provider if provider in ("claude", "codex") else "claude"
         if "home" in body:
             box["home"] = body["home"] if body["home"] in TAX_HOMES else ""
         ex = body.get("except")
@@ -3721,7 +3850,7 @@ def _trim(x):
 def _learn_packet(doc, box):
     f = learn_facts(doc)
     if not f or not f["pos"]:
-        raise Bad("Record a buy first; there is nothing for Claude to teach from yet.")
+        raise Bad("Record a buy first; there is nothing for the AI to teach from yet.")
     day = lambda t: time.strftime("%B %-d, %Y", time.localtime(t)) if t else None
     hold = []
     for r in f["pos"]:
@@ -3791,7 +3920,7 @@ def _learn_packet(doc, box):
     })
 
 
-def _learn_job(kind, doc, question, about):
+def _learn_job(provider, kind, doc, question, about):
     err = None
     try:
         with _learn_lock:
@@ -3801,30 +3930,30 @@ def _learn_job(kind, doc, question, about):
         obj = lambda props: {"type": "object", "additionalProperties": False, "required": list(props), "properties": props}
         tidy = lambda i: i if i in {x for x, _, _ in LESSONS} else None
         if kind == "lesson":
-            packet["lessons_you_wrote_before"] = [{"title": n["title"], "idea": n["idea"][:240]} for n in box["notes"] if n["kind"] == "lesson"][-12:]
+            packet["lessons_you_wrote_before"] = [{"title": n["title"], "idea": n["idea"][:240]} for n in box["notes"] if n["kind"] == "lesson" and n.get("provider", "claude") == provider][-12:]
             schema = obj({"title": text, "why_now": text, "idea": text, "in_your_numbers": text, "keep_in_mind": text,
                           "look_at": obj({"page": {"type": "string", "enum": ["overview", "journey", "next", "markets", "analysis", "plan", "lab", "learn", "inside"]}, "what": text}),
                           "question": text, "lesson": ids, "terms": {"type": "array", "items": obj({"term": text, "meaning": text})}})
-            out, meta = ask_claude(LESSON_SYSTEM, json.dumps(packet, indent=1), schema)
+            out, meta = ask_ai(provider, LESSON_SYSTEM, json.dumps(packet, indent=1), schema)
             look = out.get("look_at") if isinstance(out.get("look_at"), dict) else {}
             note = {"kind": "lesson", "title": _clean(out.get("title"), 110), "why": _clean(out.get("why_now"), 420), "idea": _clean(out.get("idea"), 900), "you": _clean(out.get("in_your_numbers"), 800),
                     "mind": _clean(out.get("keep_in_mind"), 420), "page": look.get("page") if look.get("page") in ("overview", "journey", "next", "markets", "analysis", "plan", "lab", "learn", "inside") else None,
                     "look": _clean(look.get("what"), 300), "ask": _clean(out.get("question"), 220), "lesson": tidy(out.get("lesson")),
                     "terms": [{"term": _clean(t.get("term"), 50), "meaning": _clean(t.get("meaning"), 260)} for t in (out.get("terms") or [])[:3] if isinstance(t, dict) and t.get("term") and t.get("meaning")]}
             if not note["title"] or not note["idea"]:
-                raise Bad("Claude gave no lesson. Ask again.")
+                raise Bad("The AI gave no lesson. Ask again.")
         else:
-            packet["asked_before"] = [{"question": n["q"], "your_answer": n["a"]} for n in box["notes"] if n["kind"] == "answer"][-3:]
+            packet["asked_before"] = [{"question": n["q"], "your_answer": n["a"]} for n in box["notes"] if n["kind"] == "answer" and n.get("provider", "claude") == provider][-3:]
             if about:
                 packet["they_are_reading_the_lesson"] = about
             packet["headlines"] = _headlines()
             packet["question"] = question
-            out, meta = ask_claude(LEARN_ASK_SYSTEM, json.dumps(packet, indent=1), obj({"answer": text, "follow_ups": {"type": "array", "items": text}, "lesson": ids}))
+            out, meta = ask_ai(provider, LEARN_ASK_SYSTEM, json.dumps(packet, indent=1), obj({"answer": text, "follow_ups": {"type": "array", "items": text}, "lesson": ids}))
             note = {"kind": "answer", "q": question, "a": _clean(out.get("answer"), 1500), "more": [x for x in (_clean(x, 160) for x in (out.get("follow_ups") or [])[:2] if isinstance(x, str)) if x],
                     "lesson": tidy(out.get("lesson")) or tidy(about), "about": tidy(about)}
             if not note["a"]:
-                raise Bad("Claude gave no answer. Ask again.")
-        note.update(id=uuid.uuid4().hex[:10], at=int(time.time()), model=CLAUDE_NAMES.get(meta["model"], meta["model"]))
+                raise Bad("The AI gave no answer. Ask again.")
+        note.update(id=uuid.uuid4().hex[:10], at=int(time.time()), provider=provider, model=meta["model"])
         with _learn_lock:
             box = learn_load()
             box["notes"] = (box["notes"] + [note])[-80:]
@@ -3835,15 +3964,13 @@ def _learn_job(kind, doc, question, about):
         err = str(e)
     except Exception as e:
         print("learn:", repr(e), file=sys.stderr)
-        err = "Something went wrong while asking Claude."
+        err = "The AI request failed. Try again."
     with _job_lock:
         _job.update(busy=False, error=err, last=time.time())
 
 
 def start_learn(body, kind):
-    """Ask Claude for a lesson, or one question. The answer arrives in the background."""
-    if not _claude_bin():
-        raise Bad("Claude Code isn't installed on this computer, so Folio has no way to reach Claude.")
+    """Ask the selected provider for a lesson, or one question. The answer arrives in the background."""
     question = " ".join(str(body.get("question") or "").split())[:500]
     if kind == "learnask" and len(question) < 3:
         raise Bad("Type a question first.")
@@ -3851,21 +3978,8 @@ def start_learn(body, kind):
     with _lock:
         doc = load()
     if not replay(doc["transactions"])[0]:
-        raise Bad("Record a buy first; there is nothing for Claude to teach from yet.")
-    with _job_lock:
-        if _job["busy"] or _imp["busy"]:
-            raise Bad("Claude is still working on the last one.")
-        if time.time() - _job["last"] < 5:
-            raise Bad("Give it a few seconds before asking again.")
-        box, today = read_load(), time.strftime("%Y-%m-%d")
-        if box["calls"]["day"] != today:
-            box["calls"] = {"day": today, "n": 0}
-        if box["calls"]["n"] >= CLAUDE_DAILY:
-            raise Bad(f"That is {CLAUDE_DAILY} questions today, which is the most Folio sends in a day. It starts again tomorrow.")
-        box["calls"]["n"] += 1
-        read_save(box)
-        _job.update(busy=True, kind=kind, since=int(time.time()), error=None)
-    threading.Thread(target=_learn_job, args=(kind, doc, question if kind == "learnask" else ("daily" if body.get("daily") else ""), about), daemon=True).start()
+        raise Bad("Record a buy first; there is nothing for the AI to teach from yet.")
+    _start_ai(body, kind, _learn_job, kind, doc, question if kind == "learnask" else ("daily" if body.get("daily") else ""), about)
 
 
 def learn_tick():
@@ -3887,7 +4001,8 @@ def learn_tick():
                 box["met"] = sorted(set(known) | set(met))
                 learn_save(box)
         day = time.strftime("%Y-%m-%d")
-        due = box["daily"] and box.get("tried") != day and time.localtime().tm_hour >= 8 and not any(n["kind"] == "lesson" and time.strftime("%Y-%m-%d", time.localtime(n["at"])) == day for n in box["notes"])
+        daily_provider = box.get("dailyProvider", "claude")
+        due = box["daily"] and daily_provider == ai_provider() and box.get("tried") != day and time.localtime().tm_hour >= 8 and not any(n["kind"] == "lesson" and time.strftime("%Y-%m-%d", time.localtime(n["at"])) == day for n in box["notes"])
         if due:  # one try a day, whether or not it works
             box["tried"] = day
             learn_save(box)
@@ -3904,13 +4019,13 @@ def learn_tick():
                  t["symbol"], None, quiet=True, go="next")
     if due:
         try:
-            start_learn({"daily": True}, "lesson")
+            start_learn({"daily": True, "provider": daily_provider}, "lesson")
         except Bad:
             pass
 
 
 # ---------- inside ----------
-INSIDE = DATA.with_name("inside.json")  # what Claude wrote about each thing you looked into
+INSIDE = DATA.with_name("inside.json")  # what the AI wrote about each thing you looked into
 _inside_lock = threading.Lock()
 # a company's reported figures: the name each goes by here, and Yahoo's
 FIN = {"revenue": "TotalRevenue", "cost": "CostOfRevenue", "gross": "GrossProfit", "rnd": "ResearchAndDevelopment", "sga": "SellingGeneralAndAdministration",
@@ -4401,8 +4516,8 @@ def _inside_status(symbol):
         calls, job = read_load()["calls"], dict(_job)
     mine = job["kind"] == "inside" and job.get("sym") == symbol
     used = calls["n"] if calls["day"] == time.strftime("%Y-%m-%d") else 0
-    return {"available": bool(_claude_bin()), "model": CLAUDE_NAMES.get(CLAUDE_MODEL, CLAUDE_MODEL), "busy": job["busy"] and mine, "since": job["since"],
-            "error": job["error"] if mine else None, "left": max(0, CLAUDE_DAILY - used)}
+    return {**ai_info(), "busy": job["busy"] and mine, "since": job["since"],
+            "error": job["error"] if mine else None, "left": max(0, AI_DAILY - used)}
 
 
 STORY_SYSTEM = """You write "the story so far" on the Inside page of Folio, a portfolio dashboard one private investor runs on their own computer for their own account. They are learning how companies and markets work from what they own, and have asked you to explain one company or fund to them. The message holds, as JSON: what it is, the figures it has reported, what its price stands at against those figures, how its shares have moved over their whole history, who holds it, what the investor holds of it (if anything), the same measures for the S&P 500, and recent headlines.
@@ -4482,14 +4597,14 @@ def _story_packet(symbol):
     return _trim(pk), d["name"]
 
 
-def _story_job(symbol):
+def _story_job(provider, symbol):
     err = None
     try:
         packet, name = _story_packet(symbol)
         text = {"type": "string"}
         obj = lambda props: {"type": "object", "additionalProperties": False, "required": list(props), "properties": props}
         lines = {"type": "array", "items": text}
-        out, meta = ask_claude(STORY_SYSTEM, json.dumps(packet, indent=1), obj({
+        out, meta = ask_ai(provider, STORY_SYSTEM, json.dumps(packet, indent=1), obj({
             "title": text, "what_it_is": text, "the_numbers": text, "for_it": lines, "against_it": lines, "the_price": text,
             "watch": {"type": "array", "items": obj({"what": text, "why": text})}, "not_told": text, "question": text,
             "terms": {"type": "array", "items": obj({"term": text, "meaning": text})}}))
@@ -4499,9 +4614,9 @@ def _story_job(symbol):
                 "watch": [{"what": _clean(w.get("what"), 110), "why": _clean(w.get("why"), 420)} for w in (out.get("watch") or [])[:3] if isinstance(w, dict) and w.get("what")],
                 "missing": _clean(out.get("not_told"), 360), "ask": _clean(out.get("question"), 220),
                 "terms": [{"term": _clean(t.get("term"), 50), "meaning": _clean(t.get("meaning"), 260)} for t in (out.get("terms") or [])[:3] if isinstance(t, dict) and t.get("term") and t.get("meaning")],
-                "at": int(time.time()), "model": CLAUDE_NAMES.get(meta["model"], meta["model"]), "heads": len(packet.get("headlines") or [])}
+                "at": int(time.time()), "provider": provider, "model": meta["model"], "heads": len(packet.get("headlines") or [])}
         if not note["what"]:
-            raise Bad("Claude gave no account. Ask again.")
+            raise Bad("The AI gave no account. Ask again.")
         with _inside_lock:
             box = inside_load()
             box[symbol] = note
@@ -4515,31 +4630,16 @@ def _story_job(symbol):
         err = str(e)
     except Exception as e:
         print("inside:", repr(e), file=sys.stderr)
-        err = "Something went wrong while asking Claude."
+        err = "The AI request failed. Try again."
     with _job_lock:
         _job.update(busy=False, error=err, last=time.time())
 
 
 def start_story(body):
-    """Ask Claude for the story of one company or fund. It arrives in the background."""
-    if not _claude_bin():
-        raise Bad("Claude Code isn't installed on this computer, so Folio has no way to reach Claude.")
+    """Ask the selected provider for the story of one company or fund. It arrives in the background."""
     symbol = " ".join(str(body.get("symbol") or "").split()).upper()[:20]
     symbol = detail(symbol)["symbol"]
-    with _job_lock:
-        if _job["busy"] or _imp["busy"]:
-            raise Bad("Claude is still working on the last one.")
-        if time.time() - _job["last"] < 5:
-            raise Bad("Give it a few seconds before asking again.")
-        box, today = read_load(), time.strftime("%Y-%m-%d")
-        if box["calls"]["day"] != today:
-            box["calls"] = {"day": today, "n": 0}
-        if box["calls"]["n"] >= CLAUDE_DAILY:
-            raise Bad(f"That is {CLAUDE_DAILY} questions today, which is the most Folio sends in a day. It starts again tomorrow.")
-        box["calls"]["n"] += 1
-        read_save(box)
-        _job.update(busy=True, kind="inside", sym=symbol, since=int(time.time()), error=None)
-    threading.Thread(target=_story_job, args=(symbol,), daemon=True).start()
+    _start_ai(body, "inside", _story_job, symbol)
     return symbol
 
 
@@ -4746,8 +4846,8 @@ def _reasons_status():
         calls, job = read_load()["calls"], dict(_job)
     mine = job["kind"] == "reasons"
     used = calls["n"] if calls["day"] == time.strftime("%Y-%m-%d") else 0
-    return {"available": bool(_claude_bin()), "model": CLAUDE_NAMES.get(CLAUDE_MODEL, CLAUDE_MODEL), "busy": job["busy"] and mine, "since": job["since"],
-            "error": job["error"] if mine else None, "left": max(0, CLAUDE_DAILY - used)}
+    return {**ai_info(), "busy": job["busy"] and mine, "since": job["since"],
+            "error": job["error"] if mine else None, "left": max(0, AI_DAILY - used)}
 
 
 def reasons_view():
@@ -4812,7 +4912,7 @@ def reasons_view():
 
 
 def _check_from(c, kind_of):
-    """One check as it is kept, from what the page or Claude sent. Raises Bad when it makes no sense."""
+    """One check as it is kept, from what the page or the AI sent. Raises Bad when it makes no sense."""
     c = c if isinstance(c, dict) else {}
     kind = c.get("kind")
     if kind not in CHECKS:
@@ -4925,7 +5025,7 @@ def set_reasons(body):
 
 
 def _reasons_brief(only=None):
-    """What the investor wrote about why they own each thing and whether it holds, for Claude."""
+    """What the investor wrote about why they own each thing and whether it holds, for the AI."""
     try:
         items = reasons_view()["items"]
     except Exception:
@@ -5035,14 +5135,14 @@ def _reasons_packet():
                   "rules_they_keep": rule_notes(), "tax_where_they_live": tax_note()}), {i["symbol"]: i["kind"] for i in view["items"] if not i.get("error")}
 
 
-def _reasons_job():
+def _reasons_job(provider):
     err = None
     try:
         packet, kinds = _reasons_packet()
         aims = {h["symbol"]: h.get("share_their_target_mix_gives_it_pct") for h in packet["holdings"]}
         text, figure = {"type": "string"}, {"type": ["number", "null"]}
         obj = lambda props: {"type": "object", "additionalProperties": False, "required": list(props), "properties": props}
-        out, meta = ask_claude(REASONS_SYSTEM, json.dumps(packet, indent=1), obj({"holdings": {"type": "array", "items": obj({
+        out, meta = ask_ai(provider, REASONS_SYSTEM, json.dumps(packet, indent=1), obj({"holdings": {"type": "array", "items": obj({
             "symbol": text, "why": text, "checks": {"type": "array", "items": obj({"kind": text, "at": figure, "lo": figure, "hi": figure, "because": text})}, "watch": text})}}))
         drafts = {}
         for h in out.get("holdings") or []:
@@ -5064,9 +5164,9 @@ def _reasons_job():
                 checks.append({"kind": "own", "text": watch})
             why = _clean(h.get("why"), 480)
             if why or checks:
-                drafts[sym] = {"why": why, "checks": checks, "at": int(time.time()), "model": CLAUDE_NAMES.get(meta["model"], meta["model"])}
+                drafts[sym] = {"why": why, "checks": checks, "at": int(time.time()), "provider": provider, "model": meta["model"]}
         if not drafts:
-            raise Bad("Claude gave no draft. Ask again.")
+            raise Bad("The AI gave no draft. Ask again.")
         with _reasons_lock:
             box = reasons_load()
             box["draft"] = drafts
@@ -5075,29 +5175,14 @@ def _reasons_job():
         err = str(e)
     except Exception as e:
         print("reasons:", repr(e), file=sys.stderr)
-        err = "Something went wrong while asking Claude."
+        err = "The AI request failed. Try again."
     with _job_lock:
         _job.update(busy=False, error=err, last=time.time())
 
 
-def start_reasons():
-    """Ask Claude for a first draft of why each holding is owned and what to check. It arrives in the background."""
-    if not _claude_bin():
-        raise Bad("Claude Code isn't installed on this computer, so Folio has no way to reach Claude.")
-    with _job_lock:
-        if _job["busy"] or _imp["busy"]:
-            raise Bad("Claude is still working on the last one.")
-        if time.time() - _job["last"] < 5:
-            raise Bad("Give it a few seconds before asking again.")
-        box, today = read_load(), time.strftime("%Y-%m-%d")
-        if box["calls"]["day"] != today:
-            box["calls"] = {"day": today, "n": 0}
-        if box["calls"]["n"] >= CLAUDE_DAILY:
-            raise Bad(f"That is {CLAUDE_DAILY} questions today, which is the most Folio sends in a day. It starts again tomorrow.")
-        box["calls"]["n"] += 1
-        read_save(box)
-        _job.update(busy=True, kind="reasons", since=int(time.time()), error=None)
-    threading.Thread(target=_reasons_job, daemon=True).start()
+def start_reasons(body):
+    """Ask the selected provider for a first draft of why each holding is owned and what to check. It arrives in the background."""
+    _start_ai(body, "reasons", _reasons_job)
 
 
 # ---------- rules: everything you have told Folio to keep, read together ----------
@@ -5600,7 +5685,7 @@ def rules_note():
 
 
 def _rules_brief():
-    """The rules about sizes read together, for Claude: where each stands, which cannot both hold, and the room they leave."""
+    """The rules about sizes read together, for the AI: where each stands, which cannot both hold, and the room they leave."""
     try:
         with _lock:
             doc = load()
@@ -5793,7 +5878,7 @@ def _worth_need(r, want, years, mult):
 
 
 def _worth_facts():
-    """The same sums the Worth page does, for the figures it is set to: for the Learn page and for Claude."""
+    """The same sums the Worth page does, for the figures it is set to: for the Learn page and for the AI."""
     try:
         w = worth_view()
         a, rows = w["asked"], []
@@ -5817,7 +5902,7 @@ def _worth_facts():
 
 
 def _worth_brief():
-    """What the investor's prices count on, for Claude."""
+    """What the investor's prices count on, for the AI."""
     f = _worth_facts()
     if not f:
         return None
@@ -6492,7 +6577,7 @@ def ahead_note():
 
 
 def _ahead_brief(only=None):
-    """What option prices say about the holdings, in a few figures each, for Claude."""
+    """What option prices say about the holdings, in a few figures each, for the AI."""
     try:
         v = ahead_view()
     except Exception:
@@ -6756,7 +6841,7 @@ def _past(box):
 
 
 def past_brief():
-    """The years before, cut down to what a lesson or Claude needs."""
+    """The years before, cut down to what a lesson or the AI needs."""
     try:
         v = past_view()
     except Exception as e:
@@ -6867,6 +6952,8 @@ class Handler(BaseHTTPRequestHandler):
                     return self.send(200, (ROOT / "icon.svg").read_bytes(), "image/svg+xml")
                 if u.path == "/manifest.webmanifest":
                     return self.send(200, MANIFEST, "application/manifest+json")
+                if u.path == "/api/ai":
+                    return self.send(200, ai_settings(check=arg("check") == "1"))
                 if u.path == "/api/state":
                     return self.send(200, state())
                 if u.path == "/api/history":
@@ -6947,12 +7034,10 @@ class Handler(BaseHTTPRequestHandler):
                     start_import(self.body())
                     return self.send(200, import_view())
                 elif u.path == "/api/pulse/brief":
-                    self.body()
-                    start_brief()
+                    start_brief(self.body())
                     return self.send(200, pulse())
                 elif u.path == "/api/reasons/claude":
-                    self.body()
-                    start_reasons()
+                    start_reasons(self.body())
                     return self.send(200, reasons_view())
                 elif u.path == "/api/inside/claude":
                     return self.send(200, inside(start_story(self.body())))
@@ -6965,6 +7050,8 @@ class Handler(BaseHTTPRequestHandler):
                 else:
                     return self.send(404, {"error": "Not found"})
                 return self.send(200, state())
+            elif method == "PUT" and u.path == "/api/ai":
+                return self.send(200, set_ai_provider(self.body().get("provider")))
             elif method == "PUT" and u.path.startswith("/api/tx/"):
                 edit_tx(tail, self.body())
                 return self.send(200, state())

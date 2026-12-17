@@ -4,8 +4,8 @@ import Foundation
 ///
 /// The other Folio (on Linux, say) is the one trades are recorded in. Its data folder is read each time this app
 /// opens, when it comes to the front or is opened again from the Dock, and every five minutes while its window is
-/// open. The ledger and its files replace the ones here, except that the inbox remembers what was read or cleared
-/// on this Mac. Nothing is ever written to the other Folio. Entries recorded here are therefore replaced at the
+/// open. The ledger and its files replace the ones here, except for newer AI answers and what was read or cleared
+/// in the inbox on this Mac. Nothing is ever written to the other Folio. Entries recorded here are therefore replaced at the
 /// next fetch. When that happens the ledger as it was is kept in the backups folder and the app says so.
 final class Follow: @unchecked Sendable {
     struct Outcome {
@@ -119,6 +119,8 @@ final class Follow: @unchecked Sendable {
             if name.hasSuffix(".jsonl"), let end = bytes.lastIndex(of: 0x0a), end != bytes.count - 1 { bytes = Data(bytes[...end]) }
             let target = folder.appendingPathComponent(name)
             let local = files.contents(atPath: target.path)
+            if local == bytes { continue }
+            bytes = AIHistory.merge(name, local: local, previous: had[name], incoming: bytes)
             if local == bytes { continue }
             if name == "inbox.json", let previous = had[name], let local {
                 // The first fetch seeds the inbox. After that, an unchanged source has nothing to add,
