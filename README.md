@@ -6,7 +6,7 @@ A small self-hosted dashboard for a stock portfolio. You record your buys and se
 
 All three views show the same sample portfolio. Select an image to see it full size.
 
-![Folio in dark mode showing one year of portfolio value and how much each holding contributed to the change](docs/screenshots/overview.png)
+![Folio in dark mode, in euros, showing the total return split into investments and currency, one year of portfolio value, and how much each holding contributed to the change](docs/screenshots/overview.png)
 
 | Stock chart | Journey |
 | --- | --- |
