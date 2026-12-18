@@ -12,8 +12,8 @@ function section(start, end) {
   assert.ok(i >= 0 && j > i, start);
   return source.slice(i, j);
 }
-const code = 'let NX = null, NS = null, nxM = null, AI = null;\n' + section("const BROAD = '^GSPC'", 'const waitWords') + section('function nxCands()', 'const wayName')
-  + '\nfunction model(nx, ns) { NX = nx; NS = ns; return nxModel(); }';
+const code = 'let NX = null, NS = null, nxM = null, AI = null;\n' + section("const BROAD = '^GSPC'", 'const waitWords') + section('function nxCands()', '// about when the i-th buy')
+  + '\nfunction model(nx, ns) { NX = nx; NS = ns; const m = nxModel(); return { ...m, name: wayName(m, m.way), rule: wayRule(m, m.way) }; }';
 
 // Two made-up holdings worth `a` and `b` out of 1000; the last few buys all went to BBB.
 function model(a, { target = {}, plan = null, watch = false } = {}) {
@@ -53,4 +53,13 @@ test('a target set on the Plan page counts as one', () => {
 test('without a target, a mix close to the money put in still carries on as before', () => {
   assert.equal(model(500).way, 'habit');
   assert.equal(model(400).way, 'mix');
+});
+
+test('the name says whether there is a gap to close', () => {
+  const target = { AAA: 50, BBB: 50 };
+  for (const a of [500, 490, 510]) assert.equal(model(a, { target }).name, 'Stay on your target');
+  assert.match(model(500, { target }).rule, /stays where you set it/);
+  for (const a of [480, 520, 300]) assert.equal(model(a, { target }).name, 'Toward your target');
+  assert.match(model(480, { target }).rule, /furthest below/);
+  assert.equal(model(400).name, 'Back to your mix');
 });
