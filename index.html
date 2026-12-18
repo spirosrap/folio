@@ -5368,7 +5368,9 @@ function nxModel() {
   for (const p of Object.values(plans)) { p.after.shares = shares(p.after.vals); p.reach = goal ? p.road.findIndex(s => (s.vals[goal.k] || 0) / s.total * 100 <= goal.pct) : -1; }
   // where Folio's rules would start, and why
   const sp = vol(BROAD), n = S.positions.length, outside = C.some(c => !c.held && plans.calm.parts[c.k] > 0);
-  const start = plans.calm.ok && outside && n && (now.top.pct >= 40 || n <= 3 || (sp && now.held > 2 * sp))
+  const start = plans.mix.ok && tg.kind !== 'paid'  // a target you set yourself comes first, near it or far from it
+    ? { way: 'mix', why: plans.mix.drift >= 0.5 ? plans.mix.why : 'Your holdings sit on your target mix, and a buy split this way keeps them there.' }
+    : plans.calm.ok && outside && n && (now.top.pct >= 40 || n <= 3 || (sp && now.held > 2 * sp))
     ? { way: 'calm', why: `Your ${n === 1 ? 'one holding has' : `${n} holdings have`} swung about ${now.held.toFixed(0)}% a year${n > 1 ? ' together' : ''}${sp ? `, ${(now.held / sp).toFixed(1)} times the S&amp;P 500` : ''}, and ${esc(by[now.top.k].label)} alone is ${now.top.pct.toFixed(0)}% of the portfolio.` }
     : plans.mix.ok && plans.mix.drift >= 5 ? { way: 'mix', why: plans.mix.why }
     : plans.habit.ok ? { way: 'habit', why: 'Your mix is close to what you chose, so there is nothing to correct.' }
