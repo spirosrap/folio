@@ -29,6 +29,10 @@ The release key is kept outside the repository, in `$FOLIO_ANDROID_HOME` (defaul
 
 `folio://pair?base=<address>&c=<code>` opens the pairing form filled in (you still tap Pair).
 
+## See also
+
+[Folio](https://github.com/spirosrap/folio) itself, [Folio for Mac](https://github.com/spirosrap/folio-macos) and [Folio for iPhone](https://github.com/spirosrap/folio-ios).
+
 ## Licence
 
 MIT, as Folio.
