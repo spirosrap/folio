@@ -10,6 +10,7 @@ import hashlib
 import hmac
 import ipaddress
 import secrets
+import shlex
 import socket
 import csv
 import http.cookiejar
@@ -41,7 +42,7 @@ try:
 except Exception:  # no time zone database on this system
     NY = timezone(timedelta(hours=-5))
 
-VERSION = "18.0"
+VERSION = "18.1"
 ROOT = Path(__file__).resolve().parent
 DATA = Path(os.environ.get("FOLIO_DATA", ROOT / "data" / "portfolio.json"))
 PORT = int(os.environ.get("FOLIO_PORT", "8791"))
@@ -351,6 +352,49 @@ def addresses():
     view = {"list": out, "blocked": blocked}
     _cache["addresses"] = (time.time(), view)
     return view
+
+
+PAIR_VIA = os.environ.get("FOLIO_PAIR_VIA", "").strip()  # "computer[:port]": show and pair the devices of the Folio there, over ssh
+
+
+def via():
+    """The computer (as ssh knows it) and port of the Folio whose devices this one pairs, or None."""
+    m = re.fullmatch(r"([A-Za-z0-9_.@-]+?)(?::(\d+))?", PAIR_VIA)
+    return (m.group(1), int(m.group(2) or 8791)) if m and not m.group(1).startswith("-") else None
+
+
+def _ssh(cmd, data):
+    return subprocess.run(cmd, input=data, capture_output=True, timeout=30)
+
+
+def via_call(method, path, data=b""):
+    """Make a device call on the Folio another computer runs, as that computer itself (ssh, then curl to its own
+    port), so that it counts as "this computer" there. Returns (status, answer)."""
+    target, port = via()
+    remote = f"curl -s -m 20 -X {method} -H 'Content-Type: application/json' --data-binary @- -w '\\n%{{http_code}}' " + shlex.quote(f"http://127.0.0.1:{port}{path}")
+    try:
+        r = _ssh(["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=5", target, remote], data or b"")
+    except (OSError, subprocess.SubprocessError):
+        r = None
+    body, _, code = (r.stdout.decode("utf-8", "replace") if r else "").rpartition("\n")
+    if not r or r.returncode != 0 or not code.isdigit() or code == "000":
+        raise Bad(f"Could not reach the Folio on {target}. Is it on, and is Folio running there?")
+    try:
+        out = json.loads(body)
+    except ValueError:
+        raise Bad(f"The Folio on {target} gave an answer this one does not understand. Are both the same version?")
+    if isinstance(out, dict) and "me" in out:
+        out["via"] = target
+    return int(code), out
+
+
+def glance():
+    """The few figures a phone's widget shows."""
+    s = state()
+    top = sorted(s["positions"], key=lambda p: -p["value"])
+    return {"version": VERSION, "total": s["total"], "dayChange": s["dayChange"], "dayPct": s["dayPct"], "cash": s["cash"],
+            "invested": s["invested"], "pl": s["total"] - s["deposited"], "market": s["market"], "asOf": s["asOf"] or int(time.time()),
+            "holdings": [{"symbol": p["symbol"], "value": p["value"], "dayPct": p["dayPct"]} for p in top]}
 
 
 def devices_view(me):
@@ -7265,10 +7309,14 @@ class Handler(BaseHTTPRequestHandler):
     def devices(self, method, path, me):
         """The /api/devices calls and /api/pair. Pairing and the list are handled on this computer only."""
         tail = path.rsplit("/", 1)[1]
+        if via() and me.get("here") and path != "/api/pair":  # this Folio follows another: the devices are that one's
+            if not re.fullmatch(r"/api/devices(/code|/[0-9a-f]{1,32})?", path):
+                return self.send(404, {"error": "Not found"})
+            return self.send(*via_call(method, path, self._sent))
         if path == "/api/pair":
             token = pair(self.body())
             cookie = f"{COOKIE}={token}; Path=/; Max-Age=34560000; HttpOnly; SameSite=Lax"
-            return self.send(200, {"ok": True, "token": token}, extra=[("Set-Cookie", cookie)])
+            return self.send(200, {"ok": True, "token": token, "cookie": COOKIE}, extra=[("Set-Cookie", cookie)])
         if method == "GET" and path == "/api/devices":
             return self.send(200, devices_view(me))
         if method == "DELETE" and path == "/api/devices/me" and me.get("id"):
@@ -7311,6 +7359,8 @@ class Handler(BaseHTTPRequestHandler):
                     return self.send(200, (ROOT / "icon.svg").read_bytes(), "image/svg+xml")
                 if u.path == "/manifest.webmanifest":
                     return self.send(200, MANIFEST, "application/manifest+json")
+                if u.path == "/api/glance":
+                    return self.send(200, glance())
                 if u.path == "/api/ai":
                     return self.send(200, ai_settings(check=arg("check") == "1"))
                 if u.path == "/api/state":

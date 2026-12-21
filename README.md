@@ -85,6 +85,7 @@ Settings are environment variables:
 | `FOLIO_PORT` | `8791` | Port to listen on |
 | `FOLIO_HOST` | `0.0.0.0` | Address to bind. Other devices still need pairing (below). Use `127.0.0.1` to keep it to this machine |
 | `FOLIO_DATA` | `data/portfolio.json` | Where the ledger is stored |
+| `FOLIO_PAIR_VIA` | none | `computer[:port]`: Settings pairs devices with the Folio on that computer instead, reached with `ssh` and `curl` there (the Mac app sets it when it follows another Folio) |
 | `FOLIO_CLAUDE` | `claude` | The Claude Code command |
 | `FOLIO_CLAUDE_MODEL` | `claude-opus-5-5` | The Claude model |
 | `FOLIO_CODEX` | `codex` | The Codex CLI command |
@@ -102,7 +103,7 @@ Folio uses a temporary working folder per request. Codex runs in ephemeral read-
 
 The computer Folio runs on opens it without a login. Any other device sees **Pair this device** first. To pair one, open **Settings** on the computer, choose **Pair a device**, and scan the QR code with the phone's camera, or open the address shown there and type the six-digit code. A code works once, for ten minutes, and five wrong tries use it up. The device then keeps a long secret of its own in a cookie, and Folio keeps only a hash of it, in `data/devices.json`.
 
-Settings on the computer lists the paired devices and when each was last seen. **Look only** lets a device see everything but record or change nothing. **Remove** shuts it out at once. A paired device can unpair itself from its own Settings. Pairing and removing happen on the computer only.
+Settings on the computer lists the paired devices and when each was last seen. **Look only** lets a device see everything but record or change nothing. **Remove** shuts it out at once. A paired device can unpair itself from its own Settings. Pairing and removing happen on the computer only, or on a Folio started with `FOLIO_PAIR_VIA`, which does them on that computer's Folio over SSH. An app can pair the same way (`POST /api/pair` returns its secret and the cookie's name) and read `/api/glance` (the total, today's change and the holdings) for a widget.
 
 Settings shows the address to use. Through [Tailscale](https://tailscale.com) this is the computer's tailnet name, and the phone needs Tailscale on. On the same network it is the computer's local address. If Tailscale sends this computer's traffic through an exit node that leaves the local network out, only the tailnet address is offered. Away from Tailscale the traffic is plain HTTP, so pair and use devices over Tailscale or a network you trust.
 

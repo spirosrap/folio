@@ -3,6 +3,7 @@ Runs a real server on a free port with a temporary data folder; no network neede
 import json
 import os
 from pathlib import Path
+import subprocess
 import tempfile
 import threading
 import unittest
@@ -77,6 +78,7 @@ class PairingTests(unittest.TestCase):
         self.assertEqual(status, 200, out)
         cookie = hdrs["Set-Cookie"]
         self.assertIn("HttpOnly", cookie)
+        self.assertTrue(cookie.startswith(out["cookie"] + "="))
         return {"Cookie": cookie.split(";")[0]}, out["token"]
 
     def test_unpaired_devices_get_the_pairing_page_and_nothing_else(self):
@@ -179,6 +181,50 @@ class PairingTests(unittest.TestCase):
             def redirect_request(self, *a, **k):
                 return None
         build_opener(Stop).open(Request(self.base + path, headers=headers or {}), timeout=10)
+
+    def test_a_folio_that_follows_another_pairs_through_it(self):
+        sent = []
+        def ssh(cmd, data):
+            sent.append((cmd, data))
+            if "box" not in cmd:
+                raise AssertionError(cmd)
+            return subprocess.CompletedProcess(cmd, 0, b'{"me": {"here": true}, "open": true, "devices": [], "code": {"code": "123456", "until": 1}}\n200', b"")
+        with patch.object(f, "PAIR_VIA", "box:8800"), patch.object(f, "_ssh", ssh):
+            status, out, _ = self.call("POST", "/api/devices/code", {"x": 1}, remote=False)
+            self.assertEqual((status, out["via"], out["code"]["code"]), (200, "box", "123456"))
+            cmd, data = sent[-1]
+            self.assertEqual(cmd[:5], ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=5"])
+            self.assertEqual(cmd[5], "box")
+            self.assertIn("-X POST", cmd[6])
+            self.assertTrue(cmd[6].endswith("http://127.0.0.1:8800/api/devices/code"))
+            self.assertEqual(json.loads(data), {"x": 1})
+            self.assertEqual(self.call("GET", "/api/devices/not-an-id", remote=False)[0], 404)  # never sent on
+            self.assertEqual(len(sent), 1)
+        # a device paired here is still served here
+        auth, _ = self.pair()
+        with patch.object(f, "PAIR_VIA", "box"), patch.object(f, "_ssh", ssh):
+            status, out, _ = self.call("GET", "/api/devices", remote=True, headers=auth)
+            self.assertEqual((status, "via" in out), (200, False))
+        def down(cmd, data):
+            return subprocess.CompletedProcess(cmd, 255, b"", b"ssh: connect to host box: Connection refused")
+        with patch.object(f, "PAIR_VIA", "box"), patch.object(f, "_ssh", down):
+            status, out, _ = self.call("GET", "/api/devices", remote=False)
+            self.assertEqual(status, 400)
+            self.assertIn("Could not reach the Folio on box", out["error"])
+        with patch.object(f, "PAIR_VIA", "-oProxyCommand=x"):
+            self.assertIsNone(f.via())
+
+    def test_the_glance_a_widget_reads(self):
+        fake = {"positions": [{"symbol": "AAA", "value": 10.0, "dayPct": 1.0}, {"symbol": "BBB", "value": 30.0, "dayPct": -2.0}],
+                "total": 45.0, "dayChange": 1.5, "dayPct": 3.4, "cash": 5.0, "invested": 40.0, "deposited": 50.0, "market": "open", "asOf": 1700000000}
+        with patch.object(f, "state", lambda: fake):
+            status, out, _ = self.call("GET", "/api/glance", remote=False)
+            self.assertEqual(status, 200)
+            self.assertEqual([h["symbol"] for h in out["holdings"]], ["BBB", "AAA"])
+            self.assertEqual((out["total"], out["pl"], out["version"]), (45.0, -5.0, f.VERSION))
+            self.assertEqual(self.call("GET", "/api/glance", remote=True)[0], 401)
+            auth, token = self.pair()
+            self.assertEqual(self.call("GET", "/api/glance", remote=True, headers={"Authorization": "Bearer " + token})[0], 200)
 
     def test_closed_to_others(self):
         with patch.object(f, "HOST", "127.0.0.1"):

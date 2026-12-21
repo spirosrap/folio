@@ -6258,12 +6258,13 @@ function devRender() {
   if (d.error) return put(el, `<p class="note">${esc(d.error)}</p>`);
   if (!d.me.here) return put(el, `<p class="dv-me">This is <b>${esc(d.me.name)}</b>, paired ${day(d.me.added)}${d.me.look ? '. It can look but not change anything' : ''}.</p><button class="mini" type="button" data-dv="unpair">Unpair this device</button>`);
   if (!d.open) return put(el, '<p class="note">Folio here answers this computer only, so no other device can open it.</p>');
+  const via = d.via ? `<p class="note">Devices pair with the Folio on <b>${esc(d.via)}</b>, which this one follows, so they open the ledger you record in.</p>` : '';
   const rows = d.devices.map(x => `<li><div><b>${esc(x.name)}</b><small>Paired ${day(x.added)} · seen ${dvAgo(x.seen)}</small></div>`
     + `<button class="mini" type="button" data-dv="look" data-id="${x.id}" aria-pressed="${!!x.look}" title="It can look, but not record or change anything">Look only</button>`
     + `<button class="mini" type="button" data-dv="drop" data-id="${x.id}" aria-label="Remove ${esc(x.name)}">Remove</button></li>`).join('');
   const c = d.code, a = d.addresses[Math.min(dvWhere, d.addresses.length - 1)], url = a && `http://${a.host}:${d.port}`;
   const left = c && Math.max(1, Math.ceil((c.until - Date.now() / 1000) / 60));
-  put(el, (rows ? `<ul class="dv-list">${rows}</ul>` : '<p class="note">No other device can open Folio until you pair it.</p>')
+  put(el, via + (rows ? `<ul class="dv-list">${rows}</ul>` : '<p class="note">No other device can open Folio until you pair it.</p>')
     + (!c ? `<button class="btn ghost" type="button" data-dv="code">${ic('plus')}Pair a device</button>`
       : `<div class="dv-pair">${url ? `<div class="dv-qr" role="img" aria-label="QR code that opens Folio with the code filled in">${qrSvg(`${url}/pair?c=${c.code}`)}</div>` : ''}`
         + `<div class="dv-code" aria-label="Pairing code ${c.code.split('').join(' ')}">${c.code.slice(0, 3)} ${c.code.slice(3)}</div>`
@@ -6281,7 +6282,7 @@ function devWatch() {  // while a code is out, look for the device that uses it
     try { DV = await api('/api/devices'); } catch { }
     if (DV.devices?.length > had) toast(`${DV.devices.at(-1).name} is paired`);
     devRender(); devWatch();
-  }, 2500);
+  }, DV.via ? 4000 : 2500);
 }
 $('lkDev').onclick = async e => {
   const b = e.target.closest('[data-dv]'); if (!b) return;
