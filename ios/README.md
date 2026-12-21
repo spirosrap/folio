@@ -31,3 +31,11 @@ Needs Xcode and [XcodeGen](https://github.com/yonaskolb/XcodeGen). Put your team
 xcodegen generate
 xcodebuild -project Folio.xcodeproj -scheme Folio -configuration Release -destination 'generic/platform=iOS' -allowProvisioningUpdates build
 ```
+
+## See also
+
+[Folio](https://github.com/spirosrap/folio) itself, [Folio for Mac](https://github.com/spirosrap/folio-macos) and [Folio for Android](https://github.com/spirosrap/folio-android).
+
+## Licence
+
+MIT, as Folio.
