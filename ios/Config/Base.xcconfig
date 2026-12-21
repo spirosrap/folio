@@ -1,0 +1,7 @@
+// Public defaults. An Apple developer team (free or paid) needs bundle identifiers of its own: put them, and the team,
+// in Config/Local.xcconfig (ignored by git), for example:
+//   DEVELOPMENT_TEAM = <your 10-character team ID>
+//   FOLIO_BUNDLE_ID = com.example.Folio
+FOLIO_BUNDLE_ID = app.folio.ios
+FOLIO_APP_GROUP = group.$(FOLIO_BUNDLE_ID)
+#include? "Local.xcconfig"
