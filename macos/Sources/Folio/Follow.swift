@@ -97,7 +97,8 @@ final class Follow: @unchecked Sendable {
         let had = Follow.contents(of: stage)
 
         // Into a folder of its own first: nothing here is touched until the other ledger has arrived whole.
-        var args = ["-a", "--delete", "--timeout=20", "--include=*.json", "--include=*.jsonl", "--exclude=*"]
+        // The devices paired with the other Folio stay there: each computer decides who may open its own Folio.
+        var args = ["-a", "--delete", "--timeout=20", "--exclude=devices.json", "--include=*.json", "--include=*.jsonl", "--exclude=*"]
         if remote { args += ["-e", "ssh -o BatchMode=yes -o ConnectTimeout=5"] }
         let r = Shell.run("/usr/bin/rsync", args + [from, stage.path + "/"], timeout: 90, errors: true)
         guard r.status == 0 else {

@@ -30,6 +30,7 @@ cp "$ROOT/Tests/demo-ledger.json" "$T/there/portfolio.json"
 printf '{"t": 1796800000, "v": 7000.0, "d": 6600.0}\n{"t": 1796800300, "v": 7001.0, "d": 6600.0}\n{"t": 17968006' > "$T/there/history.jsonl"   # the last line half-written
 echo '{"notes": []}' > "$T/there/learn.json"
 echo '{"old": true}' > "$T/there/backups/x.json"; echo "not Folio's" > "$T/there/notes.txt"
+echo '{"devices": [{"id": "x", "name": "A phone", "hash": "0"}]}' > "$T/there/devices.json"   # the other computer's own
 
 /usr/bin/python3 - "$T" <<'PY'
 import json, sys
@@ -52,6 +53,7 @@ PY
 open_folio "$T/there" "$T/open.json" || fail "Folio did not open"
 same portfolio.json && same learn.json || fail "the first fetch did not bring the ledger"
 [[ ! -e "$T/here/notes.txt" && ! -e "$T/here/backups/x.json" ]] || fail "something that is not Folio's data was fetched"
+[[ ! -e "$T/here/devices.json" && ! -e "$T/here/.following/devices.json" ]] || fail "the other computer's paired devices were fetched"
 grep -q '"entries":35' "$T/out" && grep -q 'Ledger updated from there' "$T/out" || fail "the page does not show the fetched ledger, or did not say so"
 ! grep -q '17968006$' "$T/here/history.jsonl" || fail "a half-written line of the value history was taken"
 

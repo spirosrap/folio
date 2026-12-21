@@ -60,6 +60,8 @@ The first fetch brings over the inbox and its settings. After that, new notices 
 
 So the other Folio is the place to record. An entry recorded on the Mac is replaced at the next fetch. When that happens Folio says so and keeps the ledger as it was in the `backups` folder. If the other computer cannot be reached when Folio opens, it opens with the copy from the last fetch and says so.
 
+The devices paired with the other Folio (its `devices.json`) are not copied. Who may open a Folio is decided on the computer it runs on, so a phone is paired with the Folio where trades are recorded.
+
 `defaults delete com.spiros.folio follow` stops following and leaves the data as it is.
 
 ## Settings
@@ -73,7 +75,7 @@ defaults write com.spiros.folio port 8800
 | Key | Default | Meaning |
 |---|---|---|
 | `port` | `8791` | The port the server listens on. If another program holds it, Folio takes the next free one |
-| `host` | `127.0.0.1` | Who can reach the server: this Mac only. With `0.0.0.0`, any device that can reach this Mac can open Folio at `http://<this Mac>:8791`, and Folio has no login |
+| `host` | `127.0.0.1` | Who can reach the server: this Mac only. With `0.0.0.0`, a phone or another computer can open Folio at `http://<this Mac>:8791` once it is paired in **Settings › Phones and other devices** |
 | `data` | `~/Library/Application Support/Folio/portfolio.json` | Where the ledger is |
 | `follow` | none | Another Folio's data folder to keep a copy of (see above) |
 | `python` | the newest Python 3 found | The Python that runs the server |
