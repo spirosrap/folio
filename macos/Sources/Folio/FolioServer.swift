@@ -89,6 +89,7 @@ final class FolioServer: @unchecked Sendable {
         env["FOLIO_PORT"] = String(port)
         env["FOLIO_HOST"] = host
         env["FOLIO_NOTICES"] = Paths.notices.path
+        if let via = Settings.pairVia { env["FOLIO_PAIR_VIA"] = via }
         if let claude = Settings.claude { env["FOLIO_CLAUDE"] = claude }
         if let model = Settings.model { env["FOLIO_CLAUDE_MODEL"] = model }
         env["PYTHONUNBUFFERED"] = "1"

@@ -54,6 +54,15 @@ enum Settings {
         return s.isEmpty ? nil : s
     }
 
+    /// The Folio whose phones and other devices this one pairs: the computer it follows over SSH, at its port
+    /// (`follow_port`, 8791 unless set). Pairing there means a phone opens the ledger trades are recorded in.
+    static var pairVia: String? {
+        if let v = env["FOLIO_PAIR_VIA"] { return v.isEmpty ? nil : v }
+        guard let f = follow, !(f.hasPrefix("/") || f.hasPrefix("~") || f.hasPrefix(".")), let colon = f.firstIndex(of: ":") else { return nil }
+        let p = store.integer(forKey: "follow_port")
+        return String(f[..<colon]) + ":" + String((1024...65535).contains(p) ? p : 8791)
+    }
+
     /// A particular Python to run the server with, when the newest one found is not the one wanted.
     static var python: String? {
         (env["FOLIO_PYTHON"] ?? store.string(forKey: "python")).map { ($0 as NSString).expandingTildeInPath }
