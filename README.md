@@ -70,6 +70,11 @@ All three views show the same sample portfolio. Select an image to see it full s
 
 No dependencies: one Python file (standard library only) and one HTML page.
 
+## Apps
+
+- [Folio for Mac](https://github.com/spirosrap/folio-macos): this page in a Mac window, running these same files, and able to follow the Folio on another computer
+- [Folio for Android](https://github.com/spirosrap/folio-android) and [Folio for iPhone](https://github.com/spirosrap/folio-ios): the Folio on your computer in an app of its own on the phone, paired with a code (see [Phones and other devices](#phones-and-other-devices)), with a home-screen widget
+
 ## Run
 
 ```sh
