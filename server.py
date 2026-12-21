@@ -6,6 +6,11 @@ from Yahoo Finance's public endpoints. Standard library only.
 """
 import base64
 import bisect
+import hashlib
+import hmac
+import ipaddress
+import secrets
+import socket
 import csv
 import http.cookiejar
 import io
@@ -36,7 +41,7 @@ try:
 except Exception:  # no time zone database on this system
     NY = timezone(timedelta(hours=-5))
 
-VERSION = "17.8"
+VERSION = "18.0"
 ROOT = Path(__file__).resolve().parent
 DATA = Path(os.environ.get("FOLIO_DATA", ROOT / "data" / "portfolio.json"))
 PORT = int(os.environ.get("FOLIO_PORT", "8791"))
@@ -179,6 +184,289 @@ def replay(txs):
     for s, p in pos.items():
         p["div"] = divs.get(s, 0.0)
     return pos, cash, realized, deposited, income
+
+
+# ---------- devices ----------
+# The computer Folio runs on opens it freely. Any other device (a phone, another computer) is paired first, with a
+# code shown on that computer, and from then on carries a long secret of its own. Only a hash of it is kept here.
+
+DEVICES = DATA.with_name("devices.json")  # this computer's paired devices; never copied to another Folio
+PAIR_LIFE = 600       # seconds a pairing code lasts
+PAIR_TRIES = 5        # wrong codes before the code is given up
+COOKIE = f"folio_{PORT}"  # cookies are shared by every port of a host, so the name says which Folio it is for
+_dev_lock = threading.Lock()
+_code = {"code": None, "until": 0, "tries": 0}
+_PROXIED = ("x-forwarded-for", "forwarded", "x-real-ip", "via", "tailscale-user-login")
+
+
+def _hash(token):
+    return hashlib.sha256(token.encode()).hexdigest()
+
+
+def _load_devices():
+    try:
+        d = json.loads(DEVICES.read_text())
+    except (OSError, ValueError):
+        return []
+    return [x for x in (d.get("devices") if isinstance(d, dict) else None) or [] if isinstance(x, dict) and x.get("hash")]
+
+
+def _save_devices(devs):
+    DEVICES.parent.mkdir(parents=True, exist_ok=True)
+    tmp = DEVICES.with_suffix(".tmp")
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)  # holds who may open Folio: readable by its owner only
+    with os.fdopen(fd, "w") as f:
+        f.write(json.dumps({"devices": devs}, indent=2))
+    tmp.replace(DEVICES)
+
+
+def own_name(host):
+    """Whether the name a request was sent to can only mean this computer. A web page elsewhere can point a name of
+    its own at this computer's address; such a request is treated as coming from another device."""
+    h = host.strip().lower()
+    if h.startswith("["):
+        h = h[1:h.find("]")] if "]" in h else h[1:]
+    elif h.count(":") == 1:
+        h = h.split(":")[0]
+    h = h.rstrip(".")
+    if not h or h == "localhost" or h.endswith(".localhost"):
+        return True
+    try:
+        ipaddress.ip_address(h)
+        return True
+    except ValueError:
+        pass
+    me = socket.gethostname().lower().rstrip(".")
+    base = me.split(".")[0]
+    if h in (me, base, base + ".local"):
+        return True
+    return h.endswith(".ts.net") and (h.split(".")[0] == base or h == _tailnet_name())
+
+
+def _tailnet_name():
+    """This computer's name on its tailnet, when Tailscale knows one; looked up at most every ten minutes."""
+    hit = _cache.get("tailnet-name")
+    if hit and time.time() - hit[0] < 600:
+        return hit[1]
+    ts = shutil.which("tailscale") or next((p for p in ("/Applications/Tailscale.app/Contents/MacOS/Tailscale",) if os.path.exists(p)), None)
+    try:
+        name = (json.loads(_run([ts, "status", "--json"]) or "{}").get("Self") or {}).get("DNSName", "").lower().rstrip(".") if ts else ""
+    except ValueError:
+        name = ""
+    _cache["tailnet-name"] = (time.time(), name)
+    return name
+
+
+def on_this_computer(peer, local, headers):
+    """Whether a request comes from the computer Folio runs on: sent from one of its own addresses, not passed on by
+    a proxy (which would make anyone's request look local), and addressed to a name of this computer."""
+    headers = {k.lower(): v for k, v in headers.items()}
+    if any(headers.get(k) for k in _PROXIED):
+        return False
+    peer, local = (a.removeprefix("::ffff:") for a in (peer or "", local or ""))
+    try:
+        ip = ipaddress.ip_address(peer)
+    except ValueError:
+        return False
+    if not (ip.is_loopback or peer == local):
+        return False
+    return own_name(headers.get("host") or "")
+
+
+def device_for(token):
+    """The paired device a secret belongs to, or None."""
+    if not token or len(token) > 200:
+        return None
+    h = _hash(token)
+    with _dev_lock:
+        devs = _load_devices()
+        dev = next((d for d in devs if hmac.compare_digest(d["hash"], h)), None)
+        if dev and time.time() - dev.get("seen", 0) > 300:  # when it was last seen, to the nearest five minutes
+            dev["seen"] = int(time.time())
+            _save_devices(devs)
+    return dev
+
+
+def _public(d):
+    return {k: d.get(k) for k in ("id", "name", "added", "seen", "look")}
+
+
+def open_to_others():
+    """Whether other devices can reach this Folio at all, from the address it listens on."""
+    try:
+        return not ipaddress.ip_address(HOST).is_loopback
+    except ValueError:
+        return HOST not in ("localhost",)
+
+
+def _run(cmd, timeout=3):
+    try:
+        return subprocess.run(cmd, capture_output=True, text=True, timeout=timeout).stdout
+    except (OSError, subprocess.SubprocessError):
+        return ""
+
+
+def addresses():
+    """Where another device can find this Folio: the tailnet name, then one address on the local network, unless
+    Tailscale sends everything through an exit node that leaves the local network out. Worked out when Settings asks."""
+    hit = _cache.get("addresses")
+    if hit and time.time() - hit[0] < 60:
+        return hit[1]
+    out, blocked = [], False
+    ts = shutil.which("tailscale") or next((p for p in ("/Applications/Tailscale.app/Contents/MacOS/Tailscale",) if os.path.exists(p)), None)
+    if ts:
+        try:
+            me = json.loads(_run([ts, "status", "--json"]) or "{}").get("Self") or {}
+            prefs = json.loads(_run([ts, "debug", "prefs"]) or "{}")
+        except ValueError:
+            me, prefs = {}, {}
+        name = (me.get("DNSName") or "").rstrip(".")
+        if me.get("Online") is not False and (name or me.get("TailscaleIPs")):
+            out.append({"where": "tailnet", "host": name or me["TailscaleIPs"][0]})
+        blocked = bool((prefs.get("ExitNodeID") or prefs.get("ExitNodeIP")) and not prefs.get("ExitNodeAllowLANAccess"))
+    # this computer's local addresses, the one its traffic leaves by first
+    skip = ("lo", "docker", "br-", "veth", "virbr", "tailscale", "utun", "wg", "mullvad", "podman", "cni", "flannel", "vmnet", "bridge", "awdl", "llw")
+    found = []
+    if shutil.which("ip"):
+        routes = [(int(m.group(2) or 0), m.group(1)) for m in re.finditer(r"\bsrc ([\d.]+)(?:.*?\bmetric (\d+))?", _run(["ip", "-4", "route", "show", "default"]))]
+        found = [ip for _, ip in sorted(routes)]
+        found += [ip for iface, ip in re.findall(r"^\d+:\s+(\S+)\s+inet\s+([\d.]+)/", _run(["ip", "-4", "-o", "addr", "show", "scope", "global"]), re.M) if not iface.startswith(skip)]
+    else:  # macOS
+        first = re.search(r"interface:\s*(\S+)", _run(["route", "-n", "get", "default"]))
+        iface, pairs = None, []
+        for line in _run(["ifconfig"]).splitlines():
+            m = re.match(r"^(\S+?):\s", line)
+            if m:
+                iface = m.group(1)
+            m = re.match(r"^\s+inet\s+([\d.]+)\s", line)
+            if m and iface and not iface.startswith(skip):
+                pairs.append((iface != (first.group(1) if first else None), m.group(1)))
+        found = [ip for _, ip in sorted(pairs, key=lambda p: p[0])]
+    for ip in found:
+        a = ipaddress.ip_address(ip)
+        if a.is_private and not (a.is_loopback or a.is_link_local or a in ipaddress.ip_network("100.64.0.0/10")):
+            if not blocked:
+                out.append({"where": "network", "host": ip})
+            break
+    view = {"list": out, "blocked": blocked}
+    _cache["addresses"] = (time.time(), view)
+    return view
+
+
+def devices_view(me):
+    """What Settings shows: on this computer the paired devices and the code being offered; on another device, itself."""
+    if not me.get("here"):
+        return {"me": _public(me)}
+    with _dev_lock:
+        devs = [_public(d) for d in _load_devices()]
+    live = _code["code"] and time.time() < _code["until"]
+    reach = addresses() if open_to_others() else {"list": [], "blocked": False}
+    return {"me": {"here": True}, "open": open_to_others(), "port": PORT, "devices": devs,
+            "addresses": reach["list"], "lan_blocked": reach["blocked"],
+            "code": {"code": _code["code"], "until": int(_code["until"])} if live else None}
+
+
+def new_code():
+    with _dev_lock:
+        _code.update(code=f"{secrets.randbelow(10 ** 6):06d}", until=time.time() + PAIR_LIFE, tries=0)
+
+
+def drop_code():
+    with _dev_lock:
+        _code.update(code=None, until=0, tries=0)
+
+
+def pair(body):
+    """A device gives the code shown on this computer and gets its own secret back."""
+    code = re.sub(r"\D", "", str(body.get("code") or ""))
+    name = " ".join(str(body.get("name") or "").split())[:40] or "A device"
+    with _dev_lock:
+        if not _code["code"] or time.time() >= _code["until"]:
+            raise Bad("There is no pairing code right now. On the computer Folio runs on, open Settings and choose Pair a device.")
+        if not hmac.compare_digest(code, _code["code"]):
+            _code["tries"] += 1
+            if _code["tries"] >= PAIR_TRIES:
+                _code.update(code=None, until=0, tries=0)
+                raise Bad("That code is wrong, and it has now been given up after too many tries. Make a new one on the computer.")
+            raise Bad("That code is wrong. Check it on the computer Folio runs on.")
+        _code.update(code=None, until=0, tries=0)  # a code pairs one device
+        token = secrets.token_urlsafe(32)
+        devs = _load_devices()
+        now = int(time.time())
+        devs.append({"id": uuid.uuid4().hex[:10], "name": name, "hash": _hash(token), "added": now, "seen": now, "look": False})
+        _save_devices(devs)
+    return token
+
+
+def change_device(did, body):
+    with _dev_lock:
+        devs = _load_devices()
+        d = next((d for d in devs if d.get("id") == did), None)
+        if not d:
+            raise Bad("That device is no longer paired.")
+        if "look" in body:
+            d["look"] = bool(body["look"])
+        if body.get("name"):
+            d["name"] = " ".join(str(body["name"]).split())[:40]
+        _save_devices(devs)
+
+
+def forget_device(did):
+    with _dev_lock:
+        devs = _load_devices()
+        keep = [d for d in devs if d.get("id") != did]
+        if len(keep) == len(devs):
+            raise Bad("That device is no longer paired.")
+        _save_devices(keep)
+
+
+PAIR_PAGE = """<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Folio · Pair this device</title><link rel="icon" href="/icon.svg"><meta name="theme-color" content="#0c0f14">
+<style>
+:root { color-scheme: dark; --bg: #0c0f14; --surface: #151a22; --line: #343c4a; --text: #f0efec; --text-2: #b9bdc6; --text-3: #7d8492; --accent: #3987e5; --down: #f0605d; }
+@media (prefers-color-scheme: light) { :root { color-scheme: light; --bg: #f1f1ee; --surface: #fcfcfb; --line: #cfcec8; --text: #0b0b0b; --text-2: #52514e; --text-3: #85847f; --accent: #2a78d6; --down: #d03b3b; } }
+* { box-sizing: border-box; } html, body { margin: 0; }
+body { background: var(--bg); color: var(--text); font: 16px/1.45 ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; min-height: 100dvh; display: grid; place-items: center; padding: 24px 18px; }
+main { width: min(400px, 100%); background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 26px 22px; }
+h1 { font-size: 22px; margin: 14px 0 6px; letter-spacing: -.01em; } p { color: var(--text-2); margin: 0 0 18px; font-size: 15px; }
+label { display: block; font-size: 13px; font-weight: 600; color: var(--text-2); margin: 14px 0 6px; }
+input { width: 100%; font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 11px 12px; }
+input:focus { outline: 2px solid var(--accent); outline-offset: 1px; border-color: transparent; }
+#code { font: 600 28px/1.2 ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: .3em; text-align: center; padding: 12px 8px; }
+button { width: 100%; margin-top: 20px; font: inherit; font-weight: 600; color: #fff; background: var(--accent); border: 0; border-radius: 10px; padding: 12px; cursor: pointer; }
+button:disabled { opacity: .6; cursor: default; }
+.err { color: var(--down); font-size: 14px; min-height: 20px; margin: 12px 0 0; }
+.small { font-size: 13px; color: var(--text-3); margin: 16px 0 0; }
+</style></head><body><main>
+<img src="/icon.svg" width="44" height="44" alt="">
+<h1>Pair this device</h1>
+<p>Folio only opens on devices you have paired. On the computer Folio runs on, open <b>Settings</b> and choose <b>Pair a device</b>, then enter the code it shows.</p>
+<form id="f" autocomplete="off">
+<label for="code">Code</label><input id="code" inputmode="numeric" maxlength="7" required placeholder="000000" aria-describedby="err">
+<label for="name">Name for this device</label><input id="name" maxlength="40" required>
+<button id="go">Pair</button>
+<p class="err" id="err" role="alert"></p>
+</form>
+<p class="small">Once paired, this device stays paired until it is removed in Folio's Settings.</p>
+</main><script>
+const $ = id => document.getElementById(id), ua = navigator.userAgent;
+$('name').value = /iPhone/.test(ua) ? 'iPhone' : /iPad/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1) ? 'iPad'
+  : /Android/.test(ua) ? (/Mobile/.test(ua) ? 'Android phone' : 'Android tablet') : /Macintosh/.test(ua) ? 'Mac' : /Windows/.test(ua) ? 'Windows computer' : /Linux/.test(ua) ? 'Linux computer' : 'This device';
+const given = new URLSearchParams(location.search).get('c');
+if (given) { $('code').value = given.replace(/\\D/g, '').slice(0, 6); history.replaceState(null, '', '/'); }
+($('code').value ? $('name') : $('code')).focus();
+$('f').onsubmit = async e => {
+  e.preventDefault(); $('go').disabled = true; $('err').textContent = '';
+  try {
+    const r = await fetch('/api/pair', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: $('code').value, name: $('name').value }) });
+    const j = await r.json().catch(() => ({ error: 'Folio did not answer. Is the computer it runs on awake?' }));
+    if (!r.ok) throw new Error(j.error || 'That did not work.');
+    location.replace('/');
+  } catch (err) { $('err').textContent = err.message === 'Failed to fetch' ? 'Folio could not be reached. Is the computer it runs on awake?' : err.message; $('go').disabled = false; }
+};
+</script></body></html>
+"""
 
 
 # ---------- quotes ----------
@@ -6926,7 +7214,7 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, *a):
         pass
 
-    def send(self, code, body, ctype="application/json", download=None):
+    def send(self, code, body, ctype="application/json", download=None, extra=()):
         data = body if isinstance(body, bytes) else json.dumps(body).encode()
         self.send_response(code)
         self.send_header("Content-Type", ctype)
@@ -6934,15 +7222,69 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Cache-Control", "no-store")
         if download:
             self.send_header("Content-Disposition", f'attachment; filename="{download}"')
+        for k, v in extra:
+            self.send_header(k, v)
         self.end_headers()
         self.wfile.write(data)
 
     def body(self):
-        n = int(self.headers.get("Content-Length") or 0)
-        doc = json.loads(self.rfile.read(n) or b"{}")
+        doc = json.loads(self._sent or b"{}")
         if not isinstance(doc, dict):
             raise Bad("Bad request.")
         return doc
+
+    def who(self):
+        """This computer ({"here": True}), a paired device, or None for a device that has not been paired."""
+        if on_this_computer(self.client_address[0], self.connection.getsockname()[0], self.headers):
+            return {"here": True}
+        auth = self.headers.get("Authorization") or ""
+        m = re.search(r"(?:^|;)\s*" + COOKIE + r"=([^;\s]+)", self.headers.get("Cookie") or "")
+        return device_for(auth[7:].strip() if auth.lower().startswith("bearer ") else m.group(1) if m else None)
+
+    def gate(self, method, path):
+        """Lets a request through (returning who sent it), or answers it here and returns None."""
+        if method != "GET":  # a change sent from some other web page in this browser is refused
+            origin = self.headers.get("Origin")
+            if origin and urllib.parse.urlparse(origin).netloc.lower() != (self.headers.get("Host") or "").lower():
+                self.send(403, {"error": "Refused a change sent from another web page."})
+                return None
+        if (method, path) in (("GET", "/icon.svg"), ("GET", "/manifest.webmanifest"), ("POST", "/api/pair")):
+            return {"free": True}
+        me = self.who()
+        if not me:
+            if method == "GET" and path in ("/", "/index.html", "/pair"):
+                self.send(200, PAIR_PAGE.encode(), "text/html; charset=utf-8")
+            else:
+                self.send(401, {"error": "This device is not paired with Folio. Reload the page to pair it.", "pair": True})
+            return None
+        if me.get("look") and method != "GET" and (method, path) != ("DELETE", "/api/devices/me"):
+            self.send(403, {"error": "This device can only look. Changes are made on the computer Folio runs on, or after turning off Look only there."})
+            return None
+        return me
+
+    def devices(self, method, path, me):
+        """The /api/devices calls and /api/pair. Pairing and the list are handled on this computer only."""
+        tail = path.rsplit("/", 1)[1]
+        if path == "/api/pair":
+            token = pair(self.body())
+            cookie = f"{COOKIE}={token}; Path=/; Max-Age=34560000; HttpOnly; SameSite=Lax"
+            return self.send(200, {"ok": True, "token": token}, extra=[("Set-Cookie", cookie)])
+        if method == "GET" and path == "/api/devices":
+            return self.send(200, devices_view(me))
+        if method == "DELETE" and path == "/api/devices/me" and me.get("id"):
+            forget_device(me["id"])
+            return self.send(200, {"ok": True}, extra=[("Set-Cookie", f"{COOKIE}=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax")])
+        if not me.get("here"):
+            return self.send(403, {"error": "Devices are paired and removed on the computer Folio runs on."})
+        if path == "/api/devices/code" and method in ("POST", "DELETE"):
+            new_code() if method == "POST" else drop_code()
+        elif method == "PUT" and path.count("/") == 3:
+            change_device(tail, self.body())
+        elif method == "DELETE" and path.count("/") == 3:
+            forget_device(tail)
+        else:
+            return self.send(404, {"error": "Not found"})
+        return self.send(200, devices_view(me))
 
     def route(self, method):
         u = urllib.parse.urlparse(self.path)
@@ -6950,7 +7292,19 @@ class Handler(BaseHTTPRequestHandler):
         arg = lambda k, d="": qs.get(k, [d])[0]
         tail = urllib.parse.unquote(u.path.rsplit("/", 1)[1])
         try:
+            # read every request's body, used or not, so that nothing is left over for the next request on this connection
+            n = int(self.headers.get("Content-Length") or 0)
+            self._sent = self.rfile.read(n) if 0 < n <= 64_000_000 else b""
+            if n > 64_000_000:
+                self.close_connection = True
+            me = self.gate(method, u.path)
+            if not me:
+                return
+            if u.path == "/api/pair" or u.path == "/api/devices" or u.path.startswith("/api/devices/"):
+                return self.devices(method, u.path, me)
             if method == "GET":
+                if u.path == "/pair":  # the QR code's link, opened where Folio already opens
+                    return self.send(302, b"", "text/plain", extra=[("Location", "/")])
                 if u.path in ("/", "/index.html"):
                     return self.send(200, (ROOT / "index.html").read_bytes().replace(b"__UI__", ui_version().encode(), 1), "text/html; charset=utf-8")
                 if u.path == "/icon.svg":

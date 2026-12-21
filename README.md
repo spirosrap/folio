@@ -65,6 +65,7 @@ All three views show the same sample portfolio. Select an image to see it full s
 - Amounts in dollars or euros, and a privacy mode that blurs what you own
 - After four hours or more away, a line under the total with what changed since the page was last showing, and which holdings moved most. An open page counts as looking
 - A wall display (`F`): the portfolio full screen with today's line, your holdings, the indices and a clock, for a screen across the room
+- Open on your phone: the computer Folio runs on pairs a phone or another computer with a one-time code or a QR code, lists what is paired, and can make a device look-only or take it off again
 - Layouts for a phone, a half-screen window and a full 1440p monitor, in light and dark (or following the system), with a choice of accent colour. In a narrow window the pages that don't fit in the header move under **More**
 
 No dependencies: one Python file (standard library only) and one HTML page.
@@ -82,7 +83,7 @@ Settings are environment variables:
 | Variable | Default | Meaning |
 |---|---|---|
 | `FOLIO_PORT` | `8791` | Port to listen on |
-| `FOLIO_HOST` | `0.0.0.0` | Address to bind. Use `127.0.0.1` to keep it to this machine |
+| `FOLIO_HOST` | `0.0.0.0` | Address to bind. Other devices still need pairing (below). Use `127.0.0.1` to keep it to this machine |
 | `FOLIO_DATA` | `data/portfolio.json` | Where the ledger is stored |
 | `FOLIO_CLAUDE` | `claude` | The Claude Code command |
 | `FOLIO_CLAUDE_MODEL` | `claude-opus-5-5` | The Claude model |
@@ -97,7 +98,15 @@ The choice covers Next, Learn, market briefs, Inside, Reasons, Journey questions
 
 Folio uses a temporary working folder per request. Codex runs in ephemeral read-only mode with structured output, user configuration loading disabled and shell, apps, plugins and web search disabled. Claude runs in safe mode with tools and session persistence disabled. Folio keeps the returned analyses and answers locally and labels them with the model that produced them.
 
-Folio has no separate login. With the default `FOLIO_HOST`, anyone on your network can view the dashboard, record trades, select an AI provider and ask questions.
+### Phones and other devices
+
+The computer Folio runs on opens it without a login. Any other device sees **Pair this device** first. To pair one, open **Settings** on the computer, choose **Pair a device**, and scan the QR code with the phone's camera, or open the address shown there and type the six-digit code. A code works once, for ten minutes, and five wrong tries use it up. The device then keeps a long secret of its own in a cookie, and Folio keeps only a hash of it, in `data/devices.json`.
+
+Settings on the computer lists the paired devices and when each was last seen. **Look only** lets a device see everything but record or change nothing. **Remove** shuts it out at once. A paired device can unpair itself from its own Settings. Pairing and removing happen on the computer only.
+
+Settings shows the address to use. Through [Tailscale](https://tailscale.com) this is the computer's tailnet name, and the phone needs Tailscale on. On the same network it is the computer's local address. If Tailscale sends this computer's traffic through an exit node that leaves the local network out, only the tailnet address is offered. Away from Tailscale the traffic is plain HTTP, so pair and use devices over Tailscale or a network you trust.
+
+"This computer" means a request from one of its own addresses, sent to `localhost`, an IP address or the computer's own name. A request that came through a proxy (it carries `X-Forwarded-For`, `Forwarded`, `X-Real-IP`, `Via` or Tailscale's user headers) counts as another device, and so does one sent to some other name, which is how a web page could otherwise reach Folio through your browser. Changes sent from another site's page are refused. A proxy on the same computer that passes requests on without those headers would make every device look like this one, so don't put Folio behind one. An app can send its secret as `Authorization: Bearer <secret>`; `POST /api/pair` with `{"code", "name"}` returns it.
 
 ## Keyboard
 
@@ -133,7 +142,7 @@ Everything dated before the ledger's first entry is kept in `data/past.json` and
 
 ## Your data
 
-Everything you enter (trades, watchlist, alerts, plan, the lab's mix, the Next page's settings, the three figures the Worth page works from) is kept in `data/portfolio.json`, the recorded value history in `data/history.jsonl`, the inbox in `data/inbox.json`, the latest AI analysis in `data/claude.json`, its lessons and answers with what you have opened in `data/learn.json`, its story of each company in `data/inside.json`, your reasons and their checks in `data/reasons.json`, each day's priced swings in `data/ahead.json`, what was last seen of each rule in `data/rules.json`, and older trading brought in from a statement in `data/past.json`. Before any entry is added, edited or removed, the ledger as it was is copied to `data/backups/` (the newest 30 are kept). Git ignores the whole `data/` folder.
+Everything you enter (trades, watchlist, alerts, plan, the lab's mix, the Next page's settings, the three figures the Worth page works from) is kept in `data/portfolio.json`, the recorded value history in `data/history.jsonl`, the inbox in `data/inbox.json`, the latest AI analysis in `data/claude.json`, its lessons and answers with what you have opened in `data/learn.json`, the devices paired with it in `data/devices.json`, its story of each company in `data/inside.json`, your reasons and their checks in `data/reasons.json`, each day's priced swings in `data/ahead.json`, what was last seen of each rule in `data/rules.json`, and older trading brought in from a statement in `data/past.json`. Before any entry is added, edited or removed, the ledger as it was is copied to `data/backups/` (the newest 30 are kept). Git ignores the whole `data/` folder.
 
 **Export** in the Activity card downloads every entry as a CSV file; the shortcuts window (`?`) also offers the full ledger as JSON. `portfolio.example.json` shows the format; copy it to `data/portfolio.json` to start from a sample.
 
