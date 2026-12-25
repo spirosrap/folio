@@ -2,7 +2,8 @@
 
 A small iPhone app around [Folio](https://github.com/spirosrap/folio), the self-hosted portfolio dashboard. It opens
 your own Folio's page full screen, pairs itself with your Folio by scanning the QR code Folio shows, keeps the last
-figures for when your computer can't be reached, and adds a Home Screen widget with your total and today's change.
+figures for when your computer can't be reached, adds Home Screen and Lock Screen widgets with your total and today's change,
+and shows Folio's notes as notifications.
 
 ## Pairing
 
@@ -16,10 +17,24 @@ that (App Transport Security).
 
 `folio://pair?base=<address>&c=<code>` fills the pair form.
 
-## The widget
+## Notifications
 
-Small and medium sizes: the total, today's change in dollars and percent, and the time of the figures; the medium one
-adds the three largest holdings. It asks Folio's `/api/glance` every 15 minutes and shows the last figures it has when
+With Folio 19.0 or newer, what Folio's inbox notes reaches the iPhone as a notification. Each paired device is set in
+Folio's Settings to **Off**, **Price alerts** (the alerts you set, the starting choice) or **Everything** (every note in the
+inbox); the phone's own choice is also in the page's Settings, opened in the app. The app asks once whether it may show
+notifications. It looks whenever it is opened and when iOS gives it time in the background (Background App Refresh), which
+iOS spaces out by how the phone is used, so a note can come late. Price alerts make a sound; other notes arrive quietly.
+Tapping one opens Folio at that note, and a note read in Folio's inbox on any device is taken back at the next look.
+There is no push service: Folio stays on your computer, and the phone asks it.
+
+`Tests/notes/main.swift` checks which notes show and when, without Xcode:
+`swiftc Shared/Notes.swift Tests/notes/main.swift -o /tmp/notes && /tmp/notes`.
+
+## The widgets
+
+Home Screen, small and medium: the total, today's change in dollars and percent, and the time of the figures; the medium one
+adds the three largest holdings. Lock Screen: a line above the clock (the total and today's percent), a round one (today's
+percent with its direction) and a rectangular one (the total and today's change). It asks Folio's `/api/glance` every 15 minutes and shows the last figures it has when
 Folio can't be reached (their time in amber).
 
 ## Build

@@ -5,6 +5,7 @@ import WebKit
 struct WebScreen: UIViewRepresentable {
     let pairing: Pairing
     let load: Int
+    let note: (seq: Int, link: String)?
     let onUnpaired: () -> Void
     let onUnreachable: () -> Void
 
@@ -13,6 +14,7 @@ struct WebScreen: UIViewRepresentable {
     func makeUIView(context: Context) -> WKWebView {
         let config = WKWebViewConfiguration()
         config.websiteDataStore = .default()
+        config.applicationNameForUserAgent = "Mobile/15E148 FolioiOS"  // so the page knows it is in the app
         let web = WKWebView(frame: .zero, configuration: config)
         let bg = UIColor(red: 0x0c / 255, green: 0x0f / 255, blue: 0x14 / 255, alpha: 1)
         web.isOpaque = false
@@ -31,13 +33,23 @@ struct WebScreen: UIViewRepresentable {
     }
 
     func updateUIView(_ web: WKWebView, context: Context) {
-        context.coordinator.parent = self
-        if context.coordinator.loaded != load { context.coordinator.start(web) }
+        let c = context.coordinator
+        c.parent = self
+        if c.loaded != load { c.start(web) }
+        if let note, note.seq != c.noted, Inbox.isLink(note.link) {
+            c.noted = note.seq
+            if !web.isLoading, web.url?.host == pairing.base.host {
+                web.evaluateJavaScript("location.hash = '\(note.link)'")  // the page opens the note itself
+            } else {
+                c.start(web, at: note.link)
+            }
+        }
     }
 
     final class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
         var parent: WebScreen
         var loaded = -1
+        var noted = 0
         weak var web: WKWebView?
         private var timer: Timer?
         private var titleWatch: NSKeyValueObservation?
@@ -45,8 +57,8 @@ struct WebScreen: UIViewRepresentable {
 
         init(_ parent: WebScreen) { self.parent = parent }
 
-        /// Puts the secret in the page's cookie store, then loads Folio. Gives up after 20 seconds.
-        func start(_ web: WKWebView) {
+        /// Puts the secret in the page's cookie store, then loads Folio (at a note's link, if given). Gives up after 20 seconds.
+        func start(_ web: WKWebView, at link: String? = nil) {
             loaded = parent.load
             gone = false
             let p = parent.pairing
@@ -54,7 +66,8 @@ struct WebScreen: UIViewRepresentable {
                                                  .expires: Date().addingTimeInterval(400 * 86400)])
             let go = { [weak self, weak web] in
                 guard let self, let web else { return }
-                web.load(URLRequest(url: p.base, timeoutInterval: 20))
+                let url = link.flatMap { URL(string: p.base.absoluteString + "/" + $0) } ?? p.base
+                web.load(URLRequest(url: url, timeoutInterval: 20))
                 self.timer?.invalidate()
                 self.timer = Timer.scheduledTimer(withTimeInterval: 20, repeats: false) { [weak self, weak web] _ in
                     guard let self, let web, web.isLoading else { return }

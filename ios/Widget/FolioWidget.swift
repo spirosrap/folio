@@ -36,9 +36,15 @@ struct FolioWidgetView: View {
     @Environment(\.widgetFamily) private var family
     let entry: Entry
 
+    private var onLockScreen: Bool {
+        family == .accessoryInline || family == .accessoryCircular || family == .accessoryRectangular
+    }
+
     var body: some View {
         Group {
-            if let g = entry.glance {
+            if onLockScreen {
+                lockScreen
+            } else if let g = entry.glance {
                 if family == .systemMedium {
                     HStack(alignment: .top, spacing: 14) {
                         summary(g)
@@ -59,7 +65,65 @@ struct FolioWidgetView: View {
             }
         }
         .widgetURL(URL(string: "folio://open"))
-        .containerBackground(for: .widget) { Theme.bg }
+        .containerBackground(for: .widget) {
+            if onLockScreen { Color.clear } else { Theme.bg }
+        }
+    }
+
+    /// On the Lock Screen (and in StandBy) iOS draws in one tint, so these use the system's text styles, not Folio's colours.
+    @ViewBuilder private var lockScreen: some View {
+        let g = entry.glance
+        switch family {
+        case .accessoryInline:
+            if let g {
+                Label("\(Fmt.money(g.total)) \(Fmt.pct(g.dayPct))", systemImage: arrow(g))
+            } else {
+                Label("Folio", systemImage: "chart.line.uptrend.xyaxis")
+            }
+        case .accessoryCircular:
+            ZStack {
+                AccessoryWidgetBackground()
+                if let g {
+                    VStack(spacing: 0) {
+                        Image(systemName: arrow(g)).font(.system(size: 11, weight: .bold))
+                        Text(Fmt.pct(g.dayPct).replacingOccurrences(of: "%", with: ""))
+                            .font(.system(size: 13, weight: .semibold, design: .rounded).monospacedDigit())
+                            .minimumScaleFactor(0.5)
+                            .lineLimit(1)
+                        Text("%").font(.system(size: 9, weight: .medium))
+                    }
+                    .padding(.horizontal, 3)
+                } else {
+                    Image(systemName: "chart.line.uptrend.xyaxis")
+                }
+            }
+            .widgetAccentable()
+        default:
+            VStack(alignment: .leading, spacing: 1) {
+                Label("Folio", systemImage: "chart.line.uptrend.xyaxis")
+                    .font(.caption2.weight(.semibold))
+                    .widgetAccentable()
+                if let g {
+                    Text(Fmt.money(g.total))
+                        .font(.system(.title3, design: .rounded).weight(.bold))
+                        .minimumScaleFactor(0.6)
+                        .lineLimit(1)
+                    Text("\(Fmt.signed(g.dayChange)) · \(Fmt.pct(g.dayPct)) today")
+                        .font(.caption.monospacedDigit())
+                        .minimumScaleFactor(0.7)
+                        .lineLimit(1)
+                } else {
+                    Text(entry.paired ? "Open Folio once" : "Open Folio to pair")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    private func arrow(_ g: Glance) -> String {
+        g.dayChange > 0.004 ? "arrow.up.right" : g.dayChange < -0.004 ? "arrow.down.right" : "arrow.right"
     }
 
     private var title: some View {
@@ -123,6 +187,6 @@ struct FolioWidget: Widget {
         }
         .configurationDisplayName("Folio")
         .description("Your portfolio's total and today's change.")
-        .supportedFamilies([.systemSmall, .systemMedium])
+        .supportedFamilies([.systemSmall, .systemMedium, .accessoryRectangular, .accessoryInline, .accessoryCircular])
     }
 }

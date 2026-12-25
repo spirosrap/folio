@@ -11,7 +11,8 @@ struct Pairing: Codable, Equatable {
     var host: String { base.host ?? base.absoluteString }
 }
 
-/// The few figures the widget and the offline screen show (Folio's GET /api/glance).
+/// The few figures the widget and the offline screen show (Folio's GET /api/glance), and from Folio 19.0 the inbox's
+/// notes for this phone since it last asked. `now` is Folio's clock; `seen` is when its inbox was last opened.
 struct Glance: Codable, Equatable {
     struct Holding: Codable, Equatable, Hashable {
         var symbol: String
@@ -28,13 +29,18 @@ struct Glance: Codable, Equatable {
     var market: String?
     var asOf: Double
     var holdings: [Holding]
+    var now: Double?
+    var seen: Double?
+    var notify: String?
+    var notes: [Note]?
 
     var asOfDate: Date { Date(timeIntervalSince1970: asOf) }
 
-    static let sample = Glance(version: nil, total: 2228.41, dayChange: 6.88, dayPct: 0.31, cash: 0, invested: 2228.41, pl: -87.46,
+    /// Made-up figures for the widget gallery.
+    static let sample = Glance(version: nil, total: 12480.25, dayChange: 38.10, dayPct: 0.31, cash: 0, invested: 12480.25, pl: 1480.25,
                                market: "open", asOf: Date().timeIntervalSince1970,
-                               holdings: [.init(symbol: "VUAA.DE", value: 660, dayPct: 0.8), .init(symbol: "TSLA", value: 565, dayPct: 0),
-                                          .init(symbol: "SPCX", value: 441, dayPct: -0.4)])
+                               holdings: [.init(symbol: "AAPL", value: 4200, dayPct: 0.8), .init(symbol: "MSFT", value: 3900, dayPct: 0),
+                                          .init(symbol: "VOO", value: 3100, dayPct: -0.4)])
 }
 
 /// What the app and its widget share: the pairing in the Keychain (in the app group's access group), the last
@@ -162,8 +168,14 @@ enum FolioClient {
         return Pairing(base: base, token: token, cookie: json["cookie"] as? String ?? "folio_\(port)")
     }
 
-    static func glance(_ p: Pairing, timeout: TimeInterval = 20) async throws -> Glance {
-        var r = URLRequest(url: p.base.appendingPathComponent("api/glance"), timeoutInterval: timeout)
+    /// The figures, and with `since` the notes from then on (a first look, without it, gets none).
+    static func glance(_ p: Pairing, timeout: TimeInterval = 20, since: Double? = nil) async throws -> Glance {
+        var url = p.base.appendingPathComponent("api/glance")
+        if let since, var c = URLComponents(url: url, resolvingAgainstBaseURL: false) {
+            c.queryItems = [URLQueryItem(name: "since", value: String(Int(since)))]
+            url = c.url ?? url
+        }
+        var r = URLRequest(url: url, timeoutInterval: timeout)
         r.setValue("Bearer \(p.token)", forHTTPHeaderField: "Authorization")
         let (data, response): (Data, URLResponse)
         do {
