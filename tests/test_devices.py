@@ -45,7 +45,7 @@ class PairingTests(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         root = Path(tmp.name)
         self.remote = False
-        for p in (patch.object(f, "DATA", root / "portfolio.json"), patch.object(f, "DEVICES", root / "devices.json"),
+        for p in (patch.object(f, "DATA", root / "portfolio.json"), patch.object(f, "DEVICES", root / "devices.json"), patch.object(f, "INBOX", root / "inbox.json"),
                   patch.object(f, "HOST", "0.0.0.0"), patch.object(f, "addresses", lambda: {"list": [{"where": "network", "host": "192.0.2.7"}], "blocked": False}),
                   patch.object(f, "on_this_computer", lambda *a: not self.remote), patch.dict(f._code, code=None, until=0, tries=0)):
             p.start()
@@ -225,6 +225,60 @@ class PairingTests(unittest.TestCase):
             self.assertEqual(self.call("GET", "/api/glance", remote=True)[0], 401)
             auth, token = self.pair()
             self.assertEqual(self.call("GET", "/api/glance", remote=True, headers={"Authorization": "Bearer " + token})[0], 200)
+
+    def test_what_each_device_is_told(self):
+        fake = {"positions": [], "total": 0.0, "dayChange": 0.0, "dayPct": 0.0, "cash": 0.0, "invested": 0.0, "deposited": 0.0, "market": "open", "asOf": 1700000000}
+        with patch.object(f, "state", lambda: fake):
+            pixel, _ = self.pair("Pixel")
+            iphone, _ = self.pair("iPhone")
+            ids = {d["name"]: d["id"] for d in self.call("GET", "/api/devices", remote=False)[1]["devices"]}
+            self.assertTrue(f.emit("alert", "alert:a1:1", "AAA is above $10.00", "Now $10.20.", "AAA", None, quiet=True))
+            self.assertTrue(f.emit("learn", "lesson:day1", "Today’s lesson is ready", "On costs.", None, None, go="learn:costs"))
+            glance = lambda who, q="": self.call("GET", "/api/glance" + q, remote=True, headers=who)[1]
+
+            first = glance(pixel)  # a first look gets no notes, and the time to ask from next
+            self.assertEqual((first["notes"], first["notify"]), ([], "alerts"))
+            self.assertGreater(first["now"], 0)
+            self.assertEqual([n["kind"] for n in glance(pixel, "?since=0")["notes"]], ["alert"])  # a device paired before 19.0 hears the alerts only
+            note = glance(pixel, "?since=0")["notes"][0]
+            self.assertEqual((note["title"], note["symbol"], note["key"]), ("AAA is above $10.00", "AAA", "alert:a1:1"))
+            self.assertEqual(note["link"], "#/inbox/" + note["id"])
+
+            out = self.call("PUT", "/api/devices/" + ids["iPhone"], {"notify": "all"}, remote=False)[1]  # chosen on the computer
+            self.assertEqual({d["name"]: d["notify"] for d in out["devices"]}, {"Pixel": "alerts", "iPhone": "all"})
+            self.assertEqual([n["kind"] for n in glance(iphone, "?since=0")["notes"]], ["alert", "learn"])
+            later = glance(iphone, "?since=%d" % (note["t"] + 1))["notes"]
+            self.assertEqual(later, [])
+
+            status, out, _ = self.call("PUT", "/api/devices/me", {"notify": "off"}, remote=True, headers=pixel)  # chosen on the device itself
+            self.assertEqual((status, out["me"]["notify"]), (200, "off"))
+            self.assertEqual(glance(pixel, "?since=0")["notes"], [])
+            self.assertEqual(self.call("PUT", "/api/devices/me", {"notify": "loud"}, remote=True, headers=pixel)[0], 400)
+
+            self.call("PUT", "/api/devices/" + ids["Pixel"], {"look": True}, remote=False)
+            self.assertEqual(self.call("PUT", "/api/devices/me", {"notify": "all"}, remote=True, headers=pixel)[0], 200)  # look only can still choose
+            self.assertEqual(self.call("PUT", "/api/devices/me", {"look": False}, remote=True, headers=pixel)[0], 400)  # but not lift look only
+            self.assertTrue(next(d for d in self.call("GET", "/api/devices", remote=False)[1]["devices"] if d["name"] == "Pixel")["look"])
+            self.assertEqual(self.call("PUT", "/api/devices/" + ids["iPhone"], {"notify": "all"}, remote=True, headers=iphone)[0], 403)  # nor another's
+
+            self.assertEqual(self.call("POST", "/api/inbox", {"seen": True}, remote=False)[0], 200)  # read on the computer
+            self.assertGreaterEqual(glance(iphone)["seen"], note["t"])  # so the phones take theirs back
+            self.assertEqual(glance(iphone)["now"] >= glance(iphone)["seen"], True)
+
+    def test_a_desktop_notification_carries_its_notes_link(self):
+        box = f.inbox_load()
+        box["settings"]["desktop"] = True
+        f.inbox_save(box)
+        with patch.object(f.subprocess, "run") as run:
+            nid = f.emit("summary", "s1", "The day closed up 1%", "Best: AAA.")
+            self.assertIsNone(f.emit("summary", "s1", "The day closed up 1%"))  # noted once
+            self.assertEqual(run.call_count, 1)
+            cmd = run.call_args[0][0]
+            self.assertEqual(cmd[0], "notify-send")
+            self.assertIn("string:x-folio-link:#/inbox/" + nid, cmd)  # the Mac app opens the note from it
+            self.assertEqual(cmd[-2:], ["The day closed up 1%", "Best: AAA."])
+            f.emit("summary", "s2", "Quiet", quiet=True)
+            self.assertEqual(run.call_count, 1)
 
     def test_closed_to_others(self):
         with patch.object(f, "HOST", "127.0.0.1"):

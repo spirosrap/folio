@@ -42,7 +42,7 @@ try:
 except Exception:  # no time zone database on this system
     NY = timezone(timedelta(hours=-5))
 
-VERSION = "18.1"
+VERSION = "19.0"
 ROOT = Path(__file__).resolve().parent
 DATA = Path(os.environ.get("FOLIO_DATA", ROOT / "data" / "portfolio.json"))
 PORT = int(os.environ.get("FOLIO_PORT", "8791"))
@@ -198,6 +198,7 @@ COOKIE = f"folio_{PORT}"  # cookies are shared by every port of a host, so the n
 _dev_lock = threading.Lock()
 _code = {"code": None, "until": 0, "tries": 0}
 _PROXIED = ("x-forwarded-for", "forwarded", "x-real-ip", "via", "tailscale-user-login")
+NOTIFY = ("off", "alerts", "all")  # what a paired device is told: nothing, the price alerts you set, or everything in the inbox
 
 
 def _hash(token):
@@ -288,8 +289,13 @@ def device_for(token):
     return dev
 
 
+def _level(d):
+    """What a device is told. A device paired before 19.0 has no setting: it gets the alerts you set, which say nothing until you set one."""
+    return d.get("notify") if d.get("notify") in NOTIFY else "alerts"
+
+
 def _public(d):
-    return {k: d.get(k) for k in ("id", "name", "added", "seen", "look")}
+    return {**{k: d.get(k) for k in ("id", "name", "added", "seen", "look")}, "notify": _level(d)}
 
 
 def open_to_others():
@@ -388,13 +394,29 @@ def via_call(method, path, data=b""):
     return int(code), out
 
 
-def glance():
-    """The few figures a phone's widget shows."""
+def glance(me=None, since=None):
+    """The few figures a phone's widget shows, and what the inbox has for the device since it last looked.
+    `since` is the time of the newest note the device already has; without it no notes are sent (a first look starts from now)."""
     s = state()
     top = sorted(s["positions"], key=lambda p: -p["value"])
-    return {"version": VERSION, "total": s["total"], "dayChange": s["dayChange"], "dayPct": s["dayPct"], "cash": s["cash"],
-            "invested": s["invested"], "pl": s["total"] - s["deposited"], "market": s["market"], "asOf": s["asOf"] or int(time.time()),
-            "holdings": [{"symbol": p["symbol"], "value": p["value"], "dayPct": p["dayPct"]} for p in top]}
+    out = {"version": VERSION, "total": s["total"], "dayChange": s["dayChange"], "dayPct": s["dayPct"], "cash": s["cash"],
+           "invested": s["invested"], "pl": s["total"] - s["deposited"], "market": s["market"], "asOf": s["asOf"] or int(time.time()),
+           "holdings": [{"symbol": p["symbol"], "value": p["value"], "dayPct": p["dayPct"]} for p in top]}
+    out.update(notes_for(me or {"here": True}, since))
+    return out
+
+
+def notes_for(me, since):
+    """The inbox's notes a device should show as notifications. `seen`: when the inbox was last opened anywhere; a device
+    takes back the notifications from before then, so a note read on one device is gone from the others."""
+    level = "all" if me.get("here") else _level(me)
+    box = inbox_load()
+    out = {"now": int(time.time()), "seen": box["seen"], "notify": level, "notes": []}
+    if since is None or level == "off":
+        return out
+    evs = [e for e in box["events"] if e["t"] >= since and (level == "all" or e["kind"] == "alert")]
+    out["notes"] = [{**{k: e.get(k) for k in ("id", "t", "kind", "title", "body", "symbol", "tone", "key")}, "link": f"#/inbox/{e['id']}"} for e in evs[-6:]]
+    return out
 
 
 def devices_view(me):
@@ -450,9 +472,30 @@ def change_device(did, body):
             raise Bad("That device is no longer paired.")
         if "look" in body:
             d["look"] = bool(body["look"])
+        if "notify" in body:
+            d["notify"] = _notify_choice(body["notify"])
         if body.get("name"):
             d["name"] = " ".join(str(body["name"]).split())[:40]
         _save_devices(devs)
+
+
+def _notify_choice(v):
+    if v not in NOTIFY:
+        raise Bad("Notifications are off, alerts or all.")
+    return v
+
+
+def notify_me(did, body):
+    """A device chooses what it is told. It can change nothing else about itself (a look-only one stays one)."""
+    choice = _notify_choice(body.get("notify"))
+    with _dev_lock:
+        devs = _load_devices()
+        d = next((d for d in devs if d.get("id") == did), None)
+        if not d:
+            raise Bad("That device is no longer paired.")
+        d["notify"] = choice
+        _save_devices(devs)
+        return _public(d)
 
 
 def forget_device(did):
@@ -3331,24 +3374,33 @@ def inbox_view():
     return {"events": box["events"][-40:][::-1], "seen": box["seen"], "settings": box["settings"]}
 
 
+def notify(title, body, note_id=None):
+    """A desktop notification, where the system has one. The note's link rides along as a hint, which the Mac app
+    uses to open the note when the notification is clicked; Linux notification daemons pass over hints they don't know."""
+    hint = ["-h", f"string:x-folio-link:#/inbox/{note_id}"] if note_id else []
+    try:
+        subprocess.run(["notify-send", "-a", "Folio", "-i", str(ROOT / "icon.svg"), *hint, title, body], timeout=5, check=False)
+    except Exception:
+        pass
+
+
 def emit(kind, key, title, body="", symbol=None, tone=None, quiet=False, go=None):
-    """Note something worth knowing, once: key names the occurrence, so seeing it again adds nothing."""
+    """Note something worth knowing, once: key names the occurrence, so seeing it again adds nothing.
+    Returns the note's id, or None when it was noted before."""
     now = int(time.time())
     with _inbox_lock:
         box = inbox_load()
         if key in box["marks"]:
-            return False
+            return None
         box["marks"] = {k: t for k, t in box["marks"].items() if now - t < 60 * 86400}
         box["marks"][key] = now
-        box["events"] = (box["events"] + [{"id": uuid.uuid4().hex[:10], "t": now, "kind": kind, "title": title, "body": body, "symbol": symbol, "tone": tone, **({"go": go} if go else {})}])[-80:]
+        nid = uuid.uuid4().hex[:10]
+        box["events"] = (box["events"] + [{"id": nid, "t": now, "kind": kind, "title": title, "body": body, "symbol": symbol, "tone": tone, "key": key, **({"go": go} if go else {})}])[-80:]
         inbox_save(box)
         desktop = box["settings"]["desktop"]
     if desktop and not quiet:
-        try:
-            subprocess.run(["notify-send", "-a", "Folio", "-i", str(ROOT / "icon.svg"), title, body], timeout=5, check=False)
-        except Exception:
-            pass
-    return True
+        notify(title, body, nid)
+    return nid
 
 
 def set_inbox(body):
@@ -3692,13 +3744,9 @@ def check_alerts():
     for a in fired:  # desktop notification, where the system has one
         title = (f"{a['symbol']} is {'up' if a['firedPct'] > 0 else 'down'} {abs(a['firedPct']):.1f}% today" if a["op"] == "move"
                  else f"{a['symbol']} is {a['op']} ${a['price']:,.2f}")
-        emit("alert", f"alert:{a['id']}:{a['fired']}", title, f"Now ${a['firedPrice']:,.2f}.", a["symbol"],
-             ("up" if a["firedPct"] > 0 else "down") if a["op"] == "move" else None, quiet=True)
-        try:
-            subprocess.run(["notify-send", "-a", "Folio", "-i", str(ROOT / "icon.svg"), title, f"Now ${a['firedPrice']:,.2f}"],
-                           timeout=5, check=False)
-        except Exception:
-            pass
+        nid = emit("alert", f"alert:{a['id']}:{a['fired']}", title, f"Now ${a['firedPrice']:,.2f}.", a["symbol"],
+                   ("up" if a["firedPct"] > 0 else "down") if a["op"] == "move" else None, quiet=True)
+        notify(title, f"Now ${a['firedPrice']:,.2f}", nid)
 
 
 # ---------- learn: what your own holdings can teach you ----------
@@ -7301,7 +7349,7 @@ class Handler(BaseHTTPRequestHandler):
             else:
                 self.send(401, {"error": "This device is not paired with Folio. Reload the page to pair it.", "pair": True})
             return None
-        if me.get("look") and method != "GET" and (method, path) != ("DELETE", "/api/devices/me"):
+        if me.get("look") and method != "GET" and (method, path) not in (("DELETE", "/api/devices/me"), ("PUT", "/api/devices/me")):
             self.send(403, {"error": "This device can only look. Changes are made on the computer Folio runs on, or after turning off Look only there."})
             return None
         return me
@@ -7319,6 +7367,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(200, {"ok": True, "token": token, "cookie": COOKIE}, extra=[("Set-Cookie", cookie)])
         if method == "GET" and path == "/api/devices":
             return self.send(200, devices_view(me))
+        if method == "PUT" and path == "/api/devices/me" and me.get("id"):
+            return self.send(200, {"me": notify_me(me["id"], self.body())})
         if method == "DELETE" and path == "/api/devices/me" and me.get("id"):
             forget_device(me["id"])
             return self.send(200, {"ok": True}, extra=[("Set-Cookie", f"{COOKIE}=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax")])
@@ -7360,7 +7410,8 @@ class Handler(BaseHTTPRequestHandler):
                 if u.path == "/manifest.webmanifest":
                     return self.send(200, MANIFEST, "application/manifest+json")
                 if u.path == "/api/glance":
-                    return self.send(200, glance())
+                    since = arg("since")
+                    return self.send(200, glance(me, int(since) if since.isdigit() else None))
                 if u.path == "/api/ai":
                     return self.send(200, ai_settings(check=arg("check") == "1"))
                 if u.path == "/api/state":
