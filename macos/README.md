@@ -11,7 +11,7 @@ It is the same Folio, not a rewrite. `Upstream/` holds Folio's `server.py`, `ind
 - A window whose frame takes the page's colour, and follows the page's light or dark theme (or the Mac's, while the page is set to follow the system)
 - A **Go** menu with Folio's pages (`⌘1` to `⌘9` for the first nine), built from the page's own tabs, so a new Folio page appears there by itself. Folio's own keys work as everywhere: `O`, `J`, `X` and the rest, `⌘K` or `/` for the search
 - **View** menu: zoom the page (`⌘+`, `⌘-`, `⌘0`), reload it (`⌘R`), full screen
-- Price alerts arrive as Mac notifications. The Mac asks whether Folio may show them when the first alert fires
+- Price alerts arrive as Mac notifications, and clicking one opens Folio at that note (from Folio 19.0). The Mac asks whether Folio may show them when the first alert fires
 - The exports and the journey's picture are saved through a save panel; a broker's screenshot is chosen in an open panel, dropped on the window or pasted
 - Links to news and to a company's site open in your browser
 - The wall display (`F`) fills the screen and keeps it awake
@@ -97,7 +97,7 @@ This Mac keeps its choice in `ai-provider` beside the ledger. Following another 
 Folio's files are the same; three things around them are not.
 
 - **Who can reach it.** On Linux the server listens on every network interface unless told otherwise. The Mac app keeps it to this Mac unless `host` is set.
-- **Notifications.** The server announces an alert by running `notify-send`. The app puts a small program of that name in the server's path (`Support/notify-send`), which hands the title and text to the app, and the app shows them.
+- **Notifications.** The server announces an alert by running `notify-send`. The app puts a small program of that name in the server's path (`Support/notify-send`), which hands the title, the text and the note's link (the hint `x-folio-link`, `#/inbox/<id>`) to the app, and the app shows them; clicking one opens the page at that note.
 - **Stopping.** On Linux systemd keeps the server running. Here the server belongs to the app: `Support/launch.py` starts it and stops it if the app is gone, even after a crash or a force quit.
 
 The page itself is not changed in any way: `Support/bridge.js` only tells the app what the window needs to know (the page's colours, its list of pages, when the wall display is on).

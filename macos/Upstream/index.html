@@ -12,7 +12,7 @@
 (() => { let t = null; try { t = localStorage.getItem('folio-theme'); } catch {}
   document.documentElement.dataset.theme = t === 'light' || t === 'dark' ? t : matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
   let v = null; try { v = localStorage.getItem('folio-view'); } catch {}
-  const h = /^#\/([a-z]+)/.exec(location.hash); if (h) v = h[1];  // a page named in the address wins: /#/inside, /#/inside/TSLA
+  const h = /^#\/([a-z]+)/.exec(location.hash); if (h && h[1] !== 'inbox') v = h[1];  // a page named in the address wins: /#/inside, /#/inside/TSLA
   document.documentElement.dataset.view = ['journey', 'next', 'rules', 'markets', 'analysis', 'plan', 'lab', 'learn', 'inside', 'worth', 'reasons', 'ahead'].includes(v) ? v : 'overview';
   let a = null; try { a = localStorage.getItem('folio-accent'); } catch {}
   if (['violet', 'rose', 'teal', 'orange'].includes(a)) document.documentElement.dataset.accent = a; })();
@@ -757,6 +757,10 @@ button.search:hover { border-color: var(--line-2); color: var(--text-2); }
 #lkDev .dv-pair .note { margin: 0; }
 .dv-url { overflow-wrap: anywhere; color: var(--text-2); }
 .dv-me { margin: 0 0 8px; font-size: 14px; color: var(--text-2); }
+.dv-list li { flex-wrap: wrap; row-gap: 8px; }
+.dv-tell, .dv-list li > .dv-tell { flex: 1 1 100%; display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; color: var(--text-2); }
+#lkDev > .dv-tell { margin: 0 0 6px; }
+#lkDev .dv-what { margin: 0 0 10px; }
 .look .f { margin-bottom: 14px; }
 .look .tabs { justify-self: start; }
 .look .btn { width: 100%; justify-content: flex-start; }
@@ -2653,6 +2657,7 @@ body[data-mood="down"] #wall::before { --mood: color-mix(in srgb, var(--down) 14
     <label><input type="checkbox" data-n="ahead">The bets on a holding price a clearly wider or narrower month than a week before</label>
     <label><input type="checkbox" data-n="rules">A bet you keep on purpose leaves its range or comes back, or two of your rules begin to disagree</label>
     <label><input type="checkbox" data-n="desktop">Also show these as desktop notifications</label>
+    <p class="note" id="inElse"></p>
   </form>
 </div>
 
@@ -2870,6 +2875,7 @@ function setState(s) {
   evTop = new Set(evs.map(e => e.id));
   $('ver').textContent = 'Folio ' + (S.version || ''); $('vno').textContent = S.version || '';
   recalc(); if (sincePending || (!document.hidden && Date.now() - sinceAt > 60000)) sinceCheck(); render(); renderInbox(); if (view === 'lab' && !L) labLoad(); renderPages(); connect(); loadNews();
+  if (location.hash.startsWith('#/inbox')) noteFromHash();
 }
 function paint() {
   renderQ = false; renderAt = performance.now(); render(); renderStrip(); renderPop(); renderPages(true);
@@ -4856,6 +4862,7 @@ function renderInbox() {
   put($('inList'), box.events.map(e => `<li class="${e.t > inSeen ? 'new' : ''}"${e.symbol ? ` data-sym="${esc(e.symbol)}" title="Show ${esc(e.symbol)} on the chart"` : e.go ? ` data-go="${esc(e.go)}" title="Open ${e.go.startsWith('learn') ? 'Learn' : e.go.startsWith('journey') ? 'Month by month' : e.go.startsWith('reasons') ? 'Reasons' : e.go.startsWith('rules') ? 'Rules' : e.go.startsWith('ahead') ? 'Ahead' : 'Next'}"` : ''}><span class="ico" style="--tone:var(--${e.tone === 'up' || e.tone === 'down' ? e.tone : 'accent'})">${ic(EVI[e.kind] || 'bell', 14)}</span><div class="w"><b>${esc(e.title)}</b><span class="sub">${e.body ? esc(e.body) + ' · ' : ''}${ago(e.t)}</span></div></li>`).join('')
     || '<li class="flat">Nothing yet. Folio keeps an eye on your holdings while markets trade and leaves a line here when something happens.</li>');
   if (!$('inForm').contains(document.activeElement)) for (const el of $('inForm').querySelectorAll('[data-n]')) el.type === 'checkbox' ? el.checked = !!box.settings[el.dataset.n] : el.value = box.settings[el.dataset.n] ?? '';
+  $('inElse').textContent = 'A paired phone with the Folio app can show them too: choose what each one is told in Settings, under Phones and other devices.';
 }
 function placeInbox() { const r = $('bellBtn').getBoundingClientRect(), el = $('inbox'); el.style.top = r.bottom + 8 + 'px'; el.style.right = clamp(innerWidth - r.right, 12, Math.max(12, innerWidth - 12 - el.offsetWidth)) + 'px'; }
 async function toggleInbox(on = $('inbox').hidden) {
@@ -4867,7 +4874,23 @@ async function toggleInbox(on = $('inbox').hidden) {
 $('bellBtn').onclick = e => { e.stopPropagation(); toggleInbox(); };
 document.addEventListener('pointerdown', e => { if (!$('inbox').hidden && !e.target.closest('#inbox, #bellBtn')) toggleInbox(false); });
 addEventListener('resize', () => { if (!$('inbox').hidden) placeInbox(); });
-$('inList').onclick = e => { const li = e.target.closest('[data-sym], [data-go]'); if (li) { toggleInbox(false); if (li.dataset.go) { const [v, l] = li.dataset.go.split(':'); if (v === 'reasons') return rsOpen(l); if (v === 'ahead') return ahOpen(l); if (v === 'journey' && l) { jTab = l; store.set('jtab', l); moKey = ''; } else if (l) lnOpen(l); go(v); } else show(li.dataset.sym); } };
+$('inList').onclick = e => { const li = e.target.closest('[data-sym], [data-go]'); if (li) { toggleInbox(false); openNote({ symbol: li.dataset.sym, go: li.dataset.go }); } };
+function openNote(n) {
+  if (n.symbol) return show(n.symbol);
+  const [v, l] = n.go.split(':');
+  if (v === 'reasons') return rsOpen(l); if (v === 'ahead') return ahOpen(l);
+  if (v === 'journey' && l) { jTab = l; store.set('jtab', l); moKey = ''; } else if (l) lnOpen(l);
+  go(v);
+}
+// A notification on a phone opens Folio at /#/inbox/<id>: that note opens as if it were clicked in the inbox, and
+// a note that only says something (or one cleared since) opens the inbox itself.
+function noteFromHash() {
+  const m = /^#\/inbox(?:\/([0-9a-f]{1,32}))?/.exec(location.hash); if (!m || !S) return;
+  history.replaceState(null, '', location.pathname + location.search);
+  const n = m[1] && S.inbox?.events.find(x => x.id === m[1]);
+  if (n && (n.symbol || n.go)) openNote(n); else toggleInbox(true);
+}
+addEventListener('hashchange', noteFromHash);
 $('inSet').onclick = () => { $('inForm').hidden = !$('inForm').hidden; $('inSet').setAttribute('aria-pressed', !$('inForm').hidden); };
 $('inClear').onclick = async () => { try { const s = await post('/api/inbox', { clear: true, seen: true }); S.inbox = s.inbox; renderInbox(); } catch (err) { toast(err.message, true); } };
 $('inForm').onsubmit = e => e.preventDefault();
@@ -6256,15 +6279,21 @@ function devRender() {
   const el = $('lkDev'), d = DV;
   if (!d) return put(el, '<p class="note">Loading…</p>');
   if (d.error) return put(el, `<p class="note">${esc(d.error)}</p>`);
-  if (!d.me.here) return put(el, `<p class="dv-me">This is <b>${esc(d.me.name)}</b>, paired ${day(d.me.added)}${d.me.look ? '. It can look but not change anything' : ''}.</p><button class="mini" type="button" data-dv="unpair">Unpair this device</button>`);
+  if (!d.me.here) return put(el, `<p class="dv-me">This is <b>${esc(d.me.name)}</b>, paired ${day(d.me.added)}${d.me.look ? '. It can look but not change anything' : ''}.</p>`
+    + `<div class="dv-tell"><span>Notifications here</span>${dvTell(d.me, 'me')}</div><p class="note">${/Folio(Android|iOS)\b/.test(navigator.userAgent)
+      ? 'This app shows them, from the inbox: <i>Price alerts</i> are the alerts you set, <i>Everything</i> is all Folio notices. If none arrive, check that Folio may send notifications in the phone’s settings.' + (/FolioiOS/.test(navigator.userAgent) ? ' iOS decides when the app may look while it is closed, so a note can come late; opening Folio brings it at once.' : '')
+      : 'The Folio app shows them on this device, from the inbox: <i>Price alerts</i> are the alerts you set, <i>Everything</i> is all Folio notices. A web browser does not show them.'}</p>`
+    + '<button class="mini" type="button" data-dv="unpair">Unpair this device</button>');
   if (!d.open) return put(el, '<p class="note">Folio here answers this computer only, so no other device can open it.</p>');
   const via = d.via ? `<p class="note">Devices pair with the Folio on <b>${esc(d.via)}</b>, which this one follows, so they open the ledger you record in.</p>` : '';
   const rows = d.devices.map(x => `<li><div><b>${esc(x.name)}</b><small>Paired ${day(x.added)} · seen ${dvAgo(x.seen)}</small></div>`
     + `<button class="mini" type="button" data-dv="look" data-id="${x.id}" aria-pressed="${!!x.look}" title="It can look, but not record or change anything">Look only</button>`
-    + `<button class="mini" type="button" data-dv="drop" data-id="${x.id}" aria-label="Remove ${esc(x.name)}">Remove</button></li>`).join('');
+    + `<button class="mini" type="button" data-dv="drop" data-id="${x.id}" aria-label="Remove ${esc(x.name)}">Remove</button>`
+    + `<div class="dv-tell"><span>Notifications</span>${dvTell(x, x.id)}</div></li>`).join('');
   const c = d.code, a = d.addresses[Math.min(dvWhere, d.addresses.length - 1)], url = a && `http://${a.host}:${d.port}`;
   const left = c && Math.max(1, Math.ceil((c.until - Date.now() / 1000) / 60));
   put(el, via + (rows ? `<ul class="dv-list">${rows}</ul>` : '<p class="note">No other device can open Folio until you pair it.</p>')
+    + (rows ? '<p class="note dv-what">A phone with the Folio app shows notifications from the inbox: <i>Price alerts</i> are the alerts you set, <i>Everything</i> is all Folio notices.</p>' : '')
     + (!c ? `<button class="btn ghost" type="button" data-dv="code">${ic('plus')}Pair a device</button>`
       : `<div class="dv-pair">${url ? `<div class="dv-qr" role="img" aria-label="QR code that opens Folio with the code filled in">${qrSvg(`${url}/pair?c=${c.code}`)}</div>` : ''}`
         + `<div class="dv-code" aria-label="Pairing code ${c.code.split('').join(' ')}">${c.code.slice(0, 3)} ${c.code.slice(3)}</div>`
@@ -6274,6 +6303,8 @@ function devRender() {
         + `${d.lan_blocked ? ' Its Tailscale exit node keeps the local network out, so only Tailscale works.' : ''}</p>`
         + '<button class="mini" type="button" data-dv="cancel">Cancel</button></div>'));
 }
+const DV_TELL = [['off', 'Off'], ['alerts', 'Price alerts'], ['all', 'Everything']];
+const dvTell = (x, id) => `<div class="tabs sm" role="group" aria-label="Notifications on ${esc(x.name)}">${DV_TELL.map(([k, t]) => `<button type="button" data-dv="notify" data-id="${id}" data-n="${k}" aria-pressed="${(x.notify || 'alerts') === k}">${t}</button>`).join('')}</div>`;
 function devWatch() {  // while a code is out, look for the device that uses it
   clearTimeout(dvPoll);
   if (!DV?.code || $('look').hidden) return;
@@ -6292,6 +6323,8 @@ $('lkDev').onclick = async e => {
     if (k === 'code') DV = await post('/api/devices/code', {});
     if (k === 'cancel') DV = await del('/api/devices/code');
     if (k === 'look') DV = await post('/api/devices/' + id, { look: b.getAttribute('aria-pressed') !== 'true' }, 'PUT');
+    if (k === 'notify' && id === 'me') DV = { ...DV, ...await post('/api/devices/me', { notify: b.dataset.n }, 'PUT') };
+    else if (k === 'notify') DV = await post('/api/devices/' + id, { notify: b.dataset.n }, 'PUT');
     if (k === 'drop') {
       const name = DV.devices.find(x => x.id === id)?.name || 'this device';
       if (!await ask(`Remove ${name}?`, 'It will not open Folio again until it is paired with a new code.')) return;

@@ -32,7 +32,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
             self.main.follow(state) { self.server.start() }
             if case .failed(let why) = state { self.driver?.failed(why) }
         }
-        notifier.onOpen = { [weak self] in self?.showMain() }
+        notifier.onOpen = { [weak self] link in
+            self?.showMain()
+            if let link { self?.main.openNote(link) }  // the note opens as if clicked in the inbox
+        }
         notifier.start()
 
         // Asked to stop from outside (an update being installed, a logout): quit properly, so the server is stopped too.

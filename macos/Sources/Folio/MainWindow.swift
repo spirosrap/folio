@@ -176,6 +176,12 @@ final class MainWindow: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDe
         web.evaluateJavaScript("document.querySelector('#views button[data-view=\"\(name)\"]')?.click()", completionHandler: nil)
     }
 
+    /// Opens one of the inbox's notes ("#/inbox/<id>"): the page acts on it as if it were clicked in the inbox.
+    func openNote(_ link: String) {
+        guard Notifier.isNote(link) else { return }
+        web.evaluateJavaScript("location.hash = '\(link)'", completionHandler: nil)
+    }
+
     func openSettings() {
         web.evaluateJavaScript("typeof toggleLook === 'function' && toggleLook(true)", completionHandler: nil)
     }

@@ -2,11 +2,15 @@
 # Folio's server announces a price alert by running notify-send, as on Linux.
 # In the Mac app this file answers to that name: it leaves the title and the
 # text in a folder the app watches, and the app shows them as a notification.
+# A hint string:x-folio-link:#/inbox/<id> is the note the notification opens.
 [ -n "${FOLIO_NOTICES:-}" ] && [ -d "$FOLIO_NOTICES" ] || exit 0
 
+link=""
 while [ $# -gt 0 ]; do
     case "$1" in
-        -a|-i|-u|-t|-c|-h|-r|-A|-n) [ $# -ge 2 ] && shift 2 || shift ;;  # options that take a value
+        -h) case "${2:-}" in string:x-folio-link:*) link="${2#string:x-folio-link:}" ;; esac
+            [ $# -ge 2 ] && shift 2 || shift ;;
+        -a|-i|-u|-t|-c|-r|-A|-n) [ $# -ge 2 ] && shift 2 || shift ;;  # options that take a value
         --) shift; break ;;
         -*) shift ;;
         *) break ;;
@@ -15,4 +19,4 @@ done
 [ $# -gt 0 ] || exit 0
 
 name="$FOLIO_NOTICES/$(date +%s)-$$"
-printf '%s\n%s\n' "$1" "${2:-}" > "$name.part" && mv "$name.part" "$name.notice"
+printf '%s\n%s\n%s\n' "$1" "$(printf '%s' "${2:-}" | tr '\n' ' ')" "$link" > "$name.part" && mv "$name.part" "$name.notice"
