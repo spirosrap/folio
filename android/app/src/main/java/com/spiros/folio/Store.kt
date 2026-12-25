@@ -19,7 +19,7 @@ class Store(context: Context) {
 
     fun pairedWith(base: String, pairing: Api.Pairing) = p.edit {
         putString("base", base); putString("token", pairing.token); putString("cookie", pairing.cookie); putBoolean("unpaired", false)
-        if (base != this@Store.base) { remove("glance"); remove("glanceAt") }
+        if (base != this@Store.base) { remove("glance"); remove("glanceAt"); remove("since"); remove("shown") }
     }
 
     fun forget() = p.edit { remove("token"); putBoolean("unpaired", true) }
@@ -30,6 +30,21 @@ class Store(context: Context) {
 
     /** When the last figures were fetched, in seconds. */
     val glanceAt: Long get() = p.getLong("glanceAt", 0)
+
+    /** Where to ask for notes from next: the newest one seen. Unset until the first look. */
+    var since: Long?
+        get() = p.getLong("since", -1).takeIf { it >= 0 }
+        set(v) = p.edit { if (v == null) remove("since") else putLong("since", v) }
+
+    /** The notes already shown, newest last, so that none shows twice. */
+    var shown: List<String>
+        get() = (p.getString("shown", "") ?: "").split(',').filter { it.isNotEmpty() }
+        set(v) = p.edit { putString("shown", v.takeLast(60).joinToString(",")) }
+
+    /** Whether the app has asked to show notifications (asked once; after that it's the phone's setting). */
+    var askedToNotify: Boolean
+        get() = p.getBoolean("askedToNotify", false)
+        set(v) = p.edit { putBoolean("askedToNotify", v) }
 
     /** Why the last fetch failed, for the widget; empty when it worked. */
     var trouble: String

@@ -1,8 +1,8 @@
 # Folio for Android
 
-[Folio](https://github.com/spirosrap/folio) in an app of its own: the page from the computer Folio runs on, in a window without a browser around it, paired once with a code, and a home-screen widget with your total and today's change.
+[Folio](https://github.com/spirosrap/folio) in an app of its own: the page from the computer Folio runs on, in a window without a browser around it, paired once with a code, a home-screen widget with your total and today's change, and Folio's notes as notifications.
 
-Folio itself is unchanged and keeps running on your computer. The app needs Folio 18.1 or newer there.
+Folio itself is unchanged and keeps running on your computer. The app needs Folio 18.1 or newer there, and 19.0 or newer for notifications.
 
 ## Pairing
 
@@ -15,6 +15,10 @@ The phone has to reach the computer: on the same network, or with [Tailscale](ht
 ## Widget
 
 Long-press the home screen, choose **Widgets**, then **Folio**. It shows the total, today's change, and the time of the figures; make it taller to see the three largest holdings with their day's change. It refreshes every 15 minutes (Android's shortest interval), and whenever the app is opened. A ⚠ beside the time means the last refresh could not reach Folio.
+
+## Notifications
+
+What Folio's inbox notes reaches the phone as a notification: with Folio 19.0, each paired device is set in Folio's Settings to **Off**, **Price alerts** (the alerts you set, the starting choice) or **Everything** (every note in the inbox: a sharp move, the day's close, the morning lesson). The phone's own choice is also in the page's Settings, when opened in the app. Price alerts have a channel of their own (**Price alerts**, with sound) and the rest arrive on **Noticed for you**, so either can be silenced in Android's settings. The app asks once whether it may show notifications. It looks every 15 minutes, with the widget, and whenever it is opened. Tapping a notification opens Folio at that note, and a note read in Folio's inbox, on any device, is taken back from the phone at the next look.
 
 ## Build
 

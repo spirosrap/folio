@@ -22,8 +22,9 @@ object Api {
         return Pairing(token, o.optString("cookie", "folio_${Links.PORT}"))
     }
 
-    fun glance(base: String, token: String): Glance {
-        val (status, text) = call("GET", "$base/api/glance", token, null)
+    /** The figures, and the notes from `since` on (none on a first look, which has no `since`). */
+    fun glance(base: String, token: String, since: Long? = null): Glance {
+        val (status, text) = call("GET", "$base/api/glance" + (since?.let { "?since=$it" } ?: ""), token, null)
         if (status == 401) throw Unpaired()
         if (status != 200) throw IOException("Folio answered $status.")
         return Glance.parse(text)

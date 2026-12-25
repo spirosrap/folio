@@ -5,7 +5,7 @@ import org.junit.Test
 
 class WordsTest {
     @Test fun amountsAsFolioWritesThem() {
-        assertEquals("$2,228", Words.money(2228.41))
+        assertEquals("$1,235", Words.money(1234.56))
         assertEquals("$6.88", Words.money(6.88))
         assertEquals("−$61.75", Words.money(-61.75))
         assertEquals("+$6.88", Words.signed(6.884))
@@ -16,11 +16,11 @@ class WordsTest {
     }
 
     @Test fun theGlanceRoundTrips() {
-        val json = """{"version":"18.1","total":2228.41,"dayChange":6.88,"dayPct":0.31,"cash":0,"invested":2228.41,"pl":-87.46,"market":"open","asOf":1797859100,
-            "holdings":[{"symbol":"VUAA.DE","value":660.36,"dayPct":0.8},{"symbol":"TSLA","value":565.1,"dayPct":0}]}"""
+        val json = """{"version":"18.1","total":1234.56,"dayChange":6.88,"dayPct":0.31,"cash":0,"invested":1234.56,"pl":-21.5,"market":"open","asOf":1797859100,
+            "holdings":[{"symbol":"AAA.DE","value":660.36,"dayPct":0.8},{"symbol":"BBB","value":565.1,"dayPct":0}]}"""
         val g = Glance.parse(json)
         assertEquals(2, g.holdings.size)
-        assertEquals("VUAA.DE", g.holdings[0].symbol)
+        assertEquals("AAA.DE", g.holdings[0].symbol)
         assertEquals("+$6.88 (+0.31%) today", Words.today(g))
         assertEquals(g, Glance.parse(g.toJson()))
     }

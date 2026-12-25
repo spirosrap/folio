@@ -12,7 +12,7 @@ import androidx.work.Worker
 import androidx.work.WorkerParameters
 import java.util.concurrent.TimeUnit
 
-/** Fetches Folio's figures for the widget and the offline screen. */
+/** Fetches Folio's figures for the widget and the offline screen, and the notes Folio has for this phone. */
 class RefreshWorker(context: Context, params: WorkerParameters) : Worker(context, params) {
     override fun doWork(): Result {
         refresh(applicationContext)
@@ -43,7 +43,11 @@ class RefreshWorker(context: Context, params: WorkerParameters) : Worker(context
             val base = store.base
             val token = store.token
             val got = if (base == null || token == null) null else try {
-                Api.glance(base, token).also { store.glance = it; store.trouble = "" }
+                Api.glance(base, token, store.since).also {
+                    store.glance = it; store.trouble = ""
+                    Notes.deliver(context, it, store)
+                    store.since = Inbox.nextSince(store.since, it)
+                }
             } catch (e: Api.Unpaired) {
                 store.forget(); null
             } catch (e: Exception) {

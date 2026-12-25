@@ -10,7 +10,13 @@ import kotlin.math.abs
 
 data class Holding(val symbol: String, val value: Double, val dayPct: Double)
 
-/** The few figures Folio's /api/glance gives for the widget and the offline screen. */
+/** A line from Folio's inbox, for a notification. `link` opens it in Folio: "#/inbox/<id>". */
+data class Note(val id: String, val t: Long, val kind: String, val title: String, val body: String, val link: String)
+
+/**
+ * The few figures Folio's /api/glance gives for the widget and the offline screen, and the inbox's notes for this
+ * phone since it last asked (from Folio 19.0). `now` is Folio's clock; `seen` is when its inbox was last opened.
+ */
 data class Glance(
     val total: Double,
     val dayChange: Double,
@@ -19,6 +25,10 @@ data class Glance(
     val market: String,
     val asOf: Long,
     val holdings: List<Holding>,
+    val now: Long = 0,
+    val seen: Long = 0,
+    val notify: String = "alerts",
+    val notes: List<Note> = emptyList(),
 ) {
     fun toJson(): String = JSONObject()
         .put("total", total).put("dayChange", dayChange).put("dayPct", dayPct).put("pl", pl)
@@ -30,6 +40,7 @@ data class Glance(
         fun parse(json: String): Glance {
             val o = JSONObject(json)
             val hs = o.optJSONArray("holdings") ?: JSONArray()
+            val ns = o.optJSONArray("notes") ?: JSONArray()
             return Glance(
                 total = o.getDouble("total"),
                 dayChange = o.optDouble("dayChange", 0.0),
@@ -39,6 +50,15 @@ data class Glance(
                 asOf = o.optLong("asOf", 0),
                 holdings = (0 until hs.length()).map { i ->
                     hs.getJSONObject(i).let { Holding(it.getString("symbol"), it.optDouble("value", 0.0), it.optDouble("dayPct", 0.0)) }
+                },
+                now = o.optLong("now", 0),
+                seen = o.optLong("seen", 0),
+                notify = o.optString("notify", "alerts"),
+                notes = (0 until ns.length()).mapNotNull { i ->
+                    val n = ns.getJSONObject(i)
+                    val id = n.optString("id")
+                    if (!Inbox.ID.matches(id)) null  // it ends up in a link the page opens: nothing but Folio's own ids
+                    else Note(id, n.optLong("t"), n.optString("kind"), n.optString("title"), if (n.isNull("body")) "" else n.optString("body"), "#/inbox/$id")
                 },
             )
         }

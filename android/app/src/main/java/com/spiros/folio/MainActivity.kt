@@ -1,5 +1,6 @@
 package com.spiros.folio
 
+import android.Manifest
 import android.app.DownloadManager
 import android.content.Intent
 import android.graphics.Typeface
@@ -78,6 +79,9 @@ class MainActivity : ComponentActivity() {
     private val pick = registerForActivityResult(ActivityResultContracts.GetMultipleContents()) { uris ->
         files?.onReceiveValue(uris.toTypedArray()); files = null
     }
+    private val askToNotify = registerForActivityResult(ActivityResultContracts.RequestPermission()) { allowed ->
+        if (allowed) RefreshWorker.now(this)
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -102,14 +106,16 @@ class MainActivity : ComponentActivity() {
         val link = linkIn(intent)
         when {
             link != null -> showPair(null, link)
-            store.paired -> openFolio()
+            store.paired -> openFolio(noteIn(intent))
             else -> showPair(if (store.unpaired) "This phone was unpaired in Folio. Pair it again to open Folio." else null)
         }
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        linkIn(intent)?.let { showPair(null, it) }
+        setIntent(intent)
+        linkIn(intent)?.let { return showPair(null, it) }
+        noteIn(intent)?.let { if (store.paired) openNote(it) }
     }
 
     override fun onResume() {
@@ -119,9 +125,31 @@ class MainActivity : ComponentActivity() {
 
     private fun linkIn(intent: Intent?): PairLink? = intent?.data?.let { Links.parse(it.toString()) }
 
+    /** The note a notification opens: "#/inbox/<id>", nothing else. */
+    private fun noteIn(intent: Intent?): String? =
+        intent?.getStringExtra(NOTE)?.takeIf { Regex("#/inbox/[0-9a-f]{1,32}").matches(it) }
+
+    /** Opens a note in the page already open, or opens Folio at it. */
+    private fun openNote(link: String) {
+        val w = web
+        val base = store.base ?: return
+        if (w != null && w.visibility == View.VISIBLE && w.url?.startsWith("$base/") == true && !isPairPage(w.title)) {
+            w.evaluateJavascript("location.hash = '$link'", null)
+        } else {
+            openFolio(link)
+        }
+    }
+
+    /** Asks once whether Folio may show notifications. After that it's the phone's own setting. */
+    private fun askToNotifyOnce() {
+        if (Build.VERSION.SDK_INT < 33 || store.askedToNotify || Notes.allowed(this)) return
+        store.askedToNotify = true
+        askToNotify.launch(Manifest.permission.POST_NOTIFICATIONS)
+    }
+
     // ---------- Folio itself ----------
 
-    private fun openFolio() {
+    private fun openFolio(note: String? = null) {
         val base = store.base ?: return showPair(null)
         val cookies = CookieManager.getInstance()
         cookies.setAcceptCookie(true)
@@ -129,8 +157,9 @@ class MainActivity : ComponentActivity() {
         cookies.flush()
         val w = web ?: buildWeb().also { web = it; root.addView(it, 0, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT)) }
         show(w)
-        w.loadUrl("$base/")
+        w.loadUrl("$base/" + (note ?: ""))
         RefreshWorker.now(this)
+        askToNotifyOnce()
     }
 
     private fun buildWeb() = WebView(this).apply {
@@ -393,4 +422,9 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun toast(s: String) = Toast.makeText(this, s, Toast.LENGTH_SHORT).show()
+
+    companion object {
+        /** The extra a notification puts its note's link in. */
+        const val NOTE = "note"
+    }
 }

@@ -3,6 +3,8 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- the notes Folio has for this phone: asked for once, and only shown as the phone allows -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <!-- Folio is plain HTTP on a tailnet name or a local address. The phone's secret is not backed up. -->
     <application
