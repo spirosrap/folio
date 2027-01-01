@@ -343,7 +343,7 @@ dialog p { margin: 0 0 16px; color: var(--text-2); font-size: 14px; }
 
 /* ---- layout: one column on phones, two on a half-screen window, three on a full 1440p monitor ---- */
 main { grid-template-columns: minmax(0, 1fr); grid-template-areas: "top" "strip" "sum" "chart" "hold" "rail" "news"; }
-header { grid-area: top; } .strip { grid-area: strip; } .summary { grid-area: sum; } #chartCard { grid-area: chart; }
+.top { grid-area: top; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; min-width: 0; } .strip { grid-area: strip; } .summary { grid-area: sum; } #chartCard { grid-area: chart; }
 #holdCard { grid-area: hold; } .mid { grid-area: news; } .rail { grid-area: rail; }
 .mid { display: grid; gap: 16px; align-content: start; min-width: 0; }
 .summary { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 16px 36px; min-width: 0; }
@@ -383,6 +383,7 @@ th.w, td.w { display: none; }
   main { height: 100vh; box-sizing: border-box; align-items: stretch; grid-template-rows: auto auto auto minmax(auto, 1fr) auto; }
   #chartCard { display: flex; flex-direction: column; }
   .chart-body { flex: 1 0 auto; min-height: 0; grid-template-rows: minmax(250px, 1fr) auto; }
+  main:has(#offDay:not([hidden])) .chart-body { grid-template-rows: minmax(200px, 1fr) auto; }  /* on an off day the band takes that height from the chart */
   td { padding-top: 10px; padding-bottom: 10px; }
   #rows .pr { display: block; } #rows .mv { display: inline-block; } #rows .mv + .mv { margin-left: 10px; }
   .about { -webkit-line-clamp: 1; }
@@ -398,6 +399,15 @@ th.w, td.w { display: none; }
 }
 
 .strip { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 12px; }
+/* a day that isn't an ordinary trading day: said at the top of every page, all day, with the next market day */
+.offday { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; padding: 10px 14px; border-radius: 12px; font-size: 14px; line-height: 1.4;
+  background: color-mix(in srgb, var(--accent) 9%, var(--surface)); border: 1px solid color-mix(in srgb, var(--accent) 28%, transparent); }
+.offday[hidden] { display: none; }
+.offday > .ic { color: var(--accent); flex: none; }
+.offday .od-what { font-weight: 650; }
+.offday > span { min-width: 0; } .offday .od-next { color: var(--text-2); } .offday .od-next b { color: var(--text); font-weight: 600; }
+.offday .od-in { margin-left: auto; color: var(--text-3); white-space: nowrap; }
+@media (max-width: 560px) { .offday { font-size: 13px; } .offday .od-in { margin-left: 0; } }
 .ix { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 10px 14px; display: flex; align-items: center; gap: 12px; min-width: 0; text-align: left; box-shadow: var(--shadow); }
 .ix:hover { border-color: var(--line-2); }
 .ix[aria-pressed="true"] { border-color: var(--accent); }
@@ -1876,6 +1886,7 @@ body[data-mood="down"] #wall::before { --mood: color-mix(in srgb, var(--down) 14
 </head>
 <body>
 <main>
+  <div class="top">
   <header>
     <h1><img src="/icon.svg" alt="">Folio<small class="vno num" id="vno" title="The version of Folio that is running"></small></h1>
     <nav class="tabs views" id="views" aria-label="Pages"><button data-view="overview" title="Your portfolio (O)">Overview</button><button data-view="journey" title="Your investment from the first day (J)">Journey</button><button data-view="next" title="What to buy next, and how much (X)">Next</button><button data-view="rules" title="Every rule you set, read together: where you stand, where two disagree, and the ways back (U)">Rules</button><button data-view="inside" title="The business behind each thing you own (I)">Inside</button><button data-view="worth" title="What each price needs the business to earn, for the return you want (V)">Worth</button><button data-view="reasons" title="Why you own each thing, and whether it still holds (R)">Reasons</button><button data-view="ahead" title="Where the prices of bets put your holdings, from a week to two years ahead (Y)">Ahead</button><button data-view="markets" title="Markets around the world (W)">Markets</button><button data-view="analysis" title="Risk, spread and sectors (A)">Analysis</button><button data-view="plan" title="A goal and a target mix (P)">Plan</button><button data-view="lab" title="What if you had bought something else (L)">Lab</button><button data-view="learn" title="Learn as you go, from your own holdings (E)">Learn</button></nav>
@@ -1889,6 +1900,8 @@ body[data-mood="down"] #wall::before { --mood: color-mix(in srgb, var(--down) 14
     <button class="btn ghost icon hide-s" id="helpBtn" title="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts" data-ic="help"></button>
     <button class="btn" id="tradeBtn" title="Record a trade (T)" data-ic="plus">Trade</button>
   </header>
+  <div class="offday num" id="offDay" role="status" hidden></div>
+  </div>
 
   <section class="strip num" id="strip" aria-label="Markets"></section>
 
@@ -3000,6 +3013,43 @@ function offWhen(off, n = Infinity) {
 }
 const offText = off => [off.line, ...offWhen(off)].join(' · ');
 
+// The band at the top of every page on such a day: what today is, and the next market day with each exchange's opening.
+// "Markets closed · New Year's Day   Next market day: Monday, January 4 · Xetra opens 10:00 · New York 16:30   in 2 days 15 h"
+function offDayH(days, now = Date.now() / 1000) {
+  const off = days?.off; if (!off) return '';
+  const ms = days.markets || [], shut = ms.filter(m => m.today === 'shut'), short = ms.filter(m => m.today === 'short'), usual = ms.filter(m => m.today === 'usual');
+  const hm = t => new Date(t * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  const dk = t => new Date(t * 1000).toDateString(), today = new Date(now * 1000).toDateString();
+  const dayName = t => dk(t) === today ? 'today' : dk(t) === new Date((now + 86400) * 1000).toDateString() ? 'tomorrow, ' + new Date(t * 1000).toLocaleDateString([], { weekday: 'long' })
+    : new Date(t * 1000).toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' });
+  const why = w => w === 'the weekend' ? 'weekend' : esc(w), one = xs => xs.length && xs.every(m => m.why === xs[0].why);
+  const span = s => s < 3600 ? `${Math.max(1, Math.round(s / 60))} min` : s < 86400 ? `${Math.floor(s / 3600)} h ${Math.floor(s % 3600 / 60)} min` : `${Math.floor(s / 86400)} day${s >= 172800 ? 's' : ''} ${Math.floor(s % 86400 / 3600)} h`;
+  const isOn = m => m.opens <= now && now < m.closes, later = m => !isOn(m) && dk(m.opens) !== today;
+  // shut today, or a short day already over: these wait for their next market day, the first to open first
+  const waiting = ms.filter(m => (m.today === 'shut' || (m.today === 'short' && later(m))) && m.opens > now).sort((a, b) => a.opens - b.opens);
+  const shortToday = short.filter(m => !waiting.includes(m)), parts = [];
+  let what, count = '';
+  if (shut.length === ms.length) what = `Markets closed · ${one(shut) ? why(shut[0].why) : shut.map(m => `${esc(m.name)} ${why(m.why)}`).join(', ')}`;
+  else if (shut.length) what = `${esc(words(shut.map(m => m.name)))} closed today · ${one(shut) ? why(shut[0].why) : shut.map(m => why(m.why)).join(', ')}`;
+  else what = short.map(m => shortToday.includes(m) ? `${esc(m.name)} closes early today, at ${hm(m.closes)}` : `${esc(m.name)} closed early today`).join(' · ') + ` · ${esc(short[0].why)}`;
+  if (waiting.length) {
+    const first = waiting[0], lone = ms.length === 1 || waiting.length === 1;
+    parts.push(`Next market day${lone && ms.length > 1 ? ` for ${esc(first.name)}` : ''}: <b>${dayName(first.opens)}</b> · ` + waiting.map((m, i) =>
+      `${lone ? 'opens' : esc(m.name) + (i ? '' : ' opens')} ${i && dk(m.opens) !== dk(first.opens) ? dayName(m.opens) + ', ' : ''}${hm(m.opens)}`).join(' · '));
+    count = `${lone && ms.length > 1 ? esc(first.name) + ' ' : ''}opens in ${span(first.opens - now)}`;
+  } else if (shortToday.length === 1 && shortToday[0].after) {  // a short day still running: when it is over, and the next market day after it
+    const m = shortToday[0];
+    parts.push(`Next market day${ms.length > 1 ? ` for ${esc(m.name)}` : ''}: <b>${dayName(m.after)}</b> · opens ${hm(m.after)}`);
+    count = isOn(m) ? `closes in ${span(m.closes - now)}` : `opens in ${span(m.opens - now)}, until ${hm(m.closes)}`;
+  }
+  if (shut.length) {  // what still trades today
+    for (const m of shortToday) parts.push(`${esc(m.name)} closes early today${isOn(m) ? `, at ${hm(m.closes)}` : `: ${hm(m.opens)} to ${hm(m.closes)}`}`);
+    const as = usual.filter(m => dk(m.opens) === today || isOn(m));
+    if (as.length) parts.push(`${esc(words(as.map(m => m.name)))} ${as.length > 1 ? 'trade' : 'trades'} as usual today, ${as.map(m => `${hm(m.opens)} to ${hm(m.closes)}`).join(', ')}`);
+  }
+  return `${ic('moon', 16)}<span class="od-what">${what}</span>${parts.length ? `<span class="od-next">${parts.join(' · ')}</span>` : ''}${count ? `<span class="od-in">${count}</span>` : ''}`;
+}
+
 function render() {
   if (cur === 'EUR' && !euroLoading && Date.now() >= euroRefresh) loadEuroHistory();
   assignColors();
@@ -3021,6 +3071,7 @@ function render() {
   const off = S.days?.off, shutNow = off && S.market === 'closed';  // nothing of yours trades, and today isn't an ordinary day
   const mk = shutNow ? esc(off.line) : early.length ? `${early.length > 1 ? many(early.length, 'holding') : label(early[0].symbol)} trading` : { open: 'Market open', pre: 'Pre-market', post: 'After hours', closed: 'Market closed' }[S.market], ck = shutNow ? esc(offWhen(off, 1)[0] || '') : clockText();
   $('market').innerHTML = `<i class="dot ${live ? 'live' : S.market}"></i><span>${live ? 'Live · ' : ''}${mk}${ck ? `<span class="more"> · ${early.length && !shutNow ? 'US ' : ''}${ck}</span>` : ''}</span>`;
+  const od = offDayH(S.days), odEl = $('offDay'); odEl.hidden = !od; if (odEl._h !== od) { odEl.innerHTML = od; odEl._h = od; }  // render runs before put() exists
   $('market').title = [S.asOf ? 'Last trade in your holdings: ' + new Date(S.asOf * 1000).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '', off ? offText(off) : ''].filter(Boolean).join('\n');
 
   const booked = S.realized + S.dividends, pk = I?.peak;
@@ -6510,7 +6561,8 @@ function wallClock() {
 function renderWall(light) {
   if (!wallOn || !S) return;
   wallClock();
-  const moved = S.dayChange, mk = { open: 'Market open', pre: 'Pre-market', post: 'After hours', closed: 'Market closed' }[S.market], ck = clockText();
+  const moved = S.dayChange, wOff = S.days?.off && S.market === 'closed' ? S.days.off : null;
+  const mk = wOff ? esc(wOff.line) : { open: 'Market open', pre: 'Pre-market', post: 'After hours', closed: 'Market closed' }[S.market], ck = wOff ? esc(offWhen(wOff).join(' · ')) : clockText();
   put($('wallMk'), `<i class="dot ${live ? 'live' : S.market}"></i><span>${live ? 'Live · ' : ''}${mk}${ck ? ' · ' + ck : ''}</span>`);
   $('wallTotal').textContent = usd(S.total);
   const chg = (c, p, l) => `<span class="delta ${cls(c)}"><span class="${cls(c)}">${arrow(c)} <span class="pv">${sgn(c)}</span> (${pct(p)})</span><small>${l}</small></span>`;
