@@ -619,8 +619,8 @@ button.search:hover { border-color: var(--line-2); color: var(--text-2); }
 .wr .v span { font-size: 13px; }
 .wl .flat { padding: 8px; font-size: 13px; }
 /* who is trading: a day on one line per exchange */
-.wc { display: grid; gap: 9px; font-size: 13px; flex: 1; align-content: space-around; }
-.wc .r { display: grid; grid-template-columns: 84px minmax(0, 1fr) minmax(150px, auto); gap: 14px; align-items: center; }
+.wc { display: grid; grid-template-columns: 84px minmax(0, 1fr) minmax(150px, auto); gap: 9px 14px; font-size: 13px; flex: 1; align-content: space-around; }
+.wc .r { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; align-items: center; }  /* one set of columns, so the days line up whatever each status says */
 .wc .r > b { font-weight: 500; color: var(--text-2); white-space: nowrap; }
 .wc .r.open > b { color: var(--text); font-weight: 600; }
 .wc .tl { position: relative; height: 12px; border-radius: 6px; background: var(--surface-2); }
@@ -663,7 +663,7 @@ button.search:hover { border-color: var(--line-2); color: var(--text-2); }
 }
 @media (max-width: 560px) {
   .wr { grid-template-columns: minmax(0, 1fr) auto; } .wr .k { display: none; }
-  .wc .r { grid-template-columns: 70px minmax(0, 1fr); } .wc .stt { grid-column: 1 / -1; text-align: left; margin-top: -6px; } .wc .hrs { display: none; }
+  .wc { grid-template-columns: 70px minmax(0, 1fr); } .wc .stt { grid-column: 1 / -1; text-align: left; margin-top: -6px; } .wc .hrs { display: none; }
   .mov { grid-template-columns: 56px minmax(0, 1fr) 72px 72px; } .mov .vol { display: none; }
 }
 
@@ -1942,7 +1942,7 @@ body[data-mood="down"] #wall::before { --mood: color-mix(in srgb, var(--down) 14
     </section>
     <section class="card" id="calCard">
       <h2>Coming up</h2>
-      <ul class="acts num" id="cal"><li class="flat">Earnings reports and dividend payments for your stocks appear here.</li></ul>
+      <ul class="acts num" id="cal"><li class="flat">Earnings reports, dividend payments and market holidays for your stocks appear here.</li></ul>
     </section>
     <section class="card" id="newsCard">
       <div class="ch"><h2>News on your stocks</h2><div class="tabs sm" id="newsTabs" role="group" aria-label="Show news for" hidden></div></div>
@@ -2470,6 +2470,7 @@ body[data-mood="down"] #wall::before { --mood: color-mix(in srgb, var(--down) 14
           <p class="nx-why num" id="nxWhy"></p>
           <div class="alloc" id="nxBar"></div>
           <div class="nx-parts num" id="nxParts"></div>
+          <p class="hint num" id="nxDays" hidden></p>
           <select id="nxAdd" aria-label="Add something else to the split" hidden></select>
           <div class="err" id="nxErr" role="alert"></div>
         </div>
@@ -2656,6 +2657,7 @@ body[data-mood="down"] #wall::before { --mood: color-mix(in srgb, var(--down) 14
     <label><input type="checkbox" data-n="reasons">A company’s new accounts are in, or one of your checks on a holding changes</label>
     <label><input type="checkbox" data-n="ahead">The bets on a holding price a clearly wider or narrower month than a week before</label>
     <label><input type="checkbox" data-n="rules">A bet you keep on purpose leaves its range or comes back, or two of your rules begin to disagree</label>
+    <label><input type="checkbox" data-n="days">A market you trade on is closed for a holiday or the weekend, closes early, or is closed tomorrow</label>
     <label><input type="checkbox" data-n="desktop">Also show these as desktop notifications</label>
     <p class="note" id="inElse"></p>
   </form>
@@ -2983,10 +2985,20 @@ function totalReturnTile() {
 function clockText() {
   const c = S.clock || {}, now = Date.now() / 1000;
   const span = s => s < 3600 ? `${Math.max(1, Math.round(s / 60))} min` : `${Math.floor(s / 3600)} h ${Math.floor(s % 3600 / 60)} min`;
-  if (c.closes > now) return `closes in ${span(c.closes - now)}`;
+  if (c.closes > now) return `closes ${c.short ? 'early, ' : ''}in ${span(c.closes - now)}`;
   if (!(c.opens > now)) return '';
   return c.opens - now < 8 * 3600 ? `opens in ${span(c.opens - now)}` : `opens ${new Date(c.opens * 1000).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' })}`;
 }
+
+// A day that isn't an ordinary trading day on an exchange behind your holdings (the server's `off`): its line, and when
+// each opens again or closes, on your clock. "Closed for New Year's Day · Xetra opens Mon 10:00 · New York 16:30"
+function offWhen(off, n = Infinity) {
+  let last = '';
+  return off.next.slice(0, n).map(x => { const d = new Date(x.t * 1000), k = d.toDateString(), today = k === new Date().toDateString();
+    const w = today || k === last ? '' : d.toLocaleDateString([], { weekday: 'short' }) + ' '; last = k;
+    return `${x.say} ${w}${d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`; });
+}
+const offText = off => [off.line, ...offWhen(off)].join(' · ');
 
 function render() {
   if (cur === 'EUR' && !euroLoading && Date.now() >= euroRefresh) loadEuroHistory();
@@ -3006,9 +3018,10 @@ function render() {
   $('day').innerHTML = (S.ext === 'pre' ? '' : chg(S.dayChange, S.dayPct, 'today'))
     + (S.ext ? chg(S.extChange, S.extPct, S.ext === 'pre' ? 'pre-market' : 'after hours') : '');
   const early = S.market === 'open' && S.clock?.opens > Date.now() / 1000 ? S.positions.filter(p => p.state === 'open') : [];  // a listing elsewhere is trading while New York is shut
-  const mk = early.length ? `${early.length > 1 ? many(early.length, 'holding') : label(early[0].symbol)} trading` : { open: 'Market open', pre: 'Pre-market', post: 'After hours', closed: 'Market closed' }[S.market], ck = clockText();
-  $('market').innerHTML = `<i class="dot ${live ? 'live' : S.market}"></i><span>${live ? 'Live · ' : ''}${mk}${ck ? `<span class="more"> · ${early.length ? 'US ' : ''}${ck}</span>` : ''}</span>`;
-  $('market').title = S.asOf ? 'Last trade in your holdings: ' + new Date(S.asOf * 1000).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '';
+  const off = S.days?.off, shutNow = off && S.market === 'closed';  // nothing of yours trades, and today isn't an ordinary day
+  const mk = shutNow ? esc(off.line) : early.length ? `${early.length > 1 ? many(early.length, 'holding') : label(early[0].symbol)} trading` : { open: 'Market open', pre: 'Pre-market', post: 'After hours', closed: 'Market closed' }[S.market], ck = shutNow ? esc(offWhen(off, 1)[0] || '') : clockText();
+  $('market').innerHTML = `<i class="dot ${live ? 'live' : S.market}"></i><span>${live ? 'Live · ' : ''}${mk}${ck ? `<span class="more"> · ${early.length && !shutNow ? 'US ' : ''}${ck}</span>` : ''}</span>`;
+  $('market').title = [S.asOf ? 'Last trade in your holdings: ' + new Date(S.asOf * 1000).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '', off ? offText(off) : ''].filter(Boolean).join('\n');
 
   const booked = S.realized + S.dividends, pk = I?.peak;
   const dd = pk?.now ? Math.min(0, (S.total / pk.now - 1) * 100) : null;
@@ -3270,8 +3283,19 @@ async function loadCalendar() { try { CAL = await api('/api/calendar'); renderCa
 function renderCal() {
   const now = Date.now() / 1000;
   const inDays = t => { const d = Math.round((new Date(t * 1000).setHours(12, 0, 0, 0) - new Date().setHours(12, 0, 0, 0)) / 864e5); return d <= 0 ? 'today' : d === 1 ? 'tomorrow' : d < 60 ? `in ${d} days` : `in ${Math.round(d / 30)} months`; };
-  $('cal').innerHTML = CAL.filter(e => e.t > now - 86400).slice(0, 8).map(e => `<li><span class="ico">${ic(e.kind === 'earnings' ? 'cal' : 'coin', 14)}</span><div class="w"><b>${esc(e.symbol)}</b> ${e.kind === 'earnings' ? 'reports earnings' : 'pays a dividend'}<span class="sub">${day(e.t, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })}${e.estimate ? ' · date not confirmed' : ''}</span></div><span class="badge">${inDays(e.t)}</span></li>`).join('')
-    || '<li class="flat">No earnings reports or dividend payments are scheduled yet for your stocks.</li>';
+  const hm = t => new Date(t * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }), wd = t => day(t, { weekday: 'short', month: 'short', day: 'numeric' });
+  const isoT = d => new Date(d + 'T12:00').getTime() / 1000;
+  const row = e => {
+    if (e.kind === 'closed' || e.kind === 'short') {
+      const who = `<b>${esc(words(e.markets))}</b>`, when = e.until !== e.day ? `${wd(isoT(e.day))} to ${wd(isoT(e.until))}` : wd(isoT(e.day));
+      const os = e.kind === 'closed' ? (e.opens || []).filter(o => o.t).sort((a, b) => a.t - b.t) : [];
+      const opens = os.map((o, i) => `${os.length > 1 ? esc(o.name) + ' ' : ''}${i ? '' : 'opens again '}${i && wd(o.t) === wd(os[i - 1].t) ? '' : wd(o.t) + ', '}${hm(o.t)}`).join(' · ');
+      return `<li><span class="ico">${ic(e.kind === 'closed' ? 'moon' : 'pause', 14)}</span><div class="w">${who} ${e.kind === 'closed' ? (e.markets.length > 1 ? 'are closed' : 'is closed') : `closes early, at ${hm(e.t)}`}<span class="sub">${esc(cap1(e.why))} · ${when}${opens ? ' · ' + opens : ''}</span></div><span class="badge">${inDays(e.kind === 'short' ? e.t : isoT(e.day))}</span></li>`;
+    }
+    return `<li><span class="ico">${ic(e.kind === 'earnings' ? 'cal' : 'coin', 14)}</span><div class="w"><b>${esc(e.symbol)}</b> ${e.kind === 'earnings' ? 'reports earnings' : 'pays a dividend'}<span class="sub">${day(e.t, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })}${e.estimate ? ' · date not confirmed' : ''}</span></div><span class="badge">${inDays(e.t)}</span></li>`;
+  };
+  $('cal').innerHTML = CAL.filter(e => e.t > now - 86400 || (e.until && isoT(e.until) > now - 43200)).slice(0, 8).map(row).join('')
+    || '<li class="flat">No earnings reports, dividend payments or market holidays are coming up for your stocks.</li>';
 }
 
 // ---- chart ----
@@ -4569,7 +4593,8 @@ function drawClock() {
     const cur = e.spans.find(s => s[0] <= now && now < s[1]), next = e.spans.find(s => s[0] > now);
     if (cur) open++;
     const bars = e.spans.filter(s => s[1] > t0 && s[0] < t1).map(s => `<i class="${s === cur ? 'on' : ''}" style="left:${x(s[0]).toFixed(2)}%;width:${(x(s[1]) - x(s[0])).toFixed(2)}%" title="${esc(e.city)}: ${hm(s[0])} to ${hm(s[1])} on your clock"></i>`).join('');
-    const st = cur ? `<b>Open</b> · closes in ${span(cur[1] - now)}` : next ? `Closed · opens ${next[0] - now < 12 * 3600 ? 'in ' + span(next[0] - now) : new Date(next[0] * 1000).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' })}` : 'Closed';
+    const shut = e.shut ? `Closed for ${esc(e.why)}` : 'Closed';
+    const st = cur ? `<b>Open</b> · closes ${e.why ? 'early, ' : ''}in ${span(cur[1] - now)}` : next ? `${shut} · opens ${next[0] - now < 12 * 3600 ? 'in ' + span(next[0] - now) : new Date(next[0] * 1000).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' })}` : shut;
     return `<div class="r${cur ? ' open' : ''}"><b>${esc(e.city)}</b><div class="tl">${bars}${away ? '' : `<u style="left:${x(now).toFixed(2)}%"></u>`}</div><span class="stt">${st}</span></div>`;
   });
   const d = new Date(t0 * 1000); d.setMinutes(0, 0, 0); d.setHours(Math.ceil((d.getHours() + 1) / 3) * 3);
@@ -4853,13 +4878,13 @@ $('mixTest').onclick = () => { if (!S) return; labInit(); const t = targetMix();
 
 // ================= inbox: what Folio noticed =================
 let evTop = null, inSeen = 0;
-const EVI = { move: 'pulse', high: 'trend', low: 'fall', earnings: 'cal', summary: 'flag', alert: 'bell', milestone: 'star', rhythm: 'target', learn: 'book', reasons: 'tick', ahead: 'cone', rules: 'scale' };
+const EVI = { move: 'pulse', high: 'trend', low: 'fall', earnings: 'cal', summary: 'flag', alert: 'bell', milestone: 'star', rhythm: 'target', learn: 'book', reasons: 'tick', ahead: 'cone', rules: 'scale', days: 'moon' };
 function renderInbox() {
   const box = S.inbox || { events: [], seen: 0, settings: {} }, n = box.events.filter(e => e.t > box.seen).length;
   $('bellBtn').classList.toggle('has', n > 0); $('bellN').textContent = n > 9 ? '9+' : n || '';
   $('bellBtn').setAttribute('aria-label', n ? `Noticed for you: ${n} new` : 'Noticed for you');
   if ($('inbox').hidden) return;
-  put($('inList'), box.events.map(e => `<li class="${e.t > inSeen ? 'new' : ''}"${e.symbol ? ` data-sym="${esc(e.symbol)}" title="Show ${esc(e.symbol)} on the chart"` : e.go ? ` data-go="${esc(e.go)}" title="Open ${e.go.startsWith('learn') ? 'Learn' : e.go.startsWith('journey') ? 'Month by month' : e.go.startsWith('reasons') ? 'Reasons' : e.go.startsWith('rules') ? 'Rules' : e.go.startsWith('ahead') ? 'Ahead' : 'Next'}"` : ''}><span class="ico" style="--tone:var(--${e.tone === 'up' || e.tone === 'down' ? e.tone : 'accent'})">${ic(EVI[e.kind] || 'bell', 14)}</span><div class="w"><b>${esc(e.title)}</b><span class="sub">${e.body ? esc(e.body) + ' · ' : ''}${ago(e.t)}</span></div></li>`).join('')
+  put($('inList'), box.events.map(e => `<li class="${e.t > inSeen ? 'new' : ''}"${e.symbol ? ` data-sym="${esc(e.symbol)}" title="Show ${esc(e.symbol)} on the chart"` : e.go ? ` data-go="${esc(e.go)}" title="Open ${e.go.startsWith('learn') ? 'Learn' : e.go.startsWith('journey') ? 'Month by month' : e.go.startsWith('reasons') ? 'Reasons' : e.go.startsWith('rules') ? 'Rules' : e.go.startsWith('ahead') ? 'Ahead' : e.go === 'markets' ? 'Markets' : 'Next'}"` : ''}><span class="ico" style="--tone:var(--${e.tone === 'up' || e.tone === 'down' ? e.tone : 'accent'})">${ic(EVI[e.kind] || 'bell', 14)}</span><div class="w"><b>${esc(e.title)}</b><span class="sub">${e.body ? esc(e.body) + ' · ' : ''}${ago(e.t)}</span></div></li>`).join('')
     || '<li class="flat">Nothing yet. Folio keeps an eye on your holdings while markets trade and leaves a line here when something happens.</li>');
   if (!$('inForm').contains(document.activeElement)) for (const el of $('inForm').querySelectorAll('[data-n]')) el.type === 'checkbox' ? el.checked = !!box.settings[el.dataset.n] : el.value = box.settings[el.dataset.n] ?? '';
   $('inElse').textContent = 'A paired phone with the Folio app can show them too: choose what each one is told in Settings, under Phones and other devices.';
@@ -5429,6 +5454,23 @@ const nxBarH = (m, p) => { const ps = nxList(p).filter(([, a]) => a > 0), sum = 
   return ps.map(([k, a]) => `<i style="flex:${a / sum};background:${m.by[k].col}" title="${esc(m.by[k].label)} ${(a / sum * 100).toFixed(0)}%"></i>`).join(''); };
 const nxSayH = (m, p) => words(nxList(p).filter(([, a]) => a > 0).map(([k, a]) => `<b class="pv">${amt(a)}</b> into ${m.by[k].broad ? 'an ' : ''}<b>${esc(m.by[k].label)}</b>`));
 
+// Which exchange a ticker trades on, as the server reckons it: Frankfurt's ".DE" listings on Xetra, plain tickers in New York.
+const marketOf = k => /\.DE$/i.test(k) ? 'xetra' : /^[A-Z]{1,5}(-[A-Z])?$/.test(k) ? 'us' : null;
+// the parts of a split whose exchange is shut today, and from when they can be bought
+function nxDaysH(plan) {
+  const at = t => { const d = new Date(t * 1000), same = d.toDateString() === new Date().toDateString();
+    return `${same ? 'today' : d.toLocaleDateString([], { weekday: 'long' })} at ${d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`; };
+  const rows = (S.days?.markets || []).filter(x => x.today === 'shut' && x.opens).map(x => ({ ...x, ks: Object.keys(plan.parts || {}).filter(k => plan.parts[k] > 0.004 && marketOf(k) === x.key) }))
+    .filter(x => x.ks.length).sort((a, b) => a.opens - b.opens);
+  if (!rows.length) return '';
+  const names = x => esc(words(x.ks.map(k => nxM?.by[k]?.label || k))), shutFor = w => w === 'the weekend' ? 'for the weekend' : 'today for ' + esc(w);
+  if (rows.length > 1 && rows.every(x => x.why === rows[0].why)) {  // "Markets are closed today for New Year's Day, so … from Monday at 10:00, and … from 16:30."
+    const day = t => new Date(t * 1000).toDateString();
+    return `Markets are closed ${shutFor(rows[0].why)}, so ${rows.map((x, i) => `${names(x)} ${i ? '' : 'can be bought '}from ${i && day(x.opens) === day(rows[i - 1].opens) ? new Date(x.opens * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : at(x.opens)}`).join(', and ')}.`;
+  }
+  return rows.map(x => `${esc(x.name)} is closed ${shutFor(x.why)}, so ${names(x)} can be bought from ${at(x.opens)}.`).join(' ');
+}
+
 function renderNext(light) {
   if (!S || !NX) return;
   if (light && performance.now() - nxDrawAt < 2000) return;
@@ -5458,6 +5500,7 @@ function renderNext(light) {
   put($('nxSay'), plan.ok && m.B > 0 ? nxSayH(m, plan) || 'Give an amount to something below.' : plan.why);
   put($('nxWhy'), plan.ok ? plan.why + m.bets.map((b, i) => !plan.after.capped?.includes(i) ? '' : b.now > b.hi + 0.05 ? ` ${esc(b.name)} is above your ${+b.hi}% ceiling, so none of this buy goes to it.` : ` Part of this buy was moved away from ${esc(b.name)}, to keep it under your ${+b.hi}% ceiling.`).join('') : '');
   put($('nxBar'), nxBarH(m, plan));
+  const nd = nxDaysH(plan); $('nxDays').hidden = !nd; put($('nxDays'), nd);
   const rows = m.isOwn ? Object.keys(plan.parts) : nxList(plan).map(([k]) => k), box = $('nxParts'), key = rows.join();
   if (box.dataset.key !== key) {
     box.dataset.key = key;

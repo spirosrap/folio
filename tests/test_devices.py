@@ -222,6 +222,10 @@ class PairingTests(unittest.TestCase):
             self.assertEqual(status, 200)
             self.assertEqual([h["symbol"] for h in out["holdings"]], ["BBB", "AAA"])
             self.assertEqual((out["total"], out["pl"], out["version"]), (45.0, -5.0, f.VERSION))
+            self.assertIsNone(out["off"])  # an ordinary trading day
+        off = {"line": "Closed for New Year's Day", "brief": "Closed", "next": [{"say": "opens", "t": 1700100000}]}
+        with patch.object(f, "state", lambda: {**fake, "days": {"markets": [], "off": off}}):
+            self.assertEqual(self.call("GET", "/api/glance", remote=False)[1]["off"], off)
             self.assertEqual(self.call("GET", "/api/glance", remote=True)[0], 401)
             auth, token = self.pair()
             self.assertEqual(self.call("GET", "/api/glance", remote=True, headers={"Authorization": "Bearer " + token})[0], 200)
