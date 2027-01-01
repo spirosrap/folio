@@ -32,17 +32,19 @@ import urllib.request
 import uuid
 import zlib
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 try:
     from zoneinfo import ZoneInfo
     NY = ZoneInfo("America/New_York")
+    BERLIN = ZoneInfo("Europe/Berlin")
 except Exception:  # no time zone database on this system
     NY = timezone(timedelta(hours=-5))
+    BERLIN = timezone(timedelta(hours=1))
 
-VERSION = "19.0"
+VERSION = "19.1"
 ROOT = Path(__file__).resolve().parent
 DATA = Path(os.environ.get("FOLIO_DATA", ROOT / "data" / "portfolio.json"))
 PORT = int(os.environ.get("FOLIO_PORT", "8791"))
@@ -401,7 +403,7 @@ def glance(me=None, since=None):
     top = sorted(s["positions"], key=lambda p: -p["value"])
     out = {"version": VERSION, "total": s["total"], "dayChange": s["dayChange"], "dayPct": s["dayPct"], "cash": s["cash"],
            "invested": s["invested"], "pl": s["total"] - s["deposited"], "market": s["market"], "asOf": s["asOf"] or int(time.time()),
-           "holdings": [{"symbol": p["symbol"], "value": p["value"], "dayPct": p["dayPct"]} for p in top]}
+           "holdings": [{"symbol": p["symbol"], "value": p["value"], "dayPct": p["dayPct"]} for p in top], "off": (s.get("days") or {}).get("off")}
     out.update(notes_for(me or {"here": True}, since))
     return out
 
@@ -892,17 +894,285 @@ def ui_version():
     return str(int((ROOT / "index.html").stat().st_mtime))
 
 
-def clock(periods, now):
-    """When the regular US session next opens, or closes if it is open now. Holidays aren't known here."""
-    reg = (periods or {}).get("regular") or [0, 0]
-    if now < reg[0]:
-        return {"opens": reg[0]}
-    if now < reg[1]:
-        return {"closes": reg[1]}
-    d = (datetime.fromtimestamp(now, NY) + timedelta(days=1)).replace(hour=9, minute=30, second=0, microsecond=0)
-    while d.weekday() >= 5:
-        d += timedelta(days=1)
-    return {"opens": int(d.timestamp())}
+def clock(now):
+    """When New York's regular session closes, if it is open now, or next opens. Holidays and short days count."""
+    o, c, why = next_session("us", now)
+    if o is None:
+        return {}
+    return {"closes": c, **({"short": True} if why else {})} if o <= now else {"opens": o}
+
+
+# ---------- market days ----------
+# The days the exchanges behind your holdings are shut or close early, from each one's published rules. A closure
+# called at short notice (a day of mourning, say) isn't known here. Only New York and Xetra are covered; the Markets
+# page's other cities show their usual weekdays.
+
+def _easter(y):
+    """Easter Sunday in the Gregorian calendar (the anonymous algorithm)."""
+    a, b, c = y % 19, y // 100, y % 100
+    h = (19 * a + b - b // 4 - (b - (b + 8) // 25 + 1) // 3 + 15) % 30
+    l = (32 + 2 * (b % 4) + 2 * (c // 4) - h - c % 4) % 7
+    m = (a + 11 * h + 22 * l) // 451
+    n = h + l - 7 * m + 114
+    return date(y, n // 31, n % 31 + 1)
+
+
+def _nth(y, month, wd, n):
+    """The n-th weekday wd (Monday is 0) of a month; n = -1 is the last one."""
+    if n > 0:
+        d = date(y, month, 1)
+        return d + timedelta((wd - d.weekday()) % 7 + 7 * (n - 1))
+    d = (date(y, month + 1, 1) if month < 12 else date(y + 1, 1, 1)) - timedelta(1)
+    return d - timedelta((d.weekday() - wd) % 7)
+
+
+def _kept(d):
+    """A US holiday on a Saturday is kept on the Friday before, one on a Sunday on the Monday after."""
+    return d - timedelta(1) if d.weekday() == 5 else d + timedelta(1) if d.weekday() == 6 else d
+
+
+def _us_year(y):
+    """The New York Stock Exchange's holidays in a year, and its short days (closing at 13:00)."""
+    e, full = _easter(y), {}
+    if date(y, 1, 1).weekday() < 5:
+        full[date(y, 1, 1)] = "New Year's Day"
+    elif date(y, 1, 1).weekday() == 6:
+        full[date(y, 1, 2)] = "New Year's Day"  # on a Saturday it isn't moved back into the old year
+    full[_nth(y, 1, 0, 3)] = "Martin Luther King Jr. Day"
+    full[_nth(y, 2, 0, 3)] = "Washington's Birthday"
+    full[e - timedelta(2)] = "Good Friday"
+    full[_nth(y, 5, 0, -1)] = "Memorial Day"
+    if y >= 2022:
+        full[_kept(date(y, 6, 19))] = "Juneteenth"
+    full[_kept(date(y, 7, 4))] = "Independence Day"
+    full[_nth(y, 9, 0, 1)] = "Labor Day"
+    thanks = _nth(y, 11, 3, 4)
+    full[thanks] = "Thanksgiving"
+    full[_kept(date(y, 12, 25))] = "Christmas Day"
+    short = {thanks + timedelta(1): "the day after Thanksgiving"}
+    for d, why in ((date(y, 7, 3), "the day before Independence Day"), (date(y, 12, 24), "Christmas Eve")):
+        if d.weekday() < 5 and d not in full:
+            short[d] = why
+    return full, short
+
+
+def _xetra_year(y):
+    """Xetra's holidays in a year, and its short day: the year's last trading day ends at 14:00."""
+    e = _easter(y)
+    full = {date(y, 1, 1): "New Year's Day", e - timedelta(2): "Good Friday", e + timedelta(1): "Easter Monday", date(y, 5, 1): "Labour Day",
+            date(y, 12, 24): "Christmas Eve", date(y, 12, 25): "Christmas Day", date(y, 12, 26): "Boxing Day", date(y, 12, 31): "New Year's Eve"}
+    full = {d: w for d, w in full.items() if d.weekday() < 5}
+    last = date(y, 12, 31)
+    while last.weekday() >= 5 or last in full:
+        last -= timedelta(1)
+    return full, {last: "the last trading day of the year"}
+
+
+MARKETS = {  # in the order their days begin: name, zone, regular hours and the close of a short day, local time
+    "xetra": {"name": "Xetra", "zone": BERLIN, "hours": ((9, 0), (17, 30)), "short": (14, 0), "year": _xetra_year},
+    "us": {"name": "New York", "zone": NY, "hours": ((9, 30), (16, 0)), "short": (13, 0), "year": _us_year},
+}
+_market_years = {}
+
+
+def trading_day(key, d):
+    """How an exchange's date d goes: (open, close, why). Open and close are None when it is shut all day, and `why`
+    says what the day is: a holiday, the weekend, or what makes it a short one (None on an ordinary day)."""
+    m = MARKETS[key]
+    if d.weekday() >= 5:
+        return None, None, "the weekend"
+    if (key, d.year) not in _market_years:
+        _market_years[key, d.year] = m["year"](d.year)
+    full, short = _market_years[key, d.year]
+    if d in full:
+        return None, None, full[d]
+    at = lambda hm: int(datetime(d.year, d.month, d.day, hm[0], hm[1], tzinfo=m["zone"]).timestamp())
+    return (at(m["hours"][0]), at(m["short"]), short[d]) if d in short else (at(m["hours"][0]), at(m["hours"][1]), None)
+
+
+def next_session(key, now):
+    """The exchange's session that is on now, or else the next one: (open, close, why)."""
+    d = datetime.fromtimestamp(now, MARKETS[key]["zone"]).date()
+    for k in range(20):
+        o, c, why = trading_day(key, d + timedelta(k))
+        if o and c > now:
+            return o, c, why
+    return None, None, None
+
+
+def market_of(symbol):
+    """Which of the exchanges above a ticker trades on, if one of them: Frankfurt's ".DE" listings on Xetra, plain tickers in New York."""
+    s = str(symbol or "").upper()
+    return "xetra" if s.endswith(".DE") else "us" if re.fullmatch(r"[A-Z]{1,5}(-[A-Z])?", s) else None
+
+
+def held_markets(symbols):
+    """The exchanges behind these holdings, in the order their days begin; New York when there are none."""
+    got = {market_of(s) for s in symbols} - {None}
+    return [k for k in MARKETS if k in got] or ["us"]
+
+
+def _their_day(key, d):
+    """The exchange's own date through most of your day d: its date at your noon."""
+    return datetime(d.year, d.month, d.day, 12).astimezone().astimezone(MARKETS[key]["zone"]).date()
+
+
+def market_days(now=None, keys=None):
+    """Where the exchanges behind your holdings stand today, and when today isn't an ordinary trading day on one of
+    them, `off`: a line saying so, with when each opens again (or closes, on a short day). Apps write the times."""
+    now = now or time.time()
+    keys = keys or ["us"]
+    today = datetime.fromtimestamp(now).date()
+    rows = []
+    for k in keys:
+        o, c, why = trading_day(k, _their_day(k, today))
+        no, nc, _ = next_session(k, now)
+        rows.append({"key": k, "name": MARKETS[k]["name"], "open": bool(no and no <= now < nc), "opens": no, "closes": nc,
+                     "today": "shut" if o is None else "short" if why else "usual", "why": why, "close": c})
+    shut = [r for r in rows if r["today"] == "shut"]
+    short = [r for r in rows if r["today"] == "short"]
+    off = None
+    if shut or short:
+        names = lambda rs: " and ".join(r["name"] for r in rs)
+        closes = lambda rs: f"{names(rs)} {'closes' if len(rs) == 1 else 'close'} early"
+        one_why = len({r["why"] for r in shut}) == 1
+        if shut and len(shut) == len(rows):
+            line, brief = (f"Closed for {shut[0]['why']}" if one_why else "Closed: " + ", ".join(f"{r['name']} for {r['why']}" for r in shut)), "Closed"
+        elif shut:
+            line = f"{names(shut)} closed for {shut[0]['why']}" if one_why else ", ".join(f"{r['name']} closed for {r['why']}" for r in shut)
+            brief = f"{names(shut)} closed"
+        else:
+            line = brief = closes(short) + " today"
+        if shut and short:
+            line += "; " + closes(short)
+        ev = [(r["name"], "opens", r["opens"]) for r in shut if r["opens"]]
+        ev += [(r["name"], "closes", r["close"]) if r["close"] > now else (r["name"], "opens", r["opens"]) for r in short if r["opens"]]
+        ev.sort(key=lambda x: x[2])
+        lone, prev, nxt = len(ev) == 1 and (len(rows) == 1 or ev[0][0] in line), None, []
+        for name, verb, t in ev:
+            nxt.append({"say": verb if lone else name if verb == prev else f"{name} {verb}", "t": t})
+            prev = verb
+        off = {"line": line, "brief": brief, "next": nxt}
+    return {"markets": [{k: r[k] for k in ("key", "name", "open", "opens", "closes", "today", "why")} for r in rows], "off": off}
+
+
+def _note_time(t, today):
+    """A time for a note, on this computer's clock: "today at 16:30", "Monday 4 January at 10:00"."""
+    d = datetime.fromtimestamp(t)
+    hm = d.strftime("%H:%M")
+    return f"today at {hm}" if d.date() == today else f"tomorrow at {hm}" if d.date() == today + timedelta(1) else f"{d.strftime('%A')} {d.day} {d.strftime('%B')} at {hm}"
+
+
+def days_ahead(now=None, keys=None, days=14):
+    """Closures and short days coming up on the exchanges behind your holdings, for the Coming up list. Weekdays in a
+    row shut on the same exchanges come as one entry, with when each opens again."""
+    now = now or time.time()
+    keys = keys or ["us"]
+    today, out, run = datetime.fromtimestamp(now).date(), [], None
+    for i in range(days + 1):
+        d = today + timedelta(i)
+        if d.weekday() >= 5:
+            continue
+        got = {k: trading_day(k, _their_day(k, d)) for k in keys}
+        shut = [k for k in keys if got[k][0] is None]
+        if run and shut == run["keys"] and all(trading_day(k, _their_day(k, d - timedelta(j)))[0] is None for k in shut for j in range(1, (d - run["last"]).days)):
+            run["last"] = d
+            run["why"] += [got[k][2] for k in shut if got[k][2] not in run["why"]]
+        elif shut:
+            run = {"kind": "closed", "keys": shut, "first": d, "last": d, "why": list(dict.fromkeys(got[k][2] for k in shut))}
+            out.append(run)
+        else:
+            run = None
+        for k in keys:
+            o, c, why = got[k]
+            if o and why:
+                out.append({"kind": "short", "keys": [k], "first": d, "last": d, "why": [why], "t": c})
+    res = []
+    for e in out:
+        end = datetime(e["last"].year, e["last"].month, e["last"].day, 23, 59).astimezone().timestamp()
+        row = {"kind": e["kind"], "markets": [MARKETS[k]["name"] for k in e["keys"]], "why": ", ".join(e["why"]), "day": e["first"].isoformat(),
+               "until": e["last"].isoformat(), "t": e.get("t") or int(datetime(e["first"].year, e["first"].month, e["first"].day, 12).astimezone().timestamp())}
+        if e["kind"] == "closed":
+            row["opens"] = [{"name": MARKETS[k]["name"], "t": next_session(k, end)[0]} for k in e["keys"]]
+        if row["t"] > now - 86400:
+            res.append(row)
+    return res
+
+
+def days_note(now=None):
+    """One line in the inbox when today isn't an ordinary trading day on an exchange behind your holdings (shut, or a
+    short day) or when one is shut tomorrow for a holiday: what happens, and when each opens again. A stretch of shut
+    days is noted once, on its first day; the note waits for 08:00 on this computer's clock."""
+    now = now or time.time()
+    here = datetime.fromtimestamp(now)
+    if here.hour < 8:
+        return None
+    with _lock:
+        doc = load()
+    keys = held_markets(replay(doc["transactions"])[0])
+    today, tomorrow = here.date(), here.date() + timedelta(1)
+    info = []
+    for k in keys:
+        o, c, why = trading_day(k, _their_day(k, today))
+        to, _, twhy = trading_day(k, _their_day(k, tomorrow))
+        no, nc, nwhy = next_session(k, max(now, c or 0))
+        info.append({"k": k, "name": MARKETS[k]["name"], "o": o, "c": c, "why": why, "tomorrow": twhy if to is None and twhy != "the weekend" else None,
+                     "opens": no, "short_next": nc if nwhy else None})
+    shut = [x for x in info if x["o"] is None]
+    short = [x for x in info if x["o"] and x["why"]]
+    soon = [x for x in info if x["o"] and x["tomorrow"]]
+    if not (shut or short or soon):
+        return None
+    hm = lambda t: datetime.fromtimestamp(t).strftime("%H:%M")
+    names = lambda xs: " and ".join(x["name"] for x in xs)
+    be = lambda xs: "is" if len(xs) == 1 else "are"
+    again = lambda x: _note_time(x["opens"], today) + (f", for a short session to {hm(x['short_next'])}" if x["short_next"] else "")
+    # a holiday in between that isn't today's (Monday's, after a weekend) is named, so a later opening makes sense
+    between = lambda x: " and ".join(dict.fromkeys(w for j in range(1, 8) for d in [today + timedelta(j)] if x["opens"] and d < datetime.fromtimestamp(x["opens"]).date()
+                                      for o, _, w in [trading_day(x["k"], _their_day(x["k"], d))] if o is None and w not in ("the weekend", x["why"], x["o"] and x["tomorrow"])))
+    said = []
+    if shut:
+        whys = {x["why"] for x in shut}
+        who = "Markets are" if len(shut) == len(info) and len(info) > 1 else f"{names(shut)} {be(shut)}"
+        why = next(iter(whys))
+        title = (f"{who} closed for the weekend" if why == "the weekend" else f"{who} closed today for {why}") if len(whys) == 1 else f"{who} closed today"
+        after = lambda x: f", after {between(x)}" if between(x) else ""
+        if len(shut) == 1:
+            said.append(f"It opens again {again(shut[0])}{after(shut[0])}.")
+        else:  # "Xetra opens again Monday 4 January at 10:00, New York at 16:30.", the first to open first
+            by = sorted(shut, key=lambda x: x["opens"] or 0)
+            first, parts, apart = by[0], [f"{by[0]['name']} opens again {again(by[0])}{after(by[0])}"], False
+            for x in by[1:]:
+                same = datetime.fromtimestamp(x["opens"]).date() == datetime.fromtimestamp(first["opens"]).date()
+                apart = apart or not same
+                parts.append(f"{x['name']} {'at ' + hm(x['opens']) if same and not x['short_next'] else again(x)}{after(x)}")
+            if len(whys) > 1:
+                said.append(" ".join(f"{x['name']} is shut for {x['why']}." for x in shut))
+            said.append(("; " if apart else ", ").join(parts) + ".")
+        lead = None
+    elif short:
+        lead = short[0]
+        title = f"{names(short)} {'closes' if len(short) == 1 else 'close'} early today, at {hm(short[0]['c'])}"
+    else:
+        lead = soon[0] if len(soon) == 1 else None
+        whys = {x["tomorrow"] for x in soon}
+        title = f"{names(soon)} {be(soon)} closed tomorrow" + (f" for {next(iter(whys))}" if len(whys) == 1 else "")
+    for x in sorted(info, key=lambda x: x is not lead):  # the one the title is about comes first
+        if x in shut:
+            continue
+        it = x is lead
+        if x["why"]:  # a short day
+            s = (f"It's {x['why']}" if it else f"{x['name']} closes early today, at {hm(x['c'])}, for {x['why']}")
+            if x["tomorrow"]:
+                s += f"{'. It' if it else ', and'} is closed tomorrow for {x['tomorrow']} and opens again {again(x)}"
+            said.append(s + ".")
+        elif x["tomorrow"]:
+            s = (f"Its last session before then ends today at {hm(x['c'])}" if it else f"{x['name']} trades until {hm(x['c'])} today, then is closed tomorrow for {x['tomorrow']}")
+            said.append(s + f"{'. It' if it else '; it'} opens again {again(x)}" + (f", after {between(x)}" if between(x) else "") + ".")
+        elif shut or short or soon:
+            said.append(f"{x['name']} trades as usual today, {hm(x['o'])} to {hm(x['c'])}.")
+    key = ("days:shut:" + ",".join(f"{x['k']}@{x['opens']}" for x in shut)) if shut else f"days:{today.isoformat()}"
+    return emit("days", key, title, " ".join(said), go="markets")
 
 
 def state():
@@ -951,7 +1221,7 @@ def state():
         "extChange": ext, "extPct": ext / (value - ext) * 100 if value - ext else 0,
         "pl": value - cost, "plPct": (value / cost - 1) * 100 if cost else 0,
         "realized": realized, "dividends": income, "deposited": deposited, "market": market, "stale": stale,
-        "clock": clock(bench and bench["periods"], time.time()),
+        "clock": clock(time.time()), "days": market_days(None, held_markets(pos)),
         "asOf": max([r["time"] or 0 for r in rows], default=0),
         "transactions": sorted(doc["transactions"], key=lambda t: t["date"])[::-1],  # newest first
         "watch": [{"symbol": s, "name": w["name"], "price": w["price"], "prevClose": w["prevClose"],
@@ -1378,6 +1648,13 @@ def news():
         with _cache_lock:
             _cache[key] = (now, out)
     return out
+
+
+def calendar_view():
+    """What the Coming up list shows: earnings and dividends, and the days the exchanges behind your holdings are shut or close early."""
+    with _lock:
+        doc = load()
+    return sorted(calendar() + days_ahead(None, held_markets(replay(doc["transactions"])[0])), key=lambda e: e["t"])
 
 
 def calendar():
@@ -1874,21 +2151,33 @@ def _sparks(symbols):
     return out
 
 
+CITY_MARKET = {"Frankfurt": "xetra", "New York": "us"}  # the cities whose holidays are known (market days, above)
+
+
 def sessions(now):
-    """Each exchange's trading sessions around now, as [open, close] times."""
+    """Each exchange's trading sessions around now, as [open, close] times, and what today is where it's shut or short."""
     out = []
     for city, zone, o, c in EXCHANGES:
         try:
             tz = ZoneInfo(zone)
         except Exception:
             continue
-        today, spans = datetime.fromtimestamp(now, tz).date(), []
-        for k in range(-1, 4):
+        key, today, spans = CITY_MARKET.get(city), datetime.fromtimestamp(now, tz).date(), []
+        for k in range(-1, 6):
             d = today + timedelta(days=k)
-            if d.weekday() < 5:
+            if key:
+                a, b, _ = trading_day(key, d)
+                if a:
+                    spans.append([a, b])
+            elif d.weekday() < 5:
                 at = lambda hm: int(datetime(d.year, d.month, d.day, hm[0], hm[1], tzinfo=tz).timestamp())
                 spans.append([at(o), at(c)])
-        out.append({"city": city, "spans": spans})
+        row = {"city": city, "spans": spans}
+        if key:
+            a, _, why = trading_day(key, today)
+            if why and why != "the weekend":
+                row.update(why=why, shut=a is None)
+        out.append(row)
     return out
 
 
@@ -3347,7 +3636,7 @@ def start_brief(body):
 
 INBOX = DATA.with_name("inbox.json")
 _inbox_lock = threading.Lock()
-NOTICE = {"moves": True, "highs": True, "earnings": True, "summary": True, "milestones": True, "rhythm": True, "lessons": True, "reasons": True, "ahead": True, "rules": True, "desktop": False, "movePct": 5.0}
+NOTICE = {"moves": True, "highs": True, "earnings": True, "summary": True, "milestones": True, "rhythm": True, "lessons": True, "reasons": True, "ahead": True, "rules": True, "days": True, "desktop": False, "movePct": 5.0}
 
 
 def inbox_load():
@@ -3412,7 +3701,7 @@ def set_inbox(body):
             box["events"] = []
         st = body.get("settings")
         if isinstance(st, dict):
-            for k in ("moves", "highs", "earnings", "summary", "milestones", "rhythm", "lessons", "reasons", "ahead", "rules", "desktop"):
+            for k in ("moves", "highs", "earnings", "summary", "milestones", "rhythm", "lessons", "reasons", "ahead", "rules", "days", "desktop"):
                 if k in st:
                     box["settings"][k] = bool(st[k])
             if "movePct" in st:
@@ -3457,9 +3746,14 @@ def month_note():
 def notice(beat):
     """Look over the holdings for things worth a line in the inbox."""
     st = inbox_load()["settings"]
-    if not any(st[k] for k in ("moves", "highs", "earnings", "summary", "milestones", "rhythm", "reasons", "ahead", "rules")):
+    if not any(st[k] for k in ("moves", "highs", "earnings", "summary", "milestones", "rhythm", "reasons", "ahead", "rules", "days")):
         return
     now = time.time()
+    if st["days"] and beat % 20 == 2:
+        try:
+            days_note(now)
+        except Exception as e:
+            print("days:", repr(e), file=sys.stderr)
     if st["reasons"] and beat % 20 == 0:
         try:
             reasons_note()
@@ -7453,7 +7747,7 @@ class Handler(BaseHTTPRequestHandler):
                 if u.path == "/api/learn":
                     return self.send(200, learn_view())
                 if u.path == "/api/calendar":
-                    return self.send(200, calendar())
+                    return self.send(200, calendar_view())
                 if u.path == "/api/past":
                     return self.send(200, past_view())
                 if u.path == "/api/inside":
