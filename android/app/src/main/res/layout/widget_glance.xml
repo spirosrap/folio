@@ -51,11 +51,11 @@
         android:id="@+id/w_off"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="2dp"
+        android:layout_marginTop="4dp"
         android:ellipsize="end"
         android:maxLines="2"
-        android:textColor="@color/text3"
-        android:textSize="12sp"
+        android:textColor="@color/text2"
+        android:textSize="13sp"
         android:visibility="gone" />
 
     <TextView
