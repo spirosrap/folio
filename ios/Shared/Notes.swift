@@ -35,3 +35,41 @@ enum Inbox {
     /// A note shown here is taken back once Folio's inbox has been opened after it, on any device.
     static func readElsewhere(_ t: Double, seen: Double) -> Bool { t <= seen }
 }
+
+/// When today isn't an ordinary trading day on an exchange behind the holdings (Folio 19.1 and newer): a line saying
+/// so ("Closed for New Year's Day"), a shorter one ("Closed"), and when each exchange opens again or closes. Each
+/// `say` goes before a time ("Xetra opens", "New York", "opens"); the phone writes the times, on its own clock.
+struct Off: Codable, Equatable {
+    struct Next: Codable, Equatable {
+        var say: String
+        var t: Double
+    }
+    var line: String
+    var brief: String
+    var next: [Next]
+
+    /// "Xetra opens Mon 10:00", then "New York 16:30" on the same day; today's times go without the day.
+    func times(now: Date, first n: Int = .max, calendar: Calendar = .current, locale: Locale = .current) -> [String] {
+        let weekday = DateFormatter(), hm = DateFormatter()
+        for f in [weekday, hm] { f.locale = locale; f.timeZone = calendar.timeZone }
+        weekday.dateFormat = "EEE"
+        hm.dateFormat = "HH:mm"
+        var last: Date?
+        return next.prefix(n).map { x in
+            let d = Date(timeIntervalSince1970: x.t)
+            let same = calendar.isDate(d, inSameDayAs: now) || last.map { calendar.isDate(d, inSameDayAs: $0) } == true
+            last = d
+            return "\(x.say) \(same ? "" : weekday.string(from: d) + " ")\(hm.string(from: d))"
+        }
+    }
+
+    /// The whole line: "Closed for New Year's Day · Xetra opens Mon 10:00 · New York 16:30".
+    func text(now: Date, calendar: Calendar = .current, locale: Locale = .current) -> String {
+        ([line] + times(now: now, calendar: calendar, locale: locale)).joined(separator: " · ")
+    }
+
+    /// For small places: "Closed · Xetra opens Mon 10:00".
+    func short(now: Date, calendar: Calendar = .current, locale: Locale = .current) -> String {
+        ([brief] + times(now: now, first: 1, calendar: calendar, locale: locale)).joined(separator: " · ")
+    }
+}

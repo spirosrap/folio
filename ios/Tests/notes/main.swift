@@ -28,5 +28,16 @@ check(Inbox.readElsewhere(1798131000, seen: g.seen!) && !Inbox.readElsewhere(179
 check(Inbox.isLink("#/inbox/aa11bb22cc") && !Inbox.isLink("#/inbox/aa';x") && !Inbox.isLink("#/next"), "links")
 let old = try! JSONDecoder().decode(G.self, from: Data(#"{"total":1}"#.utf8))
 check(old.notes == nil && old.notify == nil, "an older Folio's glance still reads")
+// an off day, written on Athens time (Friday 1 January 2027, noon)
+struct H: Decodable { var off: Off? }
+var athens = Calendar(identifier: .gregorian)
+athens.timeZone = TimeZone(identifier: "Europe/Athens")!
+let us = Locale(identifier: "en_US_POSIX"), noon = Date(timeIntervalSince1970: 1798797600)
+let h = try! JSONDecoder().decode(H.self, from: Data(#"{"off":{"line":"Closed for New Year's Day","brief":"Closed","next":[{"say":"Xetra opens","t":1799049600},{"say":"New York","t":1799073000}]}}"#.utf8))
+check(h.off?.text(now: noon, calendar: athens, locale: us) == "Closed for New Year's Day · Xetra opens Mon 10:00 · New York 16:30", "an off day's line")
+check(h.off?.short(now: noon, calendar: athens, locale: us) == "Closed · Xetra opens Mon 10:00", "and its short form")
+let early = Off(line: "Xetra closes early today", brief: "Xetra closes early today", next: [.init(say: "closes", t: 1798797600)])
+check(early.text(now: noon.addingTimeInterval(-3600), calendar: athens, locale: us) == "Xetra closes early today · closes 12:00", "today's time goes without the day")
+check(try! JSONDecoder().decode(H.self, from: Data(#"{"off":null}"#.utf8)).off == nil, "an ordinary day has none")
 print(failed == 0 ? "notes: all checks passed" : "notes: \(failed) failed")
 exit(failed == 0 ? 0 : 1)

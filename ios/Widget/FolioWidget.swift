@@ -36,6 +36,12 @@ struct FolioWidgetView: View {
     @Environment(\.widgetFamily) private var family
     let entry: Entry
 
+    /// A holiday, the weekend or a short day, and when things open again: only while the figures are today's.
+    private func off(_ g: Glance) -> Off? {
+        guard let off = g.off else { return nil }
+        return Calendar.current.isDate(Date(timeIntervalSince1970: g.now ?? g.asOf), inSameDayAs: entry.date) ? off : nil
+    }
+
     private var onLockScreen: Bool {
         family == .accessoryInline || family == .accessoryCircular || family == .accessoryRectangular
     }
@@ -100,9 +106,17 @@ struct FolioWidgetView: View {
             .widgetAccentable()
         default:
             VStack(alignment: .leading, spacing: 1) {
-                Label("Folio", systemImage: "chart.line.uptrend.xyaxis")
-                    .font(.caption2.weight(.semibold))
-                    .widgetAccentable()
+                if let g, let o = off(g) {
+                    Label(o.short(now: entry.date), systemImage: "moon.zzz")
+                        .font(.caption2.weight(.semibold))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.6)
+                        .widgetAccentable()
+                } else {
+                    Label("Folio", systemImage: "chart.line.uptrend.xyaxis")
+                        .font(.caption2.weight(.semibold))
+                        .widgetAccentable()
+                }
                 if let g {
                     Text(Fmt.money(g.total))
                         .font(.system(.title3, design: .rounded).weight(.bold))
@@ -152,9 +166,17 @@ struct FolioWidgetView: View {
                 .font(.caption.monospacedDigit())
                 .foregroundStyle(Theme.tone(g.dayChange))
             Spacer(minLength: 2)
-            Text((entry.fresh ? "as of " : "from ") + Fmt.when(g.asOfDate))
-                .font(.caption2)
-                .foregroundStyle(entry.fresh ? Theme.text3 : Theme.warn)
+            if entry.fresh, let o = off(g) {
+                Text(family == .systemMedium ? o.text(now: entry.date) : o.short(now: entry.date))
+                    .font(.caption2)
+                    .foregroundStyle(Theme.text3)
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.8)
+            } else {
+                Text((entry.fresh ? "as of " : "from ") + Fmt.when(g.asOfDate))
+                    .font(.caption2)
+                    .foregroundStyle(entry.fresh ? Theme.text3 : Theme.warn)
+            }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }

@@ -13,6 +13,7 @@ struct Pairing: Codable, Equatable {
 
 /// The few figures the widget and the offline screen show (Folio's GET /api/glance), and from Folio 19.0 the inbox's
 /// notes for this phone since it last asked. `now` is Folio's clock; `seen` is when its inbox was last opened.
+/// From 19.1, `off` when today isn't an ordinary trading day on an exchange behind the holdings.
 struct Glance: Codable, Equatable {
     struct Holding: Codable, Equatable, Hashable {
         var symbol: String
@@ -33,6 +34,7 @@ struct Glance: Codable, Equatable {
     var seen: Double?
     var notify: String?
     var notes: [Note]?
+    var off: Off?
 
     var asOfDate: Date { Date(timeIntervalSince1970: asOf) }
 

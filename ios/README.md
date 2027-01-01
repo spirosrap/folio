@@ -35,7 +35,10 @@ There is no push service: Folio stays on your computer, and the phone asks it.
 Home Screen, small and medium: the total, today's change in dollars and percent, and the time of the figures; the medium one
 adds the three largest holdings. Lock Screen: a line above the clock (the total and today's percent), a round one (today's
 percent with its direction) and a rectangular one (the total and today's change). It asks Folio's `/api/glance` every 15 minutes and shows the last figures it has when
-Folio can't be reached (their time in amber).
+Folio can't be reached (their time in amber). On a day that isn't an ordinary trading day on an exchange behind your
+holdings (a holiday, the weekend, a short day), the time gives way to a line saying so and when each opens again, on
+the phone's clock ("Closed · Xetra opens Mon 10:00"), and the rectangular Lock Screen widget leads with it (Folio 19.1
+and newer).
 
 ## Build
 
