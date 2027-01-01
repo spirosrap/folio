@@ -44,7 +44,7 @@ except Exception:  # no time zone database on this system
     NY = timezone(timedelta(hours=-5))
     BERLIN = timezone(timedelta(hours=1))
 
-VERSION = "19.1"
+VERSION = "19.2"
 ROOT = Path(__file__).resolve().parent
 DATA = Path(os.environ.get("FOLIO_DATA", ROOT / "data" / "portfolio.json"))
 PORT = int(os.environ.get("FOLIO_PORT", "8791"))
@@ -1028,7 +1028,8 @@ def market_days(now=None, keys=None):
         o, c, why = trading_day(k, _their_day(k, today))
         no, nc, _ = next_session(k, now)
         rows.append({"key": k, "name": MARKETS[k]["name"], "open": bool(no and no <= now < nc), "opens": no, "closes": nc,
-                     "today": "shut" if o is None else "short" if why else "usual", "why": why, "close": c})
+                     "today": "shut" if o is None else "short" if why else "usual", "why": why, "close": c,
+                     "after": next_session(k, max(now, c or 0))[0]})  # the next market day's opening, once today's session is done
     shut = [r for r in rows if r["today"] == "shut"]
     short = [r for r in rows if r["today"] == "short"]
     off = None
@@ -1053,7 +1054,7 @@ def market_days(now=None, keys=None):
             nxt.append({"say": verb if lone else name if verb == prev else f"{name} {verb}", "t": t})
             prev = verb
         off = {"line": line, "brief": brief, "next": nxt}
-    return {"markets": [{k: r[k] for k in ("key", "name", "open", "opens", "closes", "today", "why")} for r in rows], "off": off}
+    return {"markets": [{k: r[k] for k in ("key", "name", "open", "opens", "closes", "today", "why", "after")} for r in rows], "off": off}
 
 
 def _note_time(t, today):
