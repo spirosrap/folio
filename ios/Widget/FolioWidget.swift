@@ -168,8 +168,8 @@ struct FolioWidgetView: View {
             Spacer(minLength: 2)
             if entry.fresh, let o = off(g) {
                 Text(family == .systemMedium ? o.text(now: entry.date) : o.short(now: entry.date))
-                    .font(.caption2)
-                    .foregroundStyle(Theme.text3)
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(Theme.text2)
                     .lineLimit(2)
                     .minimumScaleFactor(0.8)
             } else {
