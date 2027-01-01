@@ -14,7 +14,7 @@ The phone has to reach the computer: on the same network, or with [Tailscale](ht
 
 ## Widget
 
-Long-press the home screen, choose **Widgets**, then **Folio**. It shows the total, today's change, and the time of the figures; make it taller to see the three largest holdings with their day's change. It refreshes every 15 minutes (Android's shortest interval), and whenever the app is opened. A ⚠ beside the time means the last refresh could not reach Folio.
+Long-press the home screen, choose **Widgets**, then **Folio**. It shows the total, today's change, and the time of the figures; make it taller to see the three largest holdings with their day's change. It refreshes every 15 minutes (Android's shortest interval), and whenever the app is opened. A ⚠ beside the time means the last refresh could not reach Folio. On a day that isn't an ordinary trading day on an exchange behind your holdings (a holiday, the weekend, a short day), a line under the change says so and when each opens again, on the phone's clock: "Closed for New Year's Day · Xetra opens Mon 10:00 · New York 16:30" (Folio 19.1 and newer).
 
 ## Notifications
 

@@ -45,6 +45,7 @@ class GlanceWidget : AppWidgetProvider() {
                     v.setTextColor(R.id.w_change, context.getColor(R.color.text2))
                     v.setTextViewText(R.id.w_time, "")
                     v.setViewVisibility(R.id.w_list, View.GONE)
+                    v.setViewVisibility(R.id.w_off, View.GONE)
                 }
                 g == null -> {
                     v.setTextViewText(R.id.w_total, "—")
@@ -52,6 +53,7 @@ class GlanceWidget : AppWidgetProvider() {
                     v.setTextColor(R.id.w_change, context.getColor(R.color.text2))
                     v.setTextViewText(R.id.w_time, "")
                     v.setViewVisibility(R.id.w_list, View.GONE)
+                    v.setViewVisibility(R.id.w_off, View.GONE)
                 }
                 else -> {
                     v.setTextViewText(R.id.w_total, Words.money(g.total))
@@ -62,6 +64,11 @@ class GlanceWidget : AppWidgetProvider() {
                     v.setTextViewText(R.id.w_time, (if (stale) "⚠ " else "") + Words.time(store.glanceAt.takeIf { it > 0 } ?: g.asOf))
                     v.setTextViewText(R.id.w_list, g.holdings.take(3).joinToString("\n") { "${it.symbol}  ${Words.pct(it.dayPct)}" })
                     v.setViewVisibility(R.id.w_list, if (tall && g.holdings.isNotEmpty()) View.VISIBLE else View.GONE)
+                    // a holiday, the weekend or a short day, and when things open again; only while the figures are today's
+                    val now = System.currentTimeMillis() / 1000
+                    val off = g.off?.takeIf { Words.sameDay(store.glanceAt.takeIf { it > 0 } ?: g.asOf, now) }
+                    v.setTextViewText(R.id.w_off, off?.let { Words.off(it, now) } ?: "")
+                    v.setViewVisibility(R.id.w_off, if (off != null) View.VISIBLE else View.GONE)
                 }
             }
             manager.updateAppWidget(id, v)
