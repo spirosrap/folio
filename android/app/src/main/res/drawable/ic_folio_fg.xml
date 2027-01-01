@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Folio's mark (icon.svg): the rising line and the dot, inside the adaptive icon's safe zone. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="128"
+    android:viewportHeight="128">
+    <group
+        android:pivotX="64"
+        android:pivotY="64"
+        android:scaleX="0.62"
+        android:scaleY="0.62"
+        android:translateY="4">
+        <path
+            android:fillColor="#00000000"
+            android:pathData="M22,86 L46,62 L64,76 L106,34"
+            android:strokeColor="#3987E5"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round"
+            android:strokeWidth="10" />
+        <path
+            android:fillColor="#F0EFEC"
+            android:pathData="M97,34 a9,9 0 1,0 18,0 a9,9 0 1,0 -18,0" />
+    </group>
+</vector>

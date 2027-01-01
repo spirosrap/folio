@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Folio's light colours; values-night holds the dark ones. -->
+<resources>
+    <color name="bg">#F1F1EE</color>
+    <color name="surface">#FCFCFB</color>
+    <color name="line">#CFCEC8</color>
+    <color name="text">#0B0B0B</color>
+    <color name="text2">#52514E</color>
+    <color name="text3">#85847F</color>
+    <color name="accent">#2A78D6</color>
+    <color name="up">#0A8A2E</color>
+    <color name="down">#D03B3B</color>
+    <color name="icon_bg">#12161C</color>
+</resources>

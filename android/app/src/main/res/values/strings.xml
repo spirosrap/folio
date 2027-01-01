@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Folio</string>
+    <string name="widget_name">Folio</string>
+    <string name="widget_description">Your total and today\'s change</string>
+</resources>
