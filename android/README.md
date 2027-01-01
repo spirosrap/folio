@@ -1,6 +1,6 @@
 # Folio for Android
 
-[Folio](https://github.com/spirosrap/folio) in an app of its own: the page from the computer Folio runs on, in a window without a browser around it, paired once with a code, a home-screen widget with your total and today's change, and Folio's notes as notifications.
+[Folio](../README.md) in an app of its own: the page from the computer Folio runs on, in a window without a browser around it, paired once with a code, a home-screen widget with your total and today's change, and Folio's notes as notifications.
 
 Folio itself is unchanged and keeps running on your computer. The app needs Folio 18.1 or newer there, and 19.0 or newer for notifications.
 
@@ -35,7 +35,7 @@ The release key is kept outside the repository, in `$FOLIO_ANDROID_HOME` (defaul
 
 ## See also
 
-[Folio](https://github.com/spirosrap/folio) itself, [Folio for Mac](https://github.com/spirosrap/folio-macos) and [Folio for iPhone](https://github.com/spirosrap/folio-ios).
+[Folio](../README.md) itself, [Folio for Mac](../macos/README.md) and [Folio for iPhone](../ios/README.md).
 
 ## Licence
 

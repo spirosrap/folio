@@ -1,5 +1,9 @@
 name: Mac build
-on: [push, pull_request]
+on:
+  push:
+    paths: [macos/**, server.py, index.html, icon.svg, .github/workflows/macos.yml]
+  pull_request:
+    paths: [macos/**, server.py, index.html, icon.svg, .github/workflows/macos.yml]
 permissions:
   contents: read
 jobs:
@@ -11,16 +15,18 @@ jobs:
       matrix:
         os: [macos-26-intel, macos-15-intel]
     runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: macos
     steps:
       - uses: actions/checkout@v4
-      - name: Folio's own files are the ones its repository has
-        run: sh Scripts/sync_folio.sh --check
       - name: Build the app
         run: zsh Scripts/build_app.sh
-      - name: The app carries Folio's version
+      - name: The app carries Folio's version and files
         run: |
-          want="$(sed -n 's/^version //p' Upstream/SOURCE)"
+          want="$(sed -n 's/^VERSION = "\(.*\)"$/\1/p' ../server.py | head -n 1)"
           got="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' dist/Folio.app/Contents/Info.plist)"
           test "$want" = "$got"
+          for f in server.py index.html icon.svg; do cmp "../$f" "dist/Folio.app/Contents/Resources/folio/$f"; done
       - name: The server starts, and stops when the app is gone
         run: sh Tests/server.sh dist/Folio.app

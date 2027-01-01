@@ -1,6 +1,6 @@
 # Folio for iPhone
 
-A small iPhone app around [Folio](https://github.com/spirosrap/folio), the self-hosted portfolio dashboard. It opens
+A small iPhone app around [Folio](../README.md), the self-hosted portfolio dashboard. It opens
 your own Folio's page full screen, pairs itself with your Folio by scanning the QR code Folio shows, keeps the last
 figures for when your computer can't be reached, adds Home Screen and Lock Screen widgets with your total and today's change,
 and shows Folio's notes as notifications.
@@ -43,7 +43,7 @@ and newer).
 ## Build
 
 Needs Xcode and [XcodeGen](https://github.com/yonaskolb/XcodeGen). Put your team and a bundle identifier of your own in
-`Config/Local.xcconfig` (see `Config/Local.xcconfig.example`; the app group follows the bundle identifier), then:
+`Config/Local.xcconfig` (see `Config/Local.xcconfig.example`; the app group follows the bundle identifier), then, in this folder (`ios/`):
 
 ```sh
 xcodegen generate
@@ -52,7 +52,7 @@ xcodebuild -project Folio.xcodeproj -scheme Folio -configuration Release -destin
 
 ## See also
 
-[Folio](https://github.com/spirosrap/folio) itself, [Folio for Mac](https://github.com/spirosrap/folio-macos) and [Folio for Android](https://github.com/spirosrap/folio-android).
+[Folio](../README.md) itself, [Folio for Mac](../macos/README.md) and [Folio for Android](../android/README.md).
 
 ## Licence
 

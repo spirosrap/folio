@@ -1,6 +1,6 @@
 import Foundation
 
-/// Folio's own server (Upstream/server.py, the file the Linux version runs), kept running as a child of the app.
+/// Folio's own server (server.py at the top of the repository, the file the Linux version runs), kept running as a child of the app.
 final class FolioServer: @unchecked Sendable {
     enum State: Equatable {
         case idle

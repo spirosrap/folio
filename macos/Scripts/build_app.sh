@@ -7,6 +7,7 @@
 set -euo pipefail
 
 ROOT="${0:A:h:h}"
+FOLIO="${ROOT:h}"   # Folio itself: server.py, index.html and icon.svg at the top of this repository
 APP="$ROOT/dist/Folio.app"
 CONTENTS="$APP/Contents"
 RES="$CONTENTS/Resources"
@@ -14,7 +15,7 @@ ICONSET="$ROOT/.build/Folio.iconset"
 IDENTITY="${APP_IDENTITY:--}"
 
 cd "$ROOT"
-sh Scripts/sync_folio.sh --check   # the app carries Folio exactly as its own repository has it
+for f in server.py index.html icon.svg; do [[ -f "$FOLIO/$f" ]] || { print -u2 "No $FOLIO/$f: build from a checkout of the whole repository"; exit 1; }; done
 
 if [[ "${UNIVERSAL:-0}" == 1 ]]; then
   swift build -c release --arch arm64 --arch x86_64
@@ -27,13 +28,16 @@ fi
 rm -rf "$APP" "$ICONSET"
 mkdir -p "$CONTENTS/MacOS" "$RES/folio" "$RES/mac/bin" "$ICONSET"
 cp "$BIN" "$CONTENTS/MacOS/Folio"
-cp Upstream/server.py Upstream/index.html Upstream/icon.svg "$RES/folio/"
+cp "$FOLIO/server.py" "$FOLIO/index.html" "$FOLIO/icon.svg" "$RES/folio/"
+# which commit of Folio the app carries, and whether its files had changes not yet committed
+{ print "commit $(git -C "$FOLIO" rev-parse HEAD 2>/dev/null || print unknown)"
+  git -C "$FOLIO" diff --quiet HEAD -- server.py index.html icon.svg 2>/dev/null || print "with changes not yet committed"; } > "$RES/folio/SOURCE"
 cp Support/launch.py Support/bridge.js "$RES/mac/"
 cp Support/notify-send "$RES/mac/bin/notify-send"
 chmod 755 "$RES/mac/bin/notify-send"
 
 # The app's version is Folio's own.
-VERSION="$(sed -n 's/^VERSION = "\(.*\)"$/\1/p' Upstream/server.py | head -n 1)"
+VERSION="$(sed -n 's/^VERSION = "\(.*\)"$/\1/p' "$FOLIO/server.py" | head -n 1)"
 cp Info.plist "$CONTENTS/Info.plist"
 /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $VERSION" "$CONTENTS/Info.plist"
 

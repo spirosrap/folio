@@ -323,6 +323,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
         main.open(view)
     }
 
-    @objc private func openSite() { NSWorkspace.shared.open(URL(string: "https://github.com/spirosrap/folio-macos")!) }
+    @objc private func openSite() { NSWorkspace.shared.open(URL(string: "https://github.com/spirosrap/folio/tree/main/macos")!) }
     @objc private func openUpstream() { NSWorkspace.shared.open(URL(string: "https://github.com/spirosrap/folio")!) }
 }

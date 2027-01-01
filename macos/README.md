@@ -1,10 +1,10 @@
 # Folio for Mac
 
-[Folio](https://github.com/spirosrap/folio), the self-hosted portfolio dashboard, as a Mac app: the same dashboard in a window of its own, with its server inside. There is nothing to start by hand and no browser tab to keep open.
+[Folio](../README.md), the self-hosted portfolio dashboard, as a Mac app: the same dashboard in a window of its own, with its server inside. There is nothing to start by hand and no browser tab to keep open.
 
 ![Folio in its Mac window, showing a made-up portfolio](docs/folio-mac.png)
 
-It is the same Folio, not a rewrite. `Upstream/` holds Folio's `server.py`, `index.html` and `icon.svg` exactly as its own repository has them (`Upstream/SOURCE` names the commit, and the build stops if a file differs). The app runs that server as its child and shows that page. Every page, key and figure is Folio's own, so [Folio's README](https://github.com/spirosrap/folio#readme) is the description of what the app does. This repository holds only what a Mac needs around it.
+It is the same Folio, not a rewrite. The build takes Folio's `server.py`, `index.html` and `icon.svg` from the top of this repository, unchanged, and records their commit inside the app (`Contents/Resources/folio/SOURCE`). The app runs that server as its child and shows that page. Every page, key and figure is Folio's own, so [Folio's README](../README.md) is the description of what the app does. This repository holds only what a Mac needs around it.
 
 ## What the Mac adds
 
@@ -24,8 +24,8 @@ Closing the window leaves Folio running in the Dock: it goes on recording the po
 You need macOS 13 or later and Apple's developer tools (Xcode, or `xcode-select --install` for the command line tools). They build the app, and they bring the Python that Folio's server runs on. Any Python from 3.9 works; the app uses the newest it finds, so a newer one from Homebrew is picked up by itself.
 
 ```sh
-git clone https://github.com/spirosrap/folio-macos
-cd folio-macos
+git clone https://github.com/spirosrap/folio
+cd folio/macos
 zsh Scripts/install.sh --open
 ```
 
@@ -105,12 +105,12 @@ The page itself is not changed in any way: `Support/bridge.js` only tells the ap
 ## A new version of Folio
 
 ```sh
-sh Scripts/sync_folio.sh        # from ../folio if it is there, else the newest from GitHub
+git pull                        # Folio and the Mac app come in the same repository
 zsh Scripts/check.sh
 zsh Scripts/install.sh
 ```
 
-`sync_folio.sh` copies Folio's three files into `Upstream/` and records their commit. The app's version is Folio's version.
+The app's version is Folio's version, read from `server.py`.
 
 ## Checking it
 
@@ -128,10 +128,10 @@ Compile and run the offline AI history checks with `swiftc Sources/Folio/AIHisto
 
 | | |
 |---|---|
-| `Upstream/` | Folio itself, unchanged |
+| `../` | Folio itself: `server.py`, `index.html`, `icon.svg`, taken unchanged by the build |
 | `Sources/Folio/` | The app: `FolioServer` runs the server, `MainWindow` shows the page, `Notifier` shows alerts, `Follow` keeps a copy of another Folio's data, `AppDelegate` holds the menus, `Driver` is the checking mode |
 | `Support/` | What goes into the app beside Folio: `launch.py`, `notify-send`, `bridge.js` |
-| `Scripts/` | `build_app.sh`, `install.sh`, `sync_folio.sh`, `check.sh`, `make_icon.swift` |
+| `Scripts/` | `build_app.sh`, `install.sh`, `check.sh`, `make_icon.swift` |
 | `Tests/` | The steps and the made-up ledger for `check.sh`, `server.sh` and `follow.sh` |
 
 The log is `~/Library/Logs/Folio/folio.log`: what the server prints and anything that goes wrong in the page.

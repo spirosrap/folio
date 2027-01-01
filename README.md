@@ -73,8 +73,18 @@ No dependencies: one Python file (standard library only) and one HTML page.
 
 ## Apps
 
-- [Folio for Mac](https://github.com/spirosrap/folio-macos): this page in a Mac window, running these same files, and able to follow the Folio on another computer
-- [Folio for Android](https://github.com/spirosrap/folio-android) and [Folio for iPhone](https://github.com/spirosrap/folio-ios): the Folio on your computer in an app of its own on the phone, paired with a code (see [Phones and other devices](#phones-and-other-devices)), with a home-screen widget (and Lock Screen widgets on the iPhone) that says when a market is shut and when it opens again, and the inbox's notes as notifications
+- [Folio for Mac](macos/) (`macos/`): this page in a Mac window, running these same files, and able to follow the Folio on another computer
+- [Folio for Android](android/) (`android/`) and [Folio for iPhone](ios/) (`ios/`): the Folio on your computer in an app of its own on the phone, paired with a code (see [Phones and other devices](#phones-and-other-devices)), with a home-screen widget (and Lock Screen widgets on the iPhone) that says when a market is shut and when it opens again, and the inbox's notes as notifications
+
+All of them live in this repository, beside Folio itself, and each folder's README says how to build it. The Mac app takes `server.py`, `index.html` and `icon.svg` from the top of the repository, unchanged; the phone apps talk to a running Folio and share nothing with it but its API.
+
+| | |
+|---|---|
+| `server.py`, `index.html`, `icon.svg` | Folio itself, what the computer runs |
+| `tests/` | Folio's checks (`python3 -m unittest`, `node --test`) |
+| `macos/` | Folio for Mac: Swift, built with the Swift Package Manager on a Mac |
+| `android/` | Folio for Android: Kotlin, built with Gradle (`scripts/build.sh`) |
+| `ios/` | Folio for iPhone: SwiftUI and WidgetKit, generated with XcodeGen and built with Xcode |
 
 ## Run
 
