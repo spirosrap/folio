@@ -1,0 +1,14 @@
+# Swift Package Manager
+.build/
+.swiftpm/
+Package.resolved
+
+# The built app
+dist/
+
+# Python
+__pycache__/
+*.pyc
+
+# macOS
+.DS_Store
